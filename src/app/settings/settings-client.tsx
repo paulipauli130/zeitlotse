@@ -114,7 +114,7 @@ export function SettingsClient() {
           </div>
           <button disabled={busy} onClick={() => void run(() => send("/api/v1/school-templates/generate","POST",generation))} className="mt-3 rounded-xl border border-[var(--line)] px-4 py-3 font-semibold">Vorlagen in einzelne Tage umwandeln</button>
         </div>
-        <ul className="mt-4 text-sm text-[var(--muted)]">{schoolDays.slice(0,10).map((item)=><li key={item.id}>{item.local_date}: {item.status}</li>)}</ul>
+        <ul className="mt-4 divide-y divide-[var(--line)] text-sm">{schoolDays.slice(0,10).map((item)=><li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{item.local_date}: {item.status}</span><span className="flex gap-3"><button onClick={()=>void run(()=>send("/api/v1/school-days","PATCH",{localDate:item.local_date,status:"attended"}))} className="text-[var(--brand)] underline">Besucht</button><button onClick={()=>void run(()=>send("/api/v1/school-days","PATCH",{localDate:item.local_date,status:"cancelled"}))} className="text-red-700 underline">Ausgefallen</button></span></li>)}</ul>
         <ul className="mt-2 text-sm text-[var(--muted)]">{templates.map((item)=><li key={item.id}>Vorlage Wochentag {item.weekday}, ab {item.valid_from}</li>)}</ul>
       </section>
     </main>
