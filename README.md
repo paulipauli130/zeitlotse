@@ -63,3 +63,6 @@ Next.js, TypeScript, React, Tailwind CSS, shadcn/ui, PostgreSQL, Drizzle ORM, Au
 
 ## Qualitätsprinzipien
 Fachlogik wird zentral und unabhängig von UI/API implementiert. Datenbanktransaktionen und Constraints sichern Invarianten. Abgeschlossene Buchungen werden nicht still überschrieben, sondern über referenzierte Korrekturen angepasst. Secrets werden niemals committed.
+
+## Sicherheit und Mehrfaktor-Authentifizierung
+Für die Anmeldung sind drei MFA-Verfahren vorgesehen: E-Mail-Einmalcodes an die verifizierte Adresse (Absender: `noreply@paulbuettner.de`), Passkeys nach WebAuthn/FIDO2 sowie zeitbasierte Codes aus Authenticator-Apps wie Google Authenticator (TOTP). Die Verfahren werden erst nach vollständiger Implementierung, Recovery-Konzept und Sicherheitstests als verfügbar ausgewiesen. SMTP-Zugangsdaten werden später ausschließlich als Server-Secrets konfiguriert.
