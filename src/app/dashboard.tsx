@@ -90,7 +90,7 @@ export function Dashboard() {
       <div className="mx-auto max-w-5xl">
         <header className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3"><div className="grid size-11 place-items-center rounded-2xl bg-[var(--brand)] text-xl font-bold text-white">Z</div><div><p className="text-lg font-bold">Zeitlotse</p><p className="text-xs text-[var(--muted)]">Deine Zeit. Dein Überblick.</p></div></div>
-          <div className="flex gap-3 text-sm"><a href="/settings" className="font-semibold text-[var(--brand)] underline">Einstellungen</a><a href="/security" className="font-semibold text-[var(--brand)] underline">Sicherheit</a><button onClick={signOut} className="text-[var(--muted)] underline">Abmelden</button></div>
+          <div className="flex gap-3 text-sm"><a href="/reports" className="font-semibold text-[var(--brand)] underline">Auswertungen</a><a href="/settings" className="font-semibold text-[var(--brand)] underline">Einstellungen</a><a href="/security" className="font-semibold text-[var(--brand)] underline">Sicherheit</a><button onClick={signOut} className="text-[var(--muted)] underline">Abmelden</button></div>
         </header>
         <section className="mt-10"><p className="text-sm font-semibold text-[var(--brand)]">DASHBOARD</p><h1 className="mt-2 text-3xl font-bold sm:text-4xl">Arbeitszeit</h1><p className="mt-2 text-sm text-[var(--muted)]">Erfasse deine Arbeitszeit und Pausen.</p></section>
         <section className="mt-8 grid gap-3 sm:grid-cols-3">
