@@ -6,6 +6,11 @@ type Profile = { name: string; email: string; timezone: string };
 type Schedule = { id: string; name: string; valid_from: string; valid_until: string | null };
 type RecordItem = { id: string; starts_on?: string; ends_on?: string; local_date?: string; valid_from?: string; valid_until?: string | null; absence_type?: string; status?: string; weekday?: number };
 
+function todayLocalDate() {
+  const now = new Date();
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+}
+
 async function send(path: string, method: string, body?: unknown) {
   const response = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = await response.json().catch(() => ({})) as { error?: string };
@@ -21,11 +26,11 @@ export function SettingsClient() {
   const [templates, setTemplates] = useState<RecordItem[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [schedule, setSchedule] = useState({ name: "Arbeitszeitmodell", validFrom: new Date().toISOString().slice(0,10), validUntil: "", mondayMinutes: 480, tuesdayMinutes: 480, wednesdayMinutes: 480, thursdayMinutes: 480, fridayMinutes: 480, saturdayMinutes: 0, sundayMinutes: 0 });
-  const [absence, setAbsence] = useState({ absenceType: "vacation", startsOn: new Date().toISOString().slice(0,10), endsOn: new Date().toISOString().slice(0,10) });
-  const [school, setSchool] = useState({ localDate: new Date().toISOString().slice(0,10), status: "attended", creditMinutes: 480 });
-  const [template, setTemplate] = useState({ weekday: 1, validFrom: new Date().toISOString().slice(0,10), creditMinutes: 480 });
-  const [generation, setGeneration] = useState({ startsOn: new Date().toISOString().slice(0,10), endsOn: new Date().toISOString().slice(0,10) });
+  const [schedule, setSchedule] = useState({ name: "Arbeitszeitmodell", validFrom: todayLocalDate(), validUntil: "", mondayMinutes: 480, tuesdayMinutes: 480, wednesdayMinutes: 480, thursdayMinutes: 480, fridayMinutes: 480, saturdayMinutes: 0, sundayMinutes: 0 });
+  const [absence, setAbsence] = useState({ absenceType: "vacation", startsOn: todayLocalDate(), endsOn: todayLocalDate() });
+  const [school, setSchool] = useState({ localDate: todayLocalDate(), status: "attended", creditMinutes: 480 });
+  const [template, setTemplate] = useState({ weekday: 1, validFrom: todayLocalDate(), creditMinutes: 480 });
+  const [generation, setGeneration] = useState({ startsOn: todayLocalDate(), endsOn: todayLocalDate() });
   const [manual, setManual] = useState({ entryType: "work", startsAt: "", endsAt: "", reason: "" });
 
   const load = useCallback(async () => {
