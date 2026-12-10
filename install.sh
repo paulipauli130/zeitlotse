@@ -7,21 +7,54 @@ cd "$APP_DIR"
 log() { printf '\n[Zeitlotse] %s\n' "$*"; }
 fail() { printf '\n[Zeitlotse] FEHLER: %s\n' "$*" >&2; exit 1; }
 
+as_root() {
+  if [[ "$EUID" -eq 0 ]]; then "$@";
+  elif command -v sudo >/dev/null 2>&1; then sudo "$@";
+  else fail "Root-Rechte erforderlich. Bitte als root oder mit sudo ausführen."; fi
+}
+
 [[ "$(uname -s)" == "Linux" ]] || fail "Dieses Installationsskript ist für Linux-Server vorgesehen."
-command -v docker >/dev/null 2>&1 || fail "Docker fehlt. Bitte Docker Engine und das Compose-Plugin installieren und install.sh erneut starten."
-docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 fehlt (docker compose)."
-docker info >/dev/null 2>&1 || fail "Kein Zugriff auf den Docker-Daemon. Benutzerrechte bzw. Docker-Dienst prüfen."
-command -v openssl >/dev/null 2>&1 || fail "openssl wird zum sicheren Erzeugen der Secrets benötigt."
+
+# Install Docker Engine and Compose v2 on Debian when they are not already available.
+if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+  [[ -f /etc/os-release ]] || fail "Linux-Distribution konnte nicht erkannt werden."
+  . /etc/os-release
+  [[ "${ID:-}" == "debian" ]] || fail "Die automatische Docker-Installation ist aktuell für Debian vorgesehen (erkannt: ${ID:-unbekannt})."
+  log "Docker Engine/Compose fehlen. Installiere die offiziellen Docker-Pakete für Debian."
+  as_root apt-get update
+  as_root apt-get install -y ca-certificates curl
+  as_root install -m 0755 -d /etc/apt/keyrings
+  as_root curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+  as_root chmod a+r /etc/apt/keyrings/docker.asc
+  CODENAME="${VERSION_CODENAME:-}"
+  [[ -n "$CODENAME" ]] || fail "Debian-Codename fehlt; Docker-Repository wurde nicht konfiguriert."
+  printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian %s stable\n' "$(dpkg --print-architecture)" "$CODENAME" | as_root tee /etc/apt/sources.list.d/docker.list >/dev/null
+  as_root apt-get update
+  as_root apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  as_root systemctl enable --now docker
+fi
+
+# If the current account cannot access the daemon, retry the whole installer as root.
+if ! docker info >/dev/null 2>&1; then
+  if [[ "$EUID" -ne 0 ]] && command -v sudo >/dev/null 2>&1; then
+    log "Docker-Daemon benötigt erhöhte Rechte; starte Installation erneut mit sudo."
+    exec sudo -E bash "$0" "$@"
+  fi
+  fail "Kein Zugriff auf den Docker-Daemon. Docker-Dienst und Benutzerrechte prüfen."
+fi
+
+command -v openssl >/dev/null 2>&1 || fail "openssl fehlt. Bitte installieren und erneut starten."
+command -v curl >/dev/null 2>&1 || fail "curl fehlt. Bitte installieren und erneut starten."
 
 if [[ -e .env ]]; then
   log "Vorhandene .env erkannt – bestehende Zugangsdaten werden nicht überschrieben."
 else
-  log "Erzeuge neue lokale Konfiguration und zufällige Zugangsdaten."
+  log "Erzeuge lokale Konfiguration und kryptografisch zufällige Zugangsdaten."
   umask 077
   POSTGRES_PASSWORD="$(openssl rand -hex 32)"
   AUTH_SECRET="$(openssl rand -hex 48)"
   cat > .env <<EOF
-APP_PORT=3000
+APP_PORT=3180
 APP_TIMEZONE=Europe/Berlin
 POSTGRES_DB=zeitlotse
 POSTGRES_USER=zeitlotse
@@ -31,17 +64,18 @@ EOF
   chmod 600 .env
 fi
 
-if [[ ! -f .env.example ]]; then fail ".env.example fehlt – Installation abgebrochen."; fi
+[[ -f docker-compose.yml ]] || fail "docker-compose.yml fehlt."
+[[ -f Dockerfile ]] || fail "Dockerfile fehlt."
 
-log "Prüfe Compose-Konfiguration."
+log "Validiere die Compose-Konfiguration."
 docker compose config --quiet
 
-log "Baue Zeitlotse und starte ausschließlich die Compose-Dienste dieses Projekts."
+log "Baue Zeitlotse und starte App sowie PostgreSQL."
 docker compose up -d --build
 
 log "Warte auf den lokalen HTTP-Endpunkt."
 APP_PORT_VALUE="$(awk -F= '$1 == "APP_PORT" {print $2}' .env | tail -n1)"
-APP_PORT_VALUE="${APP_PORT_VALUE:-3000}"
+APP_PORT_VALUE="${APP_PORT_VALUE:-3180}"
 for attempt in $(seq 1 60); do
   if curl --fail --silent --output /dev/null "http://127.0.0.1:${APP_PORT_VALUE}/api/health"; then
     log "Zeitlotse wurde gestartet."
@@ -49,12 +83,12 @@ for attempt in $(seq 1 60); do
     printf 'App-Port: %s (nur an localhost gebunden)\n' "$APP_PORT_VALUE"
     printf 'Logs: docker compose logs -f app\n'
     printf 'Status: docker compose ps\n'
-    printf 'Stoppen: docker compose down\n'
+    printf 'Stoppen: docker compose down (Datenbank-Volume bleibt erhalten)\n'
     exit 0
   fi
   sleep 2
 done
 
 docker compose ps
-log "Der Start dauert länger als erwartet. Bitte Logs prüfen: docker compose logs --tail=100 app"
+log "Der Start dauert länger als erwartet. Logs prüfen: docker compose logs --tail=100 app"
 exit 1
