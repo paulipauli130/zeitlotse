@@ -43,8 +43,11 @@ if ! docker info >/dev/null 2>&1; then
   fail "Kein Zugriff auf den Docker-Daemon. Docker-Dienst und Benutzerrechte prüfen."
 fi
 
-command -v openssl >/dev/null 2>&1 || fail "openssl fehlt. Bitte installieren und erneut starten."
-command -v curl >/dev/null 2>&1 || fail "curl fehlt. Bitte installieren und erneut starten."
+if ! command -v openssl >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+  log "Installiere fehlende Hilfsprogramme openssl/curl."
+  as_root apt-get update
+  as_root apt-get install -y openssl curl
+fi
 
 if [[ -e .env ]]; then
   log "Vorhandene .env erkannt – bestehende Zugangsdaten werden nicht überschrieben."
