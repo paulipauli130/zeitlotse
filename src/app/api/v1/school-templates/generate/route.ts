@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || parsed.data.endsOn < parsed.data.startsOn) return NextResponse.json({ error: "Ungültiger Zeitraum." }, { status: 400 });
-  const client = await pool.connect();
+  const rangeDays = (Date.parse(parsed.data.endsOn + "T00:00:00Z") - Date.parse(parsed.data.startsOn + "T00:00:00Z")) / 86_400_000;\n  if (rangeDays > 366) return NextResponse.json({ error: "Vorlagen dürfen höchstens für 367 Kalendertage auf einmal erzeugt werden." }, { status: 400 });\n  const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT id FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
