@@ -136,37 +136,30 @@ Bei zukünftigen Datenbankänderungen müssen versionierte Migrationen ausgefüh
 
 ## 9. Datenbank-Backup
 
-Ein komprimiertes SQL-Backup lässt sich direkt mit PostgreSQL erstellen:
+Im Projektverzeichnis:
 
 ```bash
-mkdir -p backups
-chmod 700 backups
-BACKUP="backups/zeitlotse-$(date +%Y%m%d-%H%M%S).sql.gz"
-docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' | gzip > "$BACKUP"
-chmod 600 "$BACKUP"
-echo "Backup erstellt: $BACKUP"
+bash scripts/backup.sh
 ```
 
-Prüfe, dass die Datei existiert und nicht leer ist:
+Das Skript prüft die Compose-Konfiguration und die Erreichbarkeit von PostgreSQL, legt bei Bedarf `backups/` mit restriktiven Rechten an und erstellt ein PostgreSQL-Custom-Format-Backup. Die Backup-Datei erhält Dateirechte 0600. Alternativ kann ein eigener Dateipfad angegeben werden:
 
 ```bash
-ls -lh backups/
-gzip -t "$BACKUP"
+bash scripts/backup.sh /sicherer/pfad/zeitlotse.dump
 ```
 
-Bewahre Backups zusätzlich außerhalb des Servers auf (beispielsweise verschlüsselt auf einem anderen System). Ein Backup auf derselben Festplatte schützt nicht vor dem Ausfall des Servers oder Datenträgers. Die `.env`-Datei separat und sicher sichern; sie enthält die zur Datenbank passenden Zugangsdaten und den Anwendungsschlüssel.
+Backups zusätzlich außerhalb des Servers aufbewahren (beispielsweise verschlüsselt auf einem anderen System). Ein Backup auf derselben Festplatte schützt nicht vor dem Ausfall des Servers oder Datenträgers. Die `.env`-Datei separat und sicher sichern; sie enthält die zur Datenbank passenden Zugangsdaten und den Anwendungsschlüssel. `backups/` ist in Git ignoriert.
 
 ## 10. Datenbank wiederherstellen
 
-Eine Wiederherstellung überschreibt Daten und sollte nur nach Prüfung des richtigen Backups erfolgen. Zuerst eine Sicherheitskopie des aktuellen Zustands erstellen. Danach den gewünschten Backup-Dateinamen einsetzen:
+Eine Wiederherstellung kann aktuelle Daten überschreiben. Zuerst ein aktuelles Sicherheitsbackup erstellen und den gewünschten Backup-Dateinamen prüfen.
 
 ```bash
-BACKUP="backups/zeitlotse-JJJJMMTT-HHMMSS.sql.gz"
-gzip -t "$BACKUP"
-docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < <(gzip -dc "$BACKUP")
+bash scripts/backup.sh
+bash scripts/restore.sh backups/zeitlotse-JJJJMMDDTHHMMSSZ.dump
 ```
 
-Dieses einfache SQL-Importverfahren eignet sich für ein leeres bzw. passend vorbereitetes Datenbankschema. Es ist kein automatisches Überschreiben einer bestehenden Datenbank: Bei bereits vorhandenen Tabellen können Konflikte auftreten. Eine sichere, automatisierte Restore-Routine mit Wartungsmodus und getesteter Rücksicherung wird vor einem Produktivbetrieb ergänzt.
+Das Restore-Skript zeigt eine Warnung und verlangt die ausdrückliche Eingabe von `RESTORE`. Es verwendet `pg_restore --clean --if-exists`, um Datenbankobjekte aus dem gewählten Backup wiederherzustellen. Die Anwendung sollte währenddessen nicht aktiv verwendet werden. Nach der Wiederherstellung App-Logs, Health-Endpunkt und Datenbestand kontrollieren.
 
 ## 11. Domain, HTTPS und Reverse Proxy (später)
 
