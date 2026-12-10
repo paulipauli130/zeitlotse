@@ -180,3 +180,15 @@ a { color: inherit; text-decoration: none; }
   .zeit-settings-page { padding: 24px 16px 36px; }
   .zeit-settings-page > section { padding: 17px; }
 }
+
+
+/* Branded authentication surface */
+.zeit-login-page { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(ellipse at 18% 18%, rgba(35,112,177,.28), transparent 38%), radial-gradient(ellipse at 88% 84%, rgba(21,83,139,.24), transparent 36%), #0a1d37; }
+.zeit-login-page::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .16; background-image: linear-gradient(rgba(180,210,239,.12) 1px, transparent 1px), linear-gradient(90deg, rgba(180,210,239,.12) 1px, transparent 1px); background-size: 46px 46px; mask-image: linear-gradient(135deg, black, transparent 72%); }
+.zeit-login-page::after { content: ""; position: absolute; z-index: -1; width: 430px; height: 430px; border: 1px solid rgba(147,190,228,.14); border-radius: 50%; right: -170px; top: -190px; box-shadow: 0 0 0 38px rgba(147,190,228,.035), 0 0 0 82px rgba(147,190,228,.025); }
+.zeit-login-card { position: relative; border-color: #e4eaf1; border-radius: 14px; box-shadow: 0 24px 80px rgba(0,0,0,.24); }
+.zeit-login-kicker { margin-top: 21px; color: #8192a6; font-size: 9px; font-weight: 800; letter-spacing: .17em; }
+.zeit-login-card h1 { color: #10233f; letter-spacing: -.045em; }
+.zeit-login-card input, .zeit-login-card select { border-radius: 8px; border-color: #dfe6ee; background: #fbfcfd; }
+.zeit-login-card button { border-radius: 8px; }
+.zeit-login-card button:focus-visible, .zeit-login-card a:focus-visible { outline: 3px solid #9acbf6; outline-offset: 3px; }
