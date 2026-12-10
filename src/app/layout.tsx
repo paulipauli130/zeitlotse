@@ -5,6 +5,16 @@ export const metadata: Metadata = {
   title: "Zeitlotse – Deine Zeit. Dein Überblick.",
   description: "Persönliche Arbeitszeitverwaltung mit Gleitzeitkonto.",
   applicationName: "Zeitlotse",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Zeitlotse",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export const viewport: Viewport = {
