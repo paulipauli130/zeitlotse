@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const from = dateSchema.safeParse(url.searchParams.get("from"));
   const to = dateSchema.safeParse(url.searchParams.get("to"));
   if (!from.success || !to.success || to.data < from.data) return NextResponse.json({ error: "Bitte einen gültigen Zeitraum mit from und to angeben." }, { status: 400 });
-  const result = await pool.query(
+  const rangeDays = (Date.parse(to.data + "T00:00:00Z") - Date.parse(from.data + "T00:00:00Z")) / 86_400_000;\n  if (rangeDays > 365) return NextResponse.json({ error: "Der Auswertungszeitraum darf höchstens 366 Kalendertage umfassen." }, { status: 400 });\n  const result = await pool.query(
     `SELECT w.local_date, w.target_minutes, w.actual_minutes, w.balance_minutes, w.status,
        COALESCE((SELECT SUM(l.amount_minutes)::int FROM ledger_entries l WHERE l.workday_id = w.id),0) AS ledger_minutes
      FROM workdays w WHERE w.user_id = $1 AND w.local_date BETWEEN $2::date AND $3::date
