@@ -35,7 +35,8 @@
 - [x] PWA-Grundgerüst mit Web-App-Manifest, Service Worker und Offline-Fallback.
 - [ ] Installationsprüfung und iPhone-optimierte Bedienung.
 - [x] Offline-Warteschlange für Zeitaktionen mit stabilen Idempotency Keys und serverseitiger Wiederholung.
-- [ ] Hintergrund-Synchronisation bei geschlossener App und Konfliktauflösung.
+- [x] Background Sync API für unterstützte Browser; Online-Event als Fallback.
+- [ ] Interaktive Konfliktauflösung für abgelehnte Offline-Buchungen.
 - [ ] Konfliktbehandlung und Statusanzeige.
 - [x] Playwright-Smoke-Tests für Login, Passwort-Reset und SMTP-geschützte Ersteinrichtung.
 - [ ] Vollständige Auth-/MFA-Integrationstests und Zeiterfassungs-End-to-End-Tests.
