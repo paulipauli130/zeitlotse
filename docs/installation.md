@@ -84,7 +84,7 @@ SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=
 SMTP_PASSWORD=
-SMTP_FROM=Zeitlotse noreply@paulbuettner.de
+SMTP_FROM=Zeitlotse <noreply@paulbuettner.de>
 ```
 
 Setze SMTP_SECURE=true, wenn dein Anbieter direkte TLS-Verbindungen auf Port 465 verlangt. Für STARTTLS auf Port 587 ist üblicherweise SMTP_SECURE=false richtig. Die konkreten Angaben müssen zu deinem Mailanbieter passen. Danach:
