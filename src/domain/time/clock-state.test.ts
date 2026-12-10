@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateClosedClockSummary, clockIn, clockOut, emptyClockState, endBreak, startBreak } from "./clock-state";
+import { calculateClosedClockSummary, calculateLiveClockSummary, clockIn, clockOut, emptyClockState, endBreak, startBreak } from "./clock-state";
 
 const t = (hour: string, minute = "00") => `2026-12-10T${hour}:${minute}:00+01:00`;
 
@@ -43,6 +43,20 @@ describe("clock state transitions", () => {
     const state = clockIn(emptyClockState(), t("08"));
     expect(() => clockIn(state, t("09"))).toThrow(/bereits eine Arbeitszeit/);
     expect(() => startBreak(emptyClockState(), t("09"))).toThrow(/nur während/);
+  });
+
+  it("includes open intervals in the live display without closing them", () => {
+    let state = clockIn(emptyClockState(), t("07"));
+    state = startBreak(state, t("12"));
+    const live = calculateLiveClockSummary(state, t("12", "15"));
+    expect(live).toMatchObject({ grossMinutes: 315, deductedBreakMinutes: 15, netMinutes: 300 });
+    expect(state.openWork).not.toBeNull();
+    expect(state.openBreak).not.toBeNull();
+  });
+
+  it("calculates live time while a shift is running without a break", () => {
+    const state = clockIn(emptyClockState(), t("08"));
+    expect(calculateLiveClockSummary(state, t("09", "15")).netMinutes).toBe(75);
   });
 
   it("requires a closed day to have no open intervals", () => {
