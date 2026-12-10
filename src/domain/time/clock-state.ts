@@ -78,6 +78,28 @@ export function clockOut(state: ClockState, at: string): ClockState {
   };
 }
 
+/** Live display includes open intervals through now; it never creates a ledger booking. */
+export function calculateLiveClockSummary(state: ClockState, now: string): WorkTimeSummary {
+  assertTimestamp(now);
+  if (state.openBreak && !state.openWork) {
+    throw new RangeError("Eine offene Pause benötigt eine laufende Arbeitszeit.");
+  }
+
+  const workIntervals = [...state.workIntervals];
+  const breakIntervals = [...state.breakIntervals];
+
+  if (state.openWork) {
+    assertAfter(state.openWork.start, now);
+    workIntervals.push({ start: state.openWork.start, end: now });
+  }
+  if (state.openBreak) {
+    assertAfter(state.openBreak.start, now);
+    breakIntervals.push({ start: state.openBreak.start, end: now });
+  }
+
+  return calculateWorkTime(workIntervals, breakIntervals);
+}
+
 /** Only completed intervals contribute to the closed-day calculation. */
 export function calculateClosedClockSummary(state: ClockState): WorkTimeSummary {
   if (state.openWork || state.openBreak) {
