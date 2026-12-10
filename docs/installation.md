@@ -1,0 +1,42 @@
+# Installation und Betrieb
+
+## Zielbild
+Ein einzelner Aufruf von `bash install.sh` soll die Anwendung auf einem frischen Debian-Server vorbereiten. Das Setup verwendet Docker Compose und isoliert seine Dienste in einem eigenen Netzwerk.
+
+## Was das Installationsskript aktuell erledigt
+1. Prüft Linux/Debian und die benötigten Systemwerkzeuge.
+2. Installiert bei Bedarf Docker Engine, Buildx und Docker Compose v2 aus dem offiziellen Docker-APT-Repository.
+3. Startet den Docker-Dienst.
+4. Erstellt beim ersten Lauf eine lokale `.env` mit kryptografisch zufälligem PostgreSQL-Passwort und AUTH_SECRET (Dateirechte 0600).
+5. Validiert die Compose-Konfiguration.
+6. Baut den Next.js-Produktionscontainer und startet App und PostgreSQL.
+7. Prüft den lokalen Health-Endpunkt.
+
+## Netzwerk und Isolation
+- App: Host-Bindung standardmäßig nur auf `127.0.0.1:3180`.
+- PostgreSQL: kein veröffentlichter Host-Port; nur im Compose-Netzwerk erreichbar.
+- Persistenz: benanntes Docker-Volume `zeitlotse-postgres`.
+- Container und Netzwerk verwenden eindeutige Zeitlotse-Namen.
+- Es werden keine bestehenden Caddy-Konfigurationen, DNS-Einträge, Firewallregeln oder anderen Compose-Projekte verändert.
+
+## Konfiguration
+Die Datei `.env` wird beim ersten Start generiert. Bestehende Werte werden nicht überschrieben. `APP_PORT` kann vor der Installation angepasst werden. Die Datenbank-Zugangsdaten sollten nach der Initialisierung nicht ohne geplante PostgreSQL-Rotation geändert werden, da das bereits initialisierte Datenbank-Volume das ursprüngliche Passwort behält.
+
+## Betrieb
+- Status: `docker compose ps`
+- App-Logs: `docker compose logs -f app`
+- Datenbank-Logs: `docker compose logs -f db`
+- Start: `docker compose up -d`
+- Stop: `docker compose down`
+
+Das Datenbank-Volume bleibt bei `docker compose down` erhalten. `docker compose down -v` löscht persistente Daten und darf nicht als regulärer Stop-Befehl verwendet werden.
+
+## Noch nicht enthalten
+- Öffentliche Domain und DNS.
+- Reverse Proxy / Caddy-Integration und TLS-Zertifikate.
+- Automatische Backups und Restore-Automatisierung.
+- Datenbankmigrationen und produktive Datenzugriffsschicht.
+- Benutzerregistrierung und Authentifizierung.
+- Vollständige PWA-Offlinesynchronisation.
+
+Diese Funktionen werden schrittweise ergänzt. Die spätere Serverinstallation beginnt mit einer Bestandsaufnahme, damit vorhandene Dienste nicht gestört werden.
