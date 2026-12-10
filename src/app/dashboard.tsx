@@ -41,7 +41,16 @@ function Icon({ name, size = 18 }: { name: "clock" | "chart" | "settings" | "shi
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-function subscribeToNetwork(callback: () => void) {\n  window.addEventListener("online", callback);\n  window.addEventListener("offline", callback);\n  return () => { window.removeEventListener("online", callback); window.removeEventListener("offline", callback); };\n}\n\nfunction getNetworkStatus() { return navigator.onLine; }\nfunction getServerNetworkStatus() { return true; }\n\nfunction formatTime(value: string, timezone?: string) {
+function subscribeToNetwork(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => { window.removeEventListener("online", callback); window.removeEventListener("offline", callback); };
+}
+
+function getNetworkStatus() { return navigator.onLine; }
+function getServerNetworkStatus() { return true; }
+
+function formatTime(value: string, timezone?: string) {
   return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: timezone || "Europe/Berlin" }).format(new Date(value));
 }
 
