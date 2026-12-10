@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
@@ -29,5 +30,5 @@ export function getDatabase() {
 }
 
 export async function pingDatabase(): Promise<void> {
-  await getPostgresClient()`select 1`;
+  await getDatabase().execute(sql`select 1`);
 }
