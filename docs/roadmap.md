@@ -5,26 +5,30 @@
 - [x] Produktname und Repositoryname festgelegt.
 - [x] Fachliche Kernregeln dokumentiert.
 - [x] Architektur- und Sicherheitsleitplanken dokumentiert.
-- [ ] Projektgerüst und lokale Entwicklungsumgebung aufsetzen.
+- [x] Next.js-/TypeScript-Projektgerüst und CI eingerichtet.
+- [x] Docker-Compose-Deployment und Debian-Installationsskript erstellt.
+- [x] PostgreSQL-Grundschema und Drizzle-Verbindung eingerichtet.
 
 ## Phase 1 – Domänenkern
-- [ ] Zeit-/Dauer-Utilities auf Integer-Minuten-Basis.
-- [ ] Arbeitszeitmodell und Gültigkeitszeiträume.
-- [ ] Intervall- und Pausenberechnung inkl. Mitternacht und DST.
+- [x] Zeit-/Dauer-Utilities auf Integer-Minuten-Basis.
+- [x] Arbeitszeitmodell und Gültigkeitszeiträume.
+- [x] Intervall- und Pausenberechnung inkl. DST und Vermeidung doppelter Pausenabzüge.
+- [x] Kommen-/Gehen-/Pausen-Zustandsautomat und Live-Berechnung offener Intervalle.
+- [x] Abwesenheits- und Berufsschulgutschriften (inkl. Standard 480 Minuten und Ausfall ohne Gutschrift).
 - [ ] Tagesabschluss und unveränderliches Gleitzeit-Ledger.
-- [ ] Abwesenheits- und Berufsschulgutschriften mit Idempotenz.
-- [ ] Unit- und Grenzfalltests.
+- [ ] Vollständige Mitternachtszuordnung, Idempotenz-Use-Cases und erweiterte Grenzfalltests.
 
 ## Phase 2 – Anwendung
 - [ ] Authentifizierung und Benutzerprofil.
-- [ ] Dashboard mit Kommen/Gehen und Live-Zeit.
+- [ ] Dashboard mit persistenten Kommen-/Gehen-Aktionen und Live-Zeit.
 - [ ] Tages-, Wochen- und Monatsübersicht.
 - [ ] Manuelle Korrekturen mit Änderungsgrund.
 - [ ] Arbeitszeitmodelle verwalten.
 - [ ] Urlaub, Krankheit, Feiertage und Berufsschule erfassen.
 
 ## Phase 3 – PWA und Robustheit
-- [ ] Installierbarkeit und iPhone-optimierte Bedienung.
+- [x] PWA-Grundgerüst mit Web-App-Manifest, Service Worker und Offline-Fallback.
+- [ ] Installationsprüfung und iPhone-optimierte Bedienung.
 - [ ] Offline-Erfassung und idempotente Synchronisation.
 - [ ] Konfliktbehandlung und Statusanzeige.
 - [ ] Playwright-End-to-End-Tests.
@@ -32,8 +36,8 @@
 
 ## Phase 4 – Betrieb
 - [ ] Server-Bestandsaufnahme.
-- [ ] Docker-Deployment isoliert von bestehenden Diensten.
-- [ ] Caddy-Routing und HTTPS nach Prüfung.
+- [ ] Docker-Deployment auf dem Zielserver (isoliert von bestehenden Diensten).
+- [ ] Caddy-Routing, Domain und HTTPS nach Prüfung.
 - [ ] Backup-/Restore-Test und Monitoring.
 - [ ] Sicherheitsreview vor Produktivbetrieb.
 
