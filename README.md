@@ -4,7 +4,7 @@
 
 Zeitlotse ist eine persönliche, mobile-first Arbeitszeitverwaltung. Sie bildet Arbeitszeiten, Pausen, Gleitzeit, Urlaub, Krankheit, Feiertage und Berufsschule nachvollziehbar ab. Ziel ist eine installierbare Progressive Web App (PWA) für iPhone und Desktop.
 
-> **Status:** frühe Entwicklungsphase. Die Infrastruktur, das Datenbankschema und fachliche Zeitberechnungs-Grundlagen sind vorhanden. Authentifizierung und persistente Zeiterfassung sind noch nicht produktiv nutzbar.
+> **Status:** frühe Entwicklungsphase. Die Infrastruktur, Authentifizierung mit MFA, persistente Zeitbuchungen, Tagesabschluss, Gleitzeitjournal, Abwesenheiten, Berufsschule und Auswertungen sind implementiert. Die Anwendung bleibt bis zu vollständigen Integrations-/End-to-End-Tests und einem Sicherheitsreview in der Entwicklungsphase.
 
 ## Kernfunktionen
 - Schnelle Kommen-/Gehen-Erfassung mit Live-Anzeige.
@@ -53,7 +53,7 @@ docker compose down
 Die Anwendung stellt ein Web-App-Manifest bereit. Sobald sie später über eine HTTPS-Domain erreichbar ist, kann sie auf unterstützten Geräten zum Startbildschirm hinzugefügt werden. Domain, HTTPS und Reverse Proxy werden bewusst erst bei der späteren Servereinrichtung konfiguriert.
 
 ## Geplanter Stack
-Next.js, TypeScript, React, Tailwind CSS, shadcn/ui, PostgreSQL, Drizzle ORM, Auth.js, Zod, Vitest, Playwright, Docker Compose und PWA.
+Next.js, TypeScript, React, Tailwind CSS, PostgreSQL, Drizzle ORM, Better Auth, Argon2id, WebAuthn, TOTP, Nodemailer, Zod, Vitest, Playwright, Docker Compose und PWA.
 
 ## Dokumentation
 - Fachliches Domänenmodell: `docs/domain-model.md`
