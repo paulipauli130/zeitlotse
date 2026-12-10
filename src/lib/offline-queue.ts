@@ -32,6 +32,11 @@ export async function enqueueClockAction(action: PendingClockAction): Promise<vo
     transaction.onabort = () => reject(transaction.error || new Error("Offline-Buchung wurde abgebrochen."));
   });
   db.close();
+  try {
+    const registration = await navigator.serviceWorker?.ready;
+    const syncRegistration = registration as (ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } }) | undefined;
+    await syncRegistration?.sync?.register("zeitlotse-clock-sync");
+  } catch { /* Online-page synchronization remains the fallback. */ }
 }
 
 async function listPending(): Promise<PendingClockAction[]> {
