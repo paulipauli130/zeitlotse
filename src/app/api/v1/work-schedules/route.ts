@@ -32,17 +32,26 @@ export async function POST(request: Request) {
   const value = parsed.data;
   if (value.validUntil && value.validUntil <= value.validFrom) return NextResponse.json({ error: "Das Enddatum muss nach dem Startdatum liegen." }, { status: 400 });
 
-  const conflict = await pool.query(
-    "SELECT id FROM work_schedules WHERE user_id = $1 AND valid_from < COALESCE($3::date, 'infinity'::date) AND COALESCE(valid_until, 'infinity'::date) > $2::date LIMIT 1",
-    [session.user.id, value.validFrom, value.validUntil || null],
-  );
-  if (conflict.rowCount) return NextResponse.json({ error: "Der Gültigkeitszeitraum überschneidet sich mit einem vorhandenen Arbeitszeitmodell." }, { status: 409 });
-
-  const result = await pool.query(
-    `INSERT INTO work_schedules
-      (user_id, name, valid_from, valid_until, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes, saturday_minutes, sunday_minutes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-    [session.user.id, value.name, value.validFrom, value.validUntil || null, value.mondayMinutes, value.tuesdayMinutes, value.wednesdayMinutes, value.thursdayMinutes, value.fridayMinutes, value.saturdayMinutes, value.sundayMinutes],
-  );
-  return NextResponse.json(result.rows[0], { status: 201 });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT id FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
+    const conflict = await client.query(
+      "SELECT id FROM work_schedules WHERE user_id = $1 AND valid_from < COALESCE($3::date, 'infinity'::date) AND COALESCE(valid_until, 'infinity'::date) > $2::date LIMIT 1",
+      [session.user.id, value.validFrom, value.validUntil || null],
+    );
+    if (conflict.rowCount) throw new Error("SCHEDULE_OVERLAP");
+    const result = await client.query(
+      `INSERT INTO work_schedules
+        (user_id, name, valid_from, valid_until, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes, saturday_minutes, sunday_minutes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [session.user.id, value.name, value.validFrom, value.validUntil || null, value.mondayMinutes, value.tuesdayMinutes, value.wednesdayMinutes, value.thursdayMinutes, value.fridayMinutes, value.saturdayMinutes, value.sundayMinutes],
+    );
+    await client.query("COMMIT");
+    return NextResponse.json(result.rows[0], { status: 201 });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    const code = error instanceof Error ? error.message : "";
+    return NextResponse.json({ error: code === "SCHEDULE_OVERLAP" ? "Der Gültigkeitszeitraum überschneidet sich mit einem vorhandenen Arbeitszeitmodell." : "Arbeitszeitmodell konnte nicht gespeichert werden." }, { status: code === "SCHEDULE_OVERLAP" ? 409 : 400 });
+  } finally { client.release(); }
 }
