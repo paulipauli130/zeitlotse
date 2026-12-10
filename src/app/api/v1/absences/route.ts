@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
+import { ensureWorkday } from "@/server/workdays";
 
 export const runtime = "nodejs";
 const schema = z.object({
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Abwesenheit.", details: parsed.error.flatten() }, { status: 400 });
   const value = parsed.data;
   if (value.endsOn < value.startsOn) return NextResponse.json({ error: "Das Enddatum liegt vor dem Startdatum." }, { status: 400 });
+  const daysApart = (Date.parse(value.endsOn + "T00:00:00Z") - Date.parse(value.startsOn + "T00:00:00Z")) / 86_400_000;
+  if (daysApart > 366) return NextResponse.json({ error: "Eine Abwesenheit darf höchstens 367 Kalendertage umfassen." }, { status: 400 });
   if (value.partialCreditMinutes != null) {
     if (value.startsOn !== value.endsOn) return NextResponse.json({ error: "Eine Teilgutschrift ist nur für einen einzelnen Abwesenheitstag zulässig." }, { status: 400 });
     const target = await pool.query(
@@ -61,6 +64,11 @@ export async function POST(request: Request) {
       await client.query("COMMIT");
       return NextResponse.json(existing.rows[0]);
     }
+    const dates = await client.query(
+      "SELECT day::date AS local_date FROM generate_series($1::date, $2::date, interval '1 day') AS days(day)",
+      [value.startsOn, value.endsOn],
+    );
+    for (const day of dates.rows) await ensureWorkday(client, session.user.id, day.local_date);
     await client.query("COMMIT");
     return NextResponse.json(inserted.rows[0], { status: 201 });
   } catch (error) {
