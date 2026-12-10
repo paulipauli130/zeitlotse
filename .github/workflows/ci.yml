@@ -39,6 +39,8 @@ jobs:
           docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/001_initial_schema.sql
           docker cp database/migrations/002_auth_time_tracking.sql zeitlotse-schema-check:/tmp/002_auth_time_tracking.sql
           docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/002_auth_time_tracking.sql
+          docker cp database/migrations/003_school_idempotency_and_corrections.sql zeitlotse-schema-check:/tmp/003_school_idempotency_and_corrections.sql
+          docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/003_school_idempotency_and_corrections.sql
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
