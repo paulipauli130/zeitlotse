@@ -33,6 +33,12 @@ describe("clock state transitions", () => {
     expect(() => clockOut(state, t("16"))).toThrow(/Pause beendet/);
   });
 
+  it("does not allow a new shift to overlap a completed shift", () => {
+    let state = clockIn(emptyClockState(), t("07"));
+    state = clockOut(state, t("12"));
+    expect(() => clockIn(state, t("11"))).toThrow(/Arbeitsintervalle dürfen sich nicht überschneiden/);
+  });
+
   it("does not allow a second clock-in or a break outside work", () => {
     const state = clockIn(emptyClockState(), t("08"));
     expect(() => clockIn(state, t("09"))).toThrow(/bereits eine Arbeitszeit/);
