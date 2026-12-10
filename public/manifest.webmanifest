@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Zeitlotse – Arbeitszeitverwaltung",
+  "short_name": "Zeitlotse",
+  "description": "Deine Arbeitszeit. Dein Überblick.",
+  "lang": "de-DE",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7f8",
+  "theme_color": "#087e78",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
