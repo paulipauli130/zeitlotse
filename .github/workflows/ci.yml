@@ -16,7 +16,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Validate shell scripts
-        run: bash -n install.sh scripts/backup.sh scripts/restore.sh
+        run: |
+          for script in install.sh scripts/backup.sh scripts/restore.sh scripts/start.sh; do bash -n "$script"; done
+          node --check scripts/migrate.mjs
       - name: Validate Docker Compose configuration
         run: APP_PORT=3180 POSTGRES_DB=zeitlotse POSTGRES_USER=zeitlotse POSTGRES_PASSWORD=ci-placeholder AUTH_SECRET=ci-placeholder docker compose config --quiet
       - name: Validate PostgreSQL schema
@@ -35,6 +37,8 @@ jobs:
           [[ "$ready" -eq 1 ]]
           docker cp database/init/001_initial_schema.sql zeitlotse-schema-check:/tmp/001_initial_schema.sql
           docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/001_initial_schema.sql
+          docker cp database/migrations/002_auth_time_tracking.sql zeitlotse-schema-check:/tmp/002_auth_time_tracking.sql
+          docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/002_auth_time_tracking.sql
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
