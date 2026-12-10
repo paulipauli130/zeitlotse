@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 
 type Profile = { name: string; email: string; timezone: string };
 type Schedule = { id: string; name: string; valid_from: string; valid_until: string | null };
@@ -36,7 +37,7 @@ export function SettingsClient() {
     ]);
     setProfile(p as Profile); setSchedules(s as Schedule[]); setAbsences(a as RecordItem[]); setSchoolDays(sd as RecordItem[]); setTemplates(t as RecordItem[]);
   }, []);
-  useEffect(() => { void load().catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Laden fehlgeschlagen.")); }, [load]);
+  useEffect(() => { void Promise.resolve().then(() => load()).catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Laden fehlgeschlagen.")); }, [load]);
 
   async function run(task: () => Promise<unknown>) {
     setBusy(true); setMessage("");
@@ -48,7 +49,7 @@ export function SettingsClient() {
 
   return (
     <main className="mx-auto min-h-screen max-w-4xl px-4 py-8 sm:px-8">
-      <a href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Dashboard</a>
+      <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Dashboard</Link>
       <p className="mt-8 text-sm font-semibold text-[var(--brand)]">VERWALTUNG</p>
       <h1 className="mt-2 text-3xl font-bold">Einstellungen</h1>
       {message && <p role="status" className="mt-4 rounded-xl bg-slate-50 p-3 text-sm">{message}</p>}
