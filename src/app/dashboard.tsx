@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { enqueueClockAction, syncPendingClockActions } from "@/lib/offline-queue";
 
 type Summary = { totals: { targetMinutes: number; actualMinutes: number; balanceMinutes: number }; lifetimeBalanceMinutes: number };
 type Snapshot = {
@@ -36,19 +37,45 @@ export function Dashboard() {
       if (overview.ok) setSummary((await overview.json()) as Summary);
     }
   }, [router]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    const synchronize = async () => {
+      const result = await syncPendingClockActions();
+      if (result.synced > 0) { setMessage(result.synced + " Offline-Buchung(en) synchronisiert."); await refresh(); }
+      if (result.error) setMessage(result.error);
+    };
+    window.addEventListener("online", synchronize);
+    return () => window.removeEventListener("online", synchronize);
+  }, [refresh]);
 
   async function act(action: "clock_in" | "clock_out" | "break_start" | "break_end") {
     setBusy(true); setMessage("");
-    const response = await fetch("/api/v1/clock", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, idempotencyKey: crypto.randomUUID() }),
-    });
-    const data = (await response.json()) as { error?: string };
-    setBusy(false);
-    if (!response.ok) setMessage(data.error || "Buchung fehlgeschlagen.");
-    else await refresh();
+    const event = {
+      action,
+      idempotencyKey: crypto.randomUUID(),
+      occurredAt: new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString(),
+    };
+    if (!navigator.onLine) {
+      await enqueueClockAction(event);
+      setBusy(false);
+      setMessage("Offline gespeichert. Die Buchung wird bei bestehender Verbindung synchronisiert.");
+      return;
+    }
+    try {
+      const response = await fetch("/api/v1/clock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(event),
+      });
+      const data = (await response.json()) as { error?: string };
+      setBusy(false);
+      if (!response.ok) setMessage(data.error || "Buchung fehlgeschlagen.");
+      else await refresh();
+    } catch {
+      await enqueueClockAction(event);
+      setBusy(false);
+      setMessage("Verbindung unterbrochen. Buchung wurde lokal gespeichert und wird später synchronisiert.");
+    }
   }
   async function signOut() {
     await authClient.signOut();
