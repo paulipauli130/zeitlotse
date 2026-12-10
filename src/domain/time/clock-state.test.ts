@@ -54,6 +54,11 @@ describe("clock state transitions", () => {
     expect(state.openBreak).not.toBeNull();
   });
 
+  it("shows zero minutes immediately after clock-in", () => {
+    const state = clockIn(emptyClockState(), t("08"));
+    expect(calculateLiveClockSummary(state, t("08")).netMinutes).toBe(0);
+  });
+
   it("calculates live time while a shift is running without a break", () => {
     const state = clockIn(emptyClockState(), t("08"));
     expect(calculateLiveClockSummary(state, t("09", "15")).netMinutes).toBe(75);
