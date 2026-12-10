@@ -44,8 +44,18 @@ export function Dashboard() {
       if (result.error) setMessage(result.error);
     };
     void Promise.resolve().then(async () => { await refresh(); await synchronize(); });
+    const onServiceWorkerMessage = (event: MessageEvent<{ type?: string; synced?: number }>) => {
+      if (event.data?.type === "ZEITLOTSE_SYNC_COMPLETE") {
+        setMessage((event.data.synced || 0) + " Offline-Buchung(en) im Hintergrund synchronisiert.");
+        void refresh();
+      }
+    };
     window.addEventListener("online", synchronize);
-    return () => window.removeEventListener("online", synchronize);
+    navigator.serviceWorker?.addEventListener("message", onServiceWorkerMessage);
+    return () => {
+      window.removeEventListener("online", synchronize);
+      navigator.serviceWorker?.removeEventListener("message", onServiceWorkerMessage);
+    };
   }, [refresh]);
 
   async function act(action: "clock_in" | "clock_out" | "break_start" | "break_end") {
