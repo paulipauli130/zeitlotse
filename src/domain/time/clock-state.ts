@@ -38,6 +38,10 @@ export function clockIn(state: ClockState, at: string): ClockState {
   assertTimestamp(at);
   if (state.openWork) throw new RangeError("Es läuft bereits eine Arbeitszeit.");
   if (state.openBreak) throw new RangeError("Eine offene Pause muss zuerst beendet werden.");
+  const previousWork = state.workIntervals.at(-1);
+  if (previousWork && Date.parse(at) < Date.parse(previousWork.end)) {
+    throw new RangeError("Arbeitsintervalle dürfen sich nicht überschneiden.");
+  }
   return { ...state, openWork: { start: at } };
 }
 
