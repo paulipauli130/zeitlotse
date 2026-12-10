@@ -19,6 +19,24 @@ jobs:
         run: bash -n install.sh
       - name: Validate Docker Compose configuration
         run: APP_PORT=3180 POSTGRES_DB=zeitlotse POSTGRES_USER=zeitlotse POSTGRES_PASSWORD=ci-placeholder AUTH_SECRET=ci-placeholder docker compose config --quiet
+      - name: Validate PostgreSQL schema
+        shell: bash
+        run: |
+          docker run --detach --name zeitlotse-schema-check \\
+            --env POSTGRES_PASSWORD=ci-placeholder \\
+            --env POSTGRES_DB=zeitlotse postgres:17-alpine
+          trap 'docker rm -f zeitlotse-schema-check >/dev/null 2>&1 || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if docker exec zeitlotse-schema-check pg_isready -U postgres -d zeitlotse >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          [[ "$ready" -eq 1 ]]
+          docker cp database/init/001_initial_schema.sql zeitlotse-schema-check:/tmp/001_initial_schema.sql
+          docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/001_initial_schema.sql
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
