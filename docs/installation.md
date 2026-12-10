@@ -5,7 +5,7 @@ Ein einzelner Aufruf von `bash install.sh` soll die Anwendung auf einem frischen
 
 ## Was das Installationsskript aktuell erledigt
 1. Prüft Linux/Debian und die benötigten Systemwerkzeuge.
-2. Installiert bei Bedarf Docker Engine, Buildx und Docker Compose v2 aus dem offiziellen Docker-APT-Repository.
+2. Installiert auf einem frischen Debian-System bei Bedarf Docker Engine, Buildx und Docker Compose v2 aus dem offiziellen Docker-APT-Repository. Ist Docker bereits vorhanden, wird die bestehende Installation nicht ersetzt; fehlt nur das Compose-Plugin, bricht das Skript mit einem konkreten Hinweis ab.
 3. Startet den Docker-Dienst.
 4. Erstellt beim ersten Lauf eine lokale `.env` mit kryptografisch zufälligem PostgreSQL-Passwort und AUTH_SECRET (Dateirechte 0600).
 5. Validiert die Compose-Konfiguration.
