@@ -1,0 +1,55 @@
+# Architektur und technische Leitplanken
+
+## Zielarchitektur
+Modularer Next.js-Monolith mit klar getrennten Schichten:
+1. Presentation: responsive React-Oberfläche, mobile-first, installierbare PWA.
+2. Application: Use Cases für Kommen, Gehen, Pause, Tagesabschluss, Korrektur und Abwesenheit.
+3. Domain: reine TypeScript-Fachlogik ohne Framework- oder Datenbankabhängigkeiten.
+4. Infrastructure: PostgreSQL/Drizzle, Auth.js, Benachrichtigungen und Synchronisation.
+
+UI und API duplizieren keine Berechnungsregeln. Zeitberechnungen laufen über dieselben Domain-Services.
+
+## Vorgesehener Stack
+- Next.js, TypeScript und React
+- Tailwind CSS und shadcn/ui
+- PostgreSQL und Drizzle ORM
+- Auth.js für Authentifizierung und Sessions
+- Zod für Eingabevalidierung
+- Vitest für Unit-/Integrationstests
+- Playwright für Ende-zu-Ende-Tests
+- Docker Compose für reproduzierbare Umgebungen
+- PWA mit Offline-Queue und idempotenter Synchronisation
+
+Bestehende Technologie wird nicht ohne technischen Grund ersetzt.
+
+## API
+Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, werden serverseitig validiert und in Datenbanktransaktionen ausgeführt.
+
+## Datenintegrität
+- PostgreSQL-Constraints für Eindeutigkeit und referenzielle Integrität.
+- Transaktionen für Tagesabschluss und Ledger-Buchungen.
+- Idempotenzschlüssel für wiederholbare Schreiboperationen.
+- Abgeschlossene Ledger-Buchungen werden nicht direkt verändert.
+- Zeitpunkte als UTC-Instant; fachliche Tageszuordnung mit expliziter IANA-Zeitzone.
+- Integer-Minuten für alle Dauern.
+
+## Sicherheit
+- Argon2id für lokale Passwort-Hashes, sofern lokale Passwörter eingesetzt werden.
+- Sichere HttpOnly-, Secure- und SameSite-Cookies für Sessions.
+- CSRF-Schutz für cookie-authentifizierte schreibende Requests.
+- Rate-Limits und Brute-Force-Schutz für Login und sensible Endpunkte.
+- Serverseitige Zod-Validierung; Clientdaten gelten nie als vertrauenswürdig.
+- Audit Events für relevante Änderungen.
+- Secrets ausschließlich über Umgebungsvariablen oder Secret Stores.
+- HTTPS im produktiven Betrieb.
+- Regelmäßige PostgreSQL-Backups und überprüfte Restore-Tests.
+
+## PWA und Offline
+- Offline-Erfassung wird lokal als ausstehende Operation gespeichert.
+- Jede Operation besitzt eine stabile UUID/Idempotency Key.
+- Synchronisation ist wiederholbar und serverseitig idempotent.
+- Konflikte werden sichtbar gemacht und nicht stillschweigend überschrieben.
+- Synchronisationsstatus wird im Client eindeutig dargestellt.
+
+## Deployment-Leitplanken
+Zielumgebung ist ein vorhandener Debian-Rootserver mit Docker, PostgreSQL, Caddy und Cloudflare. Vor jeder Änderung werden Container, Compose-Projekte, Netzwerke, Volumes, Ports, Reverse-Proxy-Konfiguration und Backups erfasst. Port- und Namenskonflikte sind zu vermeiden. Bestehende Dienste müssen unverändert weiterlaufen. Keine pauschalen Firewall-, Docker-, Caddy- oder PostgreSQL-Änderungen ohne Bestandsaufnahme und Rollback-Plan.
