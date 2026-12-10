@@ -2,7 +2,7 @@
 
 Diese Anleitung beschreibt die Installation auf einem eigenen Debian-Server. Zeitlotse läuft in separaten Docker-Containern. Die Anwendung und PostgreSQL werden automatisch eingerichtet; PostgreSQL wird nicht an einen öffentlichen Host-Port gebunden.
 
-> **Entwicklungsstand:** Zeitlotse befindet sich noch in aktiver Entwicklung. Das Installationsskript stellt die Container-Infrastruktur und das Datenbankschema bereit. Anmeldung, produktive Zeiterfassung und alle fachlichen Funktionen sind noch nicht vollständig fertig. Noch keine produktive Arbeitszeiterfassung damit führen.
+> **Entwicklungsstand:** Zeitlotse befindet sich noch in aktiver Entwicklung. Das Installationsskript stellt die Container-Infrastruktur und das Datenbankschema bereit. Die Anmeldung, MFA-Grundfunktionen und erste persistente Zeitbuchungen sind implementiert. Die Anwendung befindet sich dennoch in aktiver Entwicklung; vor produktiver Nutzung sind insbesondere Tests, Kontoverwaltung, Abwesenheiten, vollständige Auswertungen und ein Sicherheitsreview abzuschließen.
 
 ## 1. Voraussetzungen
 
@@ -61,6 +61,52 @@ Das Skript führt die Einrichtung aus:
 9. Prüft den lokalen Health-Endpunkt.
 
 Die erzeugte Datei `.env` enthält Zugangsdaten und darf nicht veröffentlicht oder in Git eingecheckt werden. Ihre Dateirechte sind auf den Eigentümer beschränkt. Sichere sie bei Backups mit entsprechendem Schutz.
+
+### Erstes Benutzerkonto
+
+Wenn das Installationsskript erfolgreich startet, gibt es den einmaligen Ersteinrichtungscode im Terminal aus. Kopiere ihn sofort und bewahre ihn sicher auf. Der Code wird in der Datei .env gespeichert und nur akzeptiert, solange noch kein Benutzerkonto existiert. Eine Datenbank-Constraint verhindert parallel angelegte Zweitkonten.
+
+Öffne anschließend über einen SSH-Tunnel die Anwendung:
+
+```bash
+ssh -L 3180:127.0.0.1:3180 BENUTZER@SERVER-IP
+```
+
+Im Browser http://localhost:3180/setup aufrufen und Name, E-Mail, ein Passwort mit mindestens 12 Zeichen sowie den Ersteinrichtungscode eingeben. Die Registrierung wird erst nach Bestätigung der E-Mail-Adresse abgeschlossen.
+
+### SMTP für E-Mail-Bestätigung und E-Mail-MFA
+
+Die Absenderadresse ist standardmäßig noreply@paulbuettner.de. Eine E-Mail-Adresse allein reicht nicht zum Versenden. Du benötigst die SMTP-Zugangsdaten deines Mailanbieters. Trage sie in .env ein:
+
+```dotenv
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=Zeitlotse <noreply@paulbuettner.de>
+```
+
+Setze SMTP_SECURE=true, wenn dein Anbieter direkte TLS-Verbindungen auf Port 465 verlangt. Für STARTTLS auf Port 587 ist üblicherweise SMTP_SECURE=false richtig. Die konkreten Angaben müssen zu deinem Mailanbieter passen. Danach:
+
+```bash
+docker compose up -d
+```
+
+Ohne SMTP-Konfiguration funktionieren weder E-Mail-Bestätigung noch E-Mail-Zweitfaktor. Die Anwendung zeigt in diesem Fall einen Fehler und behauptet nicht, eine Nachricht versendet zu haben.
+
+### Authentifizierungs-URL und Passkeys
+
+BETTER_AUTH_URL muss exakt der Origin entsprechen, unter der du die Anwendung im Browser aufrufst. Für den oben beschriebenen lokalen SSH-Tunnel ist das zunächst:
+
+```dotenv
+BETTER_AUTH_URL=http://localhost:3180
+WEBAUTHN_RP_ID=localhost
+```
+
+Wenn später die Domain mit HTTPS eingerichtet wird, müssen BETTER_AUTH_URL auf die vollständige HTTPS-Adresse und WEBAUTHN_RP_ID auf den Domainnamen gesetzt werden. Danach Container neu starten. Passkeys funktionieren nur bei sicheren Browser-Kontexten (HTTPS; localhost ist für lokale Tests ausgenommen).
+
+Nach der Anmeldung erreichst du unter /security die Verwaltung von Passkeys, Authenticator-App (TOTP) und E-Mail-Einmalcodes. Recovery-Codes bei der Einrichtung sicher und offline speichern.
 
 ## 5. Installation prüfen
 
@@ -183,7 +229,7 @@ Die Anwendung besitzt bereits ein Web-App-Manifest und einen Service Worker. Die
 - **Android/Chromium:** Browsermenü öffnen → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
 - **Desktop:** Installationssymbol in der Adressleiste oder Browsermenü verwenden, sofern der Browser es anbietet.
 
-Die Offline-Fallback-Seite ist noch keine vollständige Offline-Zeiterfassung. Zeitbuchungen werden aktuell nicht offline gespeichert oder synchronisiert.
+Zeitbuchungen können bei fehlender Verbindung lokal in IndexedDB vorgemerkt und später idempotent synchronisiert werden. Unterstützte Browser verwenden zusätzlich die Background-Sync-API; auf iOS erfolgt die Synchronisierung, sobald die App wieder geöffnet ist und eine Verbindung besteht. Abgelehnte Buchungen bleiben zur Prüfung in der Warteschlange.
 
 ## 13. Fehlerbehebung
 

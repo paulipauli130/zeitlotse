@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: zeitlotse-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -16,9 +20,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Validate shell scripts
-        run: bash -n install.sh scripts/backup.sh scripts/restore.sh
+        run: |
+          for script in install.sh scripts/backup.sh scripts/restore.sh scripts/start.sh; do bash -n "$script"; done
+          node --check scripts/migrate.mjs
       - name: Validate Docker Compose configuration
-        run: APP_PORT=3180 POSTGRES_DB=zeitlotse POSTGRES_USER=zeitlotse POSTGRES_PASSWORD=ci-placeholder AUTH_SECRET=ci-placeholder docker compose config --quiet
+        run: APP_PORT=3180 POSTGRES_DB=zeitlotse POSTGRES_USER=zeitlotse POSTGRES_PASSWORD=ci-placeholder AUTH_SECRET=ci-placeholder BOOTSTRAP_TOKEN=ci-placeholder BETTER_AUTH_URL=http://localhost:3180 WEBAUTHN_RP_ID=localhost SMTP_PORT=587 SMTP_SECURE=false docker compose config --quiet
       - name: Validate PostgreSQL schema
         shell: bash
         run: |
@@ -35,17 +41,47 @@ jobs:
           [[ "$ready" -eq 1 ]]
           docker cp database/init/001_initial_schema.sql zeitlotse-schema-check:/tmp/001_initial_schema.sql
           docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/001_initial_schema.sql
+          docker cp database/migrations/002_auth_time_tracking.sql zeitlotse-schema-check:/tmp/002_auth_time_tracking.sql
+          docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/002_auth_time_tracking.sql
+          docker cp database/migrations/003_school_idempotency_and_corrections.sql zeitlotse-schema-check:/tmp/003_school_idempotency_and_corrections.sql
+          docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/003_school_idempotency_and_corrections.sql
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Exercise transactional migration runner
+        shell: bash
+        run: |
+          docker run --detach --name zeitlotse-migration-runner --publish 55432:5432 --env POSTGRES_PASSWORD=ci-placeholder --env POSTGRES_DB=zeitlotse postgres:17-alpine
+          trap 'docker rm -f zeitlotse-migration-runner >/dev/null 2>&1 || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if docker exec zeitlotse-migration-runner pg_isready -U postgres -d zeitlotse >/dev/null 2>&1; then ready=1; break; fi
+            sleep 2
+          done
+          [[ "$ready" -eq 1 ]]
+          docker cp database/init/001_initial_schema.sql zeitlotse-migration-runner:/tmp/001_initial_schema.sql
+          docker exec zeitlotse-migration-runner psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/001_initial_schema.sql
+          DATABASE_URL=postgresql://postgres:ci-placeholder@localhost:55432/zeitlotse npm run db:migrate
+          DATABASE_URL=postgresql://postgres:ci-placeholder@localhost:55432/zeitlotse npm run db:migrate
+          docker exec zeitlotse-migration-runner psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -c "SELECT COUNT(*) = 2 AS all_migrations_applied FROM schema_migrations" | grep -q t
       - name: Lint
         run: npm run lint
       - name: Type check
         run: npm run typecheck
       - name: Unit tests
         run: npm test
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: npm run test:e2e
       - name: Production build
+        env:
+          DATABASE_URL: postgresql://zeitlotse:build-only@127.0.0.1:5432/zeitlotse
+          AUTH_SECRET: build-only-secret-not-for-runtime-use-0123456789
+          BOOTSTRAP_TOKEN: build-only-bootstrap-token
+          BETTER_AUTH_URL: http://localhost:3180
+          WEBAUTHN_RP_ID: localhost
         run: npm run build

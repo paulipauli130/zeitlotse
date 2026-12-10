@@ -15,31 +15,39 @@
 - [x] Intervall- und Pausenberechnung inkl. DST und Vermeidung doppelter Pausenabzüge.
 - [x] Kommen-/Gehen-/Pausen-Zustandsautomat und Live-Berechnung offener Intervalle.
 - [x] Abwesenheits- und Berufsschulgutschriften (inkl. Standard 480 Minuten und Ausfall ohne Gutschrift).
-- [ ] Tagesabschluss und unveränderliches Gleitzeit-Ledger.
+- [x] Tagesabschluss und append-only Gleitzeit-Ledger mit unveränderlichen Korrekturbuchungen.
 - [ ] Vollständige Mitternachtszuordnung, Idempotenz-Use-Cases und erweiterte Grenzfalltests.
 
 ## Phase 2 – Anwendung
-- [ ] Authentifizierung und Benutzerprofil.
+- [x] Passwortanmeldung, E-Mail-Verifizierung, Ersteinrichtung mit einmaligem Installationscode und geschützte Session.
+- [x] Argon2id-Passworthashes und Passwort-Reset per E-Mail.
+- [x] MFA-Grundfunktionen: E-Mail-OTP, TOTP/Authenticator-App und WebAuthn-Passkeys.
+- [ ] Vollständige Sicherheitsprüfung, Faktor-/Geräteverwaltung und Recovery-Tests.
 - [ ] MFA: E-Mail-OTP, Passkeys/WebAuthn und TOTP-Authenticator-Apps inkl. Recovery-Codes.
-- [ ] Dashboard mit persistenten Kommen-/Gehen-Aktionen und Live-Zeit.
-- [ ] Tages-, Wochen- und Monatsübersicht.
-- [ ] Manuelle Korrekturen mit Änderungsgrund.
-- [ ] Arbeitszeitmodelle verwalten.
-- [ ] Urlaub, Krankheit, Feiertage und Berufsschule erfassen.
+- [x] Dashboard mit persistenten Kommen-/Gehen-/Pausen-Aktionen.
+- [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).
+- [x] Gleitzeitkorrekturen mit Begründung und append-only Journal.
+- [x] Arbeitszeitmodelle mit Gültigkeitszeiträumen anlegen.
+- [x] Urlaub, Krankheit, Feiertage und Berufsschultage erfassen.
+- [x] Wiederkehrende Berufsschulvorlagen in unabhängige Tagesdatensätze umwandeln.
 
 ## Phase 3 – PWA und Robustheit
 - [x] PWA-Grundgerüst mit Web-App-Manifest, Service Worker und Offline-Fallback.
 - [ ] Installationsprüfung und iPhone-optimierte Bedienung.
-- [ ] Offline-Erfassung und idempotente Synchronisation.
+- [x] Offline-Warteschlange für Zeitaktionen mit stabilen Idempotency Keys und serverseitiger Wiederholung.
+- [x] Background Sync API für unterstützte Browser; Online-Event als Fallback.
+- [ ] Interaktive Konfliktauflösung für abgelehnte Offline-Buchungen.
 - [ ] Konfliktbehandlung und Statusanzeige.
-- [ ] Playwright-End-to-End-Tests.
+- [x] Playwright-Smoke-Tests für Login, Passwort-Reset und SMTP-geschützte Ersteinrichtung.
+- [ ] Vollständige Auth-/MFA-Integrationstests und Zeiterfassungs-End-to-End-Tests.
 - [ ] Accessibility- und Responsive-Tests.
 
 ## Phase 4 – Betrieb
 - [ ] Server-Bestandsaufnahme.
 - [ ] Docker-Deployment auf dem Zielserver (isoliert von bestehenden Diensten).
 - [ ] Caddy-Routing, Domain und HTTPS nach Prüfung.
-- [ ] Backup-/Restore-Test und Monitoring.
+- [x] Backup- und Restore-Skripte.
+- [ ] Automatisierter Restore-Test, Monitoring und Sicherheitsreview.
 - [ ] Sicherheitsreview vor Produktivbetrieb.
 
 ## Qualitätskriterien

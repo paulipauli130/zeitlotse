@@ -51,6 +51,7 @@ if ! command -v openssl >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; th
   as_root apt-get install -y openssl curl
 fi
 
+BOOTSTRAP_TOKEN_CREATED=0
 if [[ -e .env ]]; then
   log "Vorhandene .env erkannt – bestehende Zugangsdaten werden nicht überschrieben."
 else
@@ -58,6 +59,8 @@ else
   umask 077
   POSTGRES_PASSWORD="$(openssl rand -hex 32)"
   AUTH_SECRET="$(openssl rand -hex 48)"
+  BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
+  BOOTSTRAP_TOKEN_CREATED=1
   cat > .env <<EOF
 APP_PORT=3180
 APP_TIMEZONE=Europe/Berlin
@@ -65,12 +68,47 @@ POSTGRES_DB=zeitlotse
 POSTGRES_USER=zeitlotse
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 AUTH_SECRET=$AUTH_SECRET
+BOOTSTRAP_TOKEN=$BOOTSTRAP_TOKEN
+BETTER_AUTH_URL=http://localhost:3180
+WEBAUTHN_RP_ID=localhost
+TRUSTED_ORIGINS=
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=Zeitlotse <noreply@paulbuettner.de>
 EOF
   chmod 600 .env
   if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
     chown "${SUDO_UID}:${SUDO_GID}" .env
   fi
 fi
+
+if ! grep -q '^BOOTSTRAP_TOKEN=.' .env; then
+  BOOTSTRAP_TOKEN_VALUE="$(openssl rand -hex 32)"
+  printf '\nBOOTSTRAP_TOKEN=%s\n' "$BOOTSTRAP_TOKEN_VALUE" >> .env
+  BOOTSTRAP_TOKEN_CREATED=1
+fi
+
+append_env_default() {
+  local key="$1"
+  local value="$2"
+  if ! grep -q "^${key}=" .env; then
+    printf '%s=%s\n' "$key" "$value" >> .env
+  fi
+}
+append_env_default BETTER_AUTH_URL "http://localhost:3180"
+append_env_default WEBAUTHN_RP_ID "localhost"
+append_env_default TRUSTED_ORIGINS ""
+append_env_default SMTP_HOST ""
+append_env_default SMTP_PORT "587"
+append_env_default SMTP_SECURE "false"
+append_env_default SMTP_USER ""
+append_env_default SMTP_PASSWORD ""
+append_env_default SMTP_FROM "Zeitlotse <noreply@paulbuettner.de>"
+
+chmod 600 .env
 
 [[ -f docker-compose.yml ]] || fail "docker-compose.yml fehlt."
 [[ -f Dockerfile ]] || fail "Dockerfile fehlt."
@@ -92,6 +130,12 @@ for attempt in $(seq 1 60); do
     printf 'Logs: docker compose logs -f app\n'
     printf 'Status: docker compose ps\n'
     printf 'Stoppen: docker compose down (Datenbank-Volume bleibt erhalten)\n'
+    if [[ "$BOOTSTRAP_TOKEN_CREATED" -eq 1 ]]; then
+      printf '\nERSTEINRICHTUNGSCODE (jetzt sicher kopieren): %s\n' "$(awk -F= '$1 == \"BOOTSTRAP_TOKEN\" {print $2}' .env | tail -n1)"
+    fi
+    if ! grep -q '^SMTP_HOST=.' .env || ! grep -q '^SMTP_USER=.' .env || ! grep -q '^SMTP_PASSWORD=.' .env; then
+      printf 'Hinweis: SMTP ist noch nicht konfiguriert. Trage SMTP_HOST, SMTP_USER und SMTP_PASSWORD in .env ein und starte mit docker compose up -d neu.\n'
+    fi
     exit 0
   fi
   sleep 2

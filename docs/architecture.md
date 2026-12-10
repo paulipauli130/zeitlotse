@@ -13,7 +13,7 @@ UI und API duplizieren keine Berechnungsregeln. Zeitberechnungen laufen über di
 - Next.js, TypeScript und React
 - Tailwind CSS und shadcn/ui
 - PostgreSQL und Drizzle ORM
-- Auth.js für Authentifizierung und Sessions
+- Better Auth für Authentifizierung, Sessions, E-Mail-OTP, TOTP und Passkeys/WebAuthn
 - Zod für Eingabevalidierung
 - Vitest für Unit-/Integrationstests
 - Playwright für Ende-zu-Ende-Tests
@@ -34,7 +34,7 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Integer-Minuten für alle Dauern.
 
 ## Sicherheit
-- Argon2id für lokale Passwort-Hashes, sofern lokale Passwörter eingesetzt werden.
+- Argon2id für lokale Passwort-Hashes (64 MiB Speicher, drei Iterationen, vier Lanes).
 - Mehrfaktor-Authentifizierung (MFA) mit einzeln verwaltbaren Faktoren: E-Mail-OTP, Passkeys/WebAuthn und TOTP-Authenticator-Apps (RFC 6238, kompatibel mit Google Authenticator).
 - E-Mail-OTP: verifizierte E-Mail-Adresse, kurze Ablaufzeit, Einmalverwendung, Hashing, Zweckbindung, begrenzte Fehlversuche, Rate-Limits und sichere SMTP-Zustellung.
 - SMTP-Konfiguration ausschließlich über Secrets/Umgebungsvariablen; Absenderadresse `noreply@paulbuettner.de`. Die Mailbox-Adresse allein ist keine SMTP-Konfiguration.
