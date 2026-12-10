@@ -20,7 +20,7 @@ jobs:
           for script in install.sh scripts/backup.sh scripts/restore.sh scripts/start.sh; do bash -n "$script"; done
           node --check scripts/migrate.mjs
       - name: Validate Docker Compose configuration
-        run: APP_PORT=3180 POSTGRES_DB=zeitlotse POSTGRES_USER=zeitlotse POSTGRES_PASSWORD=ci-placeholder AUTH_SECRET=ci-placeholder docker compose config --quiet
+        run: APP_PORT=3180 POSTGRES_DB=zeitlotse POSTGRES_USER=zeitlotse POSTGRES_PASSWORD=ci-placeholder AUTH_SECRET=ci-placeholder BOOTSTRAP_TOKEN=ci-placeholder BETTER_AUTH_URL=http://localhost:3180 WEBAUTHN_RP_ID=localhost SMTP_PORT=587 SMTP_SECURE=false docker compose config --quiet
       - name: Validate PostgreSQL schema
         shell: bash
         run: |
