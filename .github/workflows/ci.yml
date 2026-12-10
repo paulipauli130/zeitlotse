@@ -70,4 +70,10 @@ jobs:
       - name: Unit tests
         run: npm test
       - name: Production build
+        env:
+          DATABASE_URL: postgresql://zeitlotse:build-only@127.0.0.1:5432/zeitlotse
+          AUTH_SECRET: build-only-secret-not-for-runtime-use-0123456789
+          BOOTSTRAP_TOKEN: build-only-bootstrap-token
+          BETTER_AUTH_URL: http://localhost:3180
+          WEBAUTHN_RP_ID: localhost
         run: npm run build
