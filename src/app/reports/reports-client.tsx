@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 
 type Day = { local_date: string; targetMinutes: number; actualMinutes: number; balanceMinutes: number; ledgerMinutes: number; status: string };
 type Summary = { from: string; to: string; days: Day[]; totals: { targetMinutes: number; actualMinutes: number; balanceMinutes: number }; lifetimeBalanceMinutes: number };
@@ -26,7 +27,7 @@ export function ReportsClient() {
     if (!response.ok) throw new Error(body.error || "Auswertung konnte nicht geladen werden.");
     setData(body);
   }, [from, to]);
-  useEffect(() => { void load().catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Fehler")); }, [load]);
+  useEffect(() => { void Promise.resolve().then(() => load()).catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Fehler")); }, [load]);
 
   async function correct() {
     setMessage("");
@@ -44,7 +45,7 @@ export function ReportsClient() {
 
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-4 py-8 sm:px-8">
-      <a href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Dashboard</a>
+      <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Dashboard</Link>
       <h1 className="mt-8 text-3xl font-bold">Auswertungen</h1>
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <label className="text-sm">Von<input type="date" value={from} onChange={(e)=>setFrom(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] bg-white px-3 py-2"/></label>
