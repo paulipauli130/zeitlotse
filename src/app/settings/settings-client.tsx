@@ -49,7 +49,7 @@ export function SettingsClient() {
   const setDay = (day: "mondayMinutes" | "tuesdayMinutes" | "wednesdayMinutes" | "thursdayMinutes" | "fridayMinutes" | "saturdayMinutes" | "sundayMinutes", value: string) => setSchedule((old) => ({ ...old, [day]: Number(value) }));
 
   return (
-    <main className="mx-auto min-h-screen max-w-4xl px-4 py-8 sm:px-8">
+    <main className="zeit-app zeit-settings-page mx-auto min-h-screen max-w-4xl px-4 py-8 sm:px-8">
       <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Dashboard</Link>
       <p className="mt-8 text-sm font-semibold text-[var(--brand)]">VERWALTUNG</p>
       <h1 className="mt-2 text-3xl font-bold">Einstellungen</h1>
