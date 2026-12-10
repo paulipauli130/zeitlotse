@@ -23,16 +23,26 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Vorlage.", details: parsed.error.flatten() }, { status: 400 });
-  const v = parsed.data;
-  if (v.validUntil && v.validUntil <= v.validFrom) return NextResponse.json({ error: "Das Enddatum muss nach dem Startdatum liegen." }, { status: 400 });
-  const overlap = await pool.query(
-    "SELECT 1 FROM school_day_templates WHERE user_id = $1 AND weekday = $2 AND active = true AND valid_from < COALESCE($4::date, 'infinity'::date) AND COALESCE(valid_until, 'infinity'::date) > $3::date LIMIT 1",
-    [session.user.id, v.weekday, v.validFrom, v.validUntil || null],
-  );
-  if (overlap.rowCount) return NextResponse.json({ error: "Für diesen Wochentag existiert bereits eine überlappende Vorlage." }, { status: 409 });
-  const result = await pool.query(
-    "INSERT INTO school_day_templates (user_id, weekday, valid_from, valid_until, credit_minutes) VALUES ($1,$2,$3,$4,$5) RETURNING *",
-    [session.user.id, v.weekday, v.validFrom, v.validUntil || null, v.creditMinutes],
-  );
-  return NextResponse.json(result.rows[0], { status: 201 });
+  const value = parsed.data;
+  if (value.validUntil && value.validUntil <= value.validFrom) return NextResponse.json({ error: "Das Enddatum muss nach dem Startdatum liegen." }, { status: 400 });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT id FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
+    const overlap = await client.query(
+      "SELECT 1 FROM school_day_templates WHERE user_id = $1 AND weekday = $2 AND active = true AND valid_from < COALESCE($4::date, 'infinity'::date) AND COALESCE(valid_until, 'infinity'::date) > $3::date LIMIT 1",
+      [session.user.id, value.weekday, value.validFrom, value.validUntil || null],
+    );
+    if (overlap.rowCount) throw new Error("TEMPLATE_OVERLAP");
+    const result = await client.query(
+      "INSERT INTO school_day_templates (user_id, weekday, valid_from, valid_until, credit_minutes) VALUES ($1,$2,$3,$4,$5) RETURNING *",
+      [session.user.id, value.weekday, value.validFrom, value.validUntil || null, value.creditMinutes],
+    );
+    await client.query("COMMIT");
+    return NextResponse.json(result.rows[0], { status: 201 });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    const code = error instanceof Error ? error.message : "";
+    return NextResponse.json({ error: code === "TEMPLATE_OVERLAP" ? "Für diesen Wochentag existiert bereits eine überlappende Vorlage." : "Vorlage konnte nicht gespeichert werden." }, { status: code === "TEMPLATE_OVERLAP" ? 409 : 400 });
+  } finally { client.release(); }
 }
