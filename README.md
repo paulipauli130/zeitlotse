@@ -1,32 +1,64 @@
+<div align="center">
+
+<img src="public/icon.svg" width="104" height="104" alt="Zeitlotse Kompass-Logo">
+
 # Zeitlotse
 
-**Deine Zeit. Dein Überblick.**
+### Deine Zeit. Dein Überblick.
 
-Zeitlotse ist eine persönliche, mobile-first Arbeitszeitverwaltung. Sie bildet Arbeitszeiten, Pausen, Gleitzeit, Urlaub, Krankheit, Feiertage und Berufsschule nachvollziehbar ab. Ziel ist eine installierbare Progressive Web App (PWA) für iPhone und Desktop.
+**Persönliche Arbeitszeitverwaltung. Klar erfasst. Nachvollziehbar ausgewertet.**
 
-> **Status:** frühe Entwicklungsphase. Die Infrastruktur, Authentifizierung mit MFA, persistente Zeitbuchungen, Tagesabschluss, Gleitzeitjournal, Abwesenheiten, Berufsschule und Auswertungen sind implementiert. Die Anwendung bleibt bis zu vollständigen Integrations-/End-to-End-Tests und einem Sicherheitsreview in der Entwicklungsphase.
+[Funktionsübersicht](#funktionen) · [Dokumentation](#dokumentation) · [Installation](docs/installation.md) · [Roadmap](docs/roadmap.md)
 
-## Kernfunktionen
-- Schnelle Kommen-/Gehen-Erfassung mit Live-Anzeige.
-- Gleitzeitkonto mit Tages-, Wochen- und Monatsübersicht.
-- Arbeitszeitmodelle mit Gültigkeitszeiträumen und unveränderter Historie.
-- Manuelle und automatische Pausenerfassung ohne Doppelabzug.
-- Urlaub, Krankheit, Feiertage und Berufsschule als eigene Zeitarten.
-- Nachvollziehbare Korrekturen und idempotente Offline-Synchronisation.
+</div>
 
-## Verbindliche Fachregeln
-- Dauern werden intern ausschließlich als ganze Minuten gespeichert und berechnet.
-- Dezimalstunden sind eine Anzeige-/Exportdarstellung: 8:15 h = 495 min = 8,25 h.
-- Laufende Intervalle werden live angezeigt, aber erst beim Tagesabschluss ins abgeschlossene Konto übernommen.
-- Mitternacht und Sommer-/Winterzeit müssen korrekt behandelt werden.
-- Sollzeiten richten sich nach dem am jeweiligen Tag gültigen Arbeitszeitmodell.
-- Berufsschule schreibt standardmäßig 480 Minuten gut. Zusatzunterricht ändert diese Gutschrift nicht; Ausfall wird nicht gutgeschrieben.
-- Wiederkehrende Vorlagen erzeugen unabhängige Tagesdatensätze.
+---
 
-## Installation auf Debian
-Die vollständige Anleitung mit Voraussetzungen, Installation, Updates, Backups, Wiederherstellung und Fehlerbehebung findest du unter [Installationsanleitung](docs/installation.md).
+<div align="center">
 
-Kurzinstallation: Debian-Server mit SSH-Zugriff, sudo-Rechten und Internetverbindung. Das Installationsskript richtet bei Bedarf Docker Engine und Compose v2 ein, erzeugt sichere Zugangsdaten und startet App sowie PostgreSQL.
+| ZEITERFASSUNG | GLEITZEIT | ABWESENHEITEN | MOBILE FIRST |
+|:---:|:---:|:---:|:---:|
+| Kommen, Gehen & Pausen | Tages- und Gesamtsaldo | Urlaub, Krankheit & Schule | Installierbare PWA |
+
+</div>
+
+## Auf einen Blick
+
+Zeitlotse ist eine persönliche, mobile-first Arbeitszeitverwaltung. Arbeitszeiten, Pausen, Gleitzeit, Urlaub, Krankheit, Feiertage und Berufsschule werden strukturiert erfasst und nachvollziehbar ausgewertet. Die Anwendung ist für iPhone und Desktop konzipiert.
+
+> **Entwicklungsstatus:** Die zentralen Funktionen und die technische Basis sind implementiert. Vor einem Produktiveinsatz stehen noch weitergehende Integrations- und Sicherheitstests sowie die Einrichtung auf dem Zielserver an. Zeitlotse ist derzeit noch nicht als produktiver Dienst freigegeben.
+
+## Funktionen
+
+| <img src="public/favicon.svg" width="22" alt=""> Arbeitszeit | Gleitzeitkonto |
+|---|---|
+| Kommen-/Gehen-Buchungen, Live-Anzeige, Pausenerfassung und Tagesabschluss. | Tages-, Wochen- und Monatsauswertung, Gesamtsaldo und nachvollziehbare Korrekturen. |
+| **Abwesenheiten & Berufsschule** | **Sicherheit & Verfügbarkeit** |
+| Urlaub, Krankheit, Feiertage und Berufsschule mit passenden Zeitgutschriften. | Argon2id, E-Mail-Codes, TOTP, Passkeys (WebAuthn/FIDO2) und Offline-Warteschlange. |
+
+## Fachliche Grundsätze
+
+- **Minutengenau:** Intern werden ausschließlich ganze Minuten gespeichert und berechnet. Beispiel: 8:15 h = 495 Minuten = 8,25 Dezimalstunden.
+- **Keine vorzeitige Kontobuchung:** Laufende Intervalle werden live angezeigt und erst beim Tagesabschluss in das abgeschlossene Konto übernommen.
+- **Historisch korrekt:** Es gilt das Arbeitszeitmodell, das am jeweiligen Arbeitstag gültig war.
+- **Pausen ohne Doppelabzug:** Pausenintervalle werden mit Arbeitsintervallen verrechnet.
+- **Zeitlich robust:** Mitternacht sowie Sommer- und Winterzeit werden berücksichtigt.
+- **Berufsschule:** Standardmäßig 480 Minuten Gutschrift; Zusatzunterricht ändert diese nicht, Ausfall wird nicht gutgeschrieben.
+
+## Technologie
+
+| Bereich | Technologie |
+|---|---|
+| Web-App | Next.js, React, TypeScript |
+| Oberfläche | Tailwind CSS |
+| Datenbank | PostgreSQL, Drizzle ORM |
+| Authentifizierung | Better Auth, Argon2id, WebAuthn, TOTP |
+| Qualität | Vitest, Playwright, GitHub Actions |
+| Betrieb | Docker Compose, Debian, PWA |
+
+## Installation
+
+Zeitlotse ist für die Installation auf einem Debian-Server vorbereitet. Das Installationsskript richtet bei Bedarf Docker Engine und Compose v2 ein, erzeugt lokale Secrets und startet Web-App sowie PostgreSQL.
 
 ```bash
 git clone https://github.com/paulipauli130/zeitlotse.git
@@ -34,35 +66,21 @@ cd zeitlotse
 bash install.sh
 ```
 
-Das Skript bindet die Webanwendung standardmäßig nur an `127.0.0.1:3180`. Es richtet absichtlich noch keine Domain, öffentliche Portfreigabe, TLS-Konfiguration oder Änderungen an einem bestehenden Caddy-Server ein. Das erfolgt später nach einer Bestandsaufnahme des Zielservers.
+Die Anwendung bindet standardmäßig ausschließlich an `127.0.0.1:3180`. Domain, TLS und Reverse Proxy werden separat nach Prüfung der Zielserver-Konfiguration eingerichtet.
 
-Nützliche Befehle im Projektverzeichnis:
-
-```bash
-docker compose ps
-docker compose logs -f app
-bash scripts/backup.sh
-# Nur nach Prüfung und mit passender Backup-Datei:
-bash scripts/restore.sh backups/zeitlotse-JJJJMMTTHHMMSSZ.dump
-docker compose down
-```
-
-`docker compose down` entfernt Container und Netzwerk, lässt das Datenbank-Volume aber bestehen. **Nicht** `docker compose down -v` verwenden, wenn die Daten erhalten bleiben sollen. Die erzeugte `.env` enthält Secrets und darf nicht veröffentlicht werden.
-
-## PWA-Installation
-Die Anwendung stellt ein Web-App-Manifest bereit. Sobald sie später über eine HTTPS-Domain erreichbar ist, kann sie auf unterstützten Geräten zum Startbildschirm hinzugefügt werden. Domain, HTTPS und Reverse Proxy werden bewusst erst bei der späteren Servereinrichtung konfiguriert.
-
-## Geplanter Stack
-Next.js, TypeScript, React, Tailwind CSS, PostgreSQL, Drizzle ORM, Better Auth, Argon2id, WebAuthn, TOTP, Nodemailer, Zod, Vitest, Playwright, Docker Compose und PWA.
+**Wichtig:** Vor einem produktiven Betrieb müssen SMTP-Zugangsdaten als Server-Secrets hinterlegt und die noch offenen Sicherheits- und Wiederherstellungstests abgeschlossen werden. Die lokale `.env` enthält vertrauliche Zugangsdaten und gehört niemals ins Repository.
 
 ## Dokumentation
-- Fachliches Domänenmodell: `docs/domain-model.md`
-- Architektur und Sicherheit: `docs/architecture.md`
-- Roadmap: `docs/roadmap.md`
-- Installation und Betrieb: `docs/installation.md`
 
-## Qualitätsprinzipien
-Fachlogik wird zentral und unabhängig von UI/API implementiert. Datenbanktransaktionen und Constraints sichern Invarianten. Abgeschlossene Buchungen werden nicht still überschrieben, sondern über referenzierte Korrekturen angepasst. Secrets werden niemals committed.
+- [Installations- und Betriebsanleitung](docs/installation.md)
+- [Architektur und Sicherheit](docs/architecture.md)
+- [Fachliches Domänenmodell](docs/domain-model.md)
+- [Roadmap](docs/roadmap.md)
 
-## Sicherheit und Mehrfaktor-Authentifizierung
-Im Code sind drei MFA-Verfahren integriert: E-Mail-Einmalcodes an die verifizierte Adresse (Absender: `noreply@paulbuettner.de`), Passkeys nach WebAuthn/FIDO2 sowie zeitbasierte Codes aus Authenticator-Apps wie Google Authenticator (TOTP). Vor Produktivbetrieb müssen SMTP konfiguriert und die vollständigen Recovery- und Sicherheitstests abgeschlossen werden. SMTP-Zugangsdaten werden ausschließlich als Server-Secrets konfiguriert.
+---
+
+<div align="center">
+<img src="public/favicon.svg" width="22" alt="Zeitlotse"><br>
+**Zeitlotse** · Deine Zeit. Dein Überblick.<br>
+<sub>Privates Projekt · Entwicklung auf Main</sub>
+</div>
