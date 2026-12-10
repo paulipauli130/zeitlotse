@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import QRCode from "qrcode";
@@ -14,11 +14,11 @@ export function SecuritySettings({ email }: { email: string }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const loadPasskeys = async () => {
+  const loadPasskeys = useCallback(async () => {
     const result = await authClient.passkey.listUserPasskeys();
     if (result.data) setPasskeys(result.data.map((item) => ({ id: item.id, name: item.name, createdAt: item.createdAt })));
-  };
-  useEffect(() => { void Promise.resolve().then(() => loadPasskeys()); }, []);
+  }, []);
+  useEffect(() => { void Promise.resolve().then(() => loadPasskeys()); }, [loadPasskeys]);
 
   async function enableTotp() {
     setBusy(true); setMessage("");
