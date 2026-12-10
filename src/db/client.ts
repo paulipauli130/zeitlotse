@@ -19,10 +19,7 @@ function getPostgresClient(): ReturnType<typeof postgres> {
     connect_timeout: 10,
   });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForDatabase.__zeitlotsePostgres = client;
-  }
-
+  globalForDatabase.__zeitlotsePostgres = client;
   return client;
 }
 
