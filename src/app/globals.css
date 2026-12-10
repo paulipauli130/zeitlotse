@@ -2,15 +2,18 @@
 
 :root {
   color-scheme: light;
-  --background: #f5f7f8;
-  --foreground: #17252a;
-  --muted: #64747a;
-  --line: #e3e9e9;
-  --brand: #087e78;
-  --brand-dark: #06645f;
+  --background: #f4f7fb;
+  --foreground: #0b1b34;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --brand: #1688ee;
+  --brand-dark: #0866c2;
+  --navy: #071a33;
+  --surface: #ffffff;
 }
 
 * { box-sizing: border-box; }
 html { min-height: 100%; background: var(--background); }
 body { margin: 0; color: var(--foreground); font-family: Arial, Helvetica, sans-serif; }
 button { font: inherit; }
+::selection { color: #fff; background: var(--brand-dark); }

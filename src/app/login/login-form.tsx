@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { BrandLogo } from "@/components/brand";
 
 type TwoFactorMethod = "totp" | "otp";
 
@@ -61,26 +62,26 @@ export function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10">
-      <section className="w-full max-w-md rounded-3xl border border-[var(--line)] bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-sm font-semibold text-[var(--brand)]">ZEITLOTSE</p>
-        <h1 className="mt-3 text-2xl font-bold">{challenge ? "Zweiter Faktor" : "Willkommen zurück"}</h1>
+    <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,_#dceeff_0%,_#f4f7fb_48%,_#f4f7fb_100%)] px-4 py-10">
+      <section className="w-full max-w-md rounded-3xl border border-[var(--line)] bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-8">
+        <div className="mb-7"><BrandLogo variant="full" /></div>
+        <h1 className="mt-3 text-2xl font-extrabold tracking-tight">{challenge ? "Zweiter Faktor" : "Willkommen zurück"}</h1>
         {!challenge ? <>
           <form onSubmit={signIn} className="mt-6 space-y-4">
-            <label className="block text-sm font-medium">E-Mail-Adresse<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
-            <label className="block text-sm font-medium">Passwort<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
-            <button disabled={busy} className="w-full rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Anmeldung …" : "Anmelden"}</button>
+            <label className="block text-sm font-medium">E-Mail-Adresse<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3 outline-none transition focus:border-[var(--brand)] focus:ring-2 focus:ring-blue-100" /></label>
+            <label className="block text-sm font-medium">Passwort<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3 outline-none transition focus:border-[var(--brand)] focus:ring-2 focus:ring-blue-100" /></label>
+            <button disabled={busy} className="w-full rounded-xl bg-[var(--navy)] px-4 py-3 font-semibold text-white transition hover:bg-[var(--brand-dark)] disabled:opacity-50">{busy ? "Anmeldung …" : "Anmelden"}</button>
           </form>
           <div className="my-5 flex items-center gap-3 text-xs text-[var(--muted)]"><span className="h-px flex-1 bg-[var(--line)]"/><span>oder</span><span className="h-px flex-1 bg-[var(--line)]"/></div>
-          <button onClick={passkeySignIn} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 font-semibold">Mit Passkey anmelden</button>
-          <p className="mt-4 text-center text-xs"><a href="/reset-password" className="text-[var(--brand)] underline">Passwort vergessen?</a></p><p className="mt-5 text-center text-xs text-[var(--muted)]">Erste Anmeldung? <a href="/setup" className="font-semibold text-[var(--brand)] underline">Konto einrichten</a></p>
+          <button onClick={passkeySignIn} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 font-semibold transition hover:bg-slate-50">Mit Passkey anmelden</button>
+          <p className="mt-4 text-center text-xs"><a href="/reset-password" className="font-semibold text-[var(--brand-dark)] hover:underline">Passwort vergessen?</a></p><p className="mt-5 text-center text-xs text-[var(--muted)]">Erste Anmeldung? <a href="/setup" className="font-semibold text-[var(--brand-dark)] hover:underline">Konto einrichten</a></p>
         </> : <form onSubmit={verify} className="mt-6 space-y-4">
           <p className="text-sm text-[var(--muted)]">Bestätige deine Anmeldung mit einem Einmalcode.</p>
           <label className="block text-sm font-medium">Verfahren<select value={method} onChange={(e) => setMethod(e.target.value as TwoFactorMethod)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3">{methods.includes("totp") && <option value="totp">Authenticator-App</option>}{methods.includes("otp") && <option value="otp">E-Mail-Code</option>}</select></label>
           <label className="block text-sm font-medium">Code<input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
-          <button disabled={busy} className="w-full rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Prüfe Code …" : "Code bestätigen"}</button>
+          <button disabled={busy} className="w-full rounded-xl bg-[var(--navy)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Prüfe Code …" : "Code bestätigen"}</button>
           <button type="button" onClick={useBackupCode} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 text-sm font-medium">Stattdessen Recovery-Code verwenden</button>
-          {method === "otp" && <button type="button" onClick={async () => { const result = await authClient.twoFactor.sendOtp({ trustDevice: false }); setMessage(result.error?.message || "E-Mail-Code wurde angefordert."); }} className="w-full text-sm text-[var(--brand)] underline">E-Mail-Code anfordern / erneut senden</button>}
+          {method === "otp" && <button type="button" onClick={async () => { const result = await authClient.twoFactor.sendOtp({ trustDevice: false }); setMessage(result.error?.message || "E-Mail-Code wurde angefordert."); }} className="w-full text-sm text-[var(--brand-dark)] hover:underline">E-Mail-Code anfordern / erneut senden</button>}
         </form>}
         {message && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{message}</p>}
       </section>
