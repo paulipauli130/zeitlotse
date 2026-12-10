@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Profile = { name: string; email: string; timezone: string };
 type Schedule = { id: string; name: string; valid_from: string; valid_until: string | null };
@@ -26,7 +26,7 @@ export function SettingsClient() {
   const [template, setTemplate] = useState({ weekday: 1, validFrom: new Date().toISOString().slice(0,10), creditMinutes: 480 });
   const [generation, setGeneration] = useState({ startsOn: new Date().toISOString().slice(0,10), endsOn: new Date().toISOString().slice(0,10) });
 
-  async function load() {
+  const load = useCallback(async () => {
     const [p,s,a,sd,t] = await Promise.all([
       fetch("/api/v1/profile").then((r) => r.json()),
       fetch("/api/v1/work-schedules").then((r) => r.json()),
@@ -35,8 +35,8 @@ export function SettingsClient() {
       fetch("/api/v1/school-templates").then((r) => r.json()),
     ]);
     setProfile(p as Profile); setSchedules(s as Schedule[]); setAbsences(a as RecordItem[]); setSchoolDays(sd as RecordItem[]); setTemplates(t as RecordItem[]);
-  }
-  useEffect(() => { void load().catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Laden fehlgeschlagen.")); }, []);
+  }, []);
+  useEffect(() => { void load().catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Laden fehlgeschlagen.")); }, [load]);
 
   async function run(task: () => Promise<unknown>) {
     setBusy(true); setMessage("");
@@ -44,7 +44,7 @@ export function SettingsClient() {
     catch (e) { setMessage(e instanceof Error ? e.message : "Speichern fehlgeschlagen."); }
     finally { setBusy(false); }
   }
-  const setDay = (day: keyof typeof schedule, value: string) => setSchedule((old) => ({ ...old, [day]: Number(value) }));
+  const setDay = (day: "mondayMinutes" | "tuesdayMinutes" | "wednesdayMinutes" | "thursdayMinutes" | "fridayMinutes" | "saturdayMinutes" | "sundayMinutes", value: string) => setSchedule((old) => ({ ...old, [day]: Number(value) }));
 
   return (
     <main className="mx-auto min-h-screen max-w-4xl px-4 py-8 sm:px-8">
