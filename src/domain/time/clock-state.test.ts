@@ -20,6 +20,13 @@ describe("clock state transitions", () => {
     });
   });
 
+  it("rejects overlapping break intervals", () => {
+    let state = clockIn(emptyClockState(), t("08"));
+    state = startBreak(state, t("12"));
+    state = endBreak(state, t("12", "30"));
+    expect(() => startBreak(state, t("12", "15"))).toThrow(/dürfen sich nicht überschneiden/);
+  });
+
   it("does not allow clock-out while a break is open", () => {
     let state = clockIn(emptyClockState(), t("08"));
     state = startBreak(state, t("12"));
