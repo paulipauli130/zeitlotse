@@ -21,6 +21,48 @@ export async function GET() {
   return NextResponse.json(result.rows, { headers: { "Cache-Control": "no-store" } });
 }
 
+
+const cancelSchema = z.object({ id: z.string().uuid() });
+
+export async function PATCH(request: Request) {
+  if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  const parsed = cancelSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Ungültige Abwesenheit." }, { status: 400 });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT id FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
+    const absence = await client.query("SELECT * FROM absences WHERE user_id = $1 AND id = $2 FOR UPDATE", [session.user.id, parsed.data.id]);
+    if (!absence.rowCount) throw new Error("NOT_FOUND");
+    if (absence.rows[0].status === "cancelled") {
+      await client.query("COMMIT");
+      return NextResponse.json(absence.rows[0]);
+    }
+    const closed = await client.query(
+      "SELECT 1 FROM workdays WHERE user_id = $1 AND status = 'closed' AND local_date BETWEEN $2::date AND $3::date LIMIT 1",
+      [session.user.id, absence.rows[0].starts_on, absence.rows[0].ends_on],
+    );
+    if (closed.rowCount) throw new Error("DAY_CLOSED");
+    const updated = await client.query("UPDATE absences SET status = 'cancelled' WHERE user_id = $1 AND id = $2 RETURNING *", [session.user.id, parsed.data.id]);
+    await client.query(
+      "INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, entity_id, details) VALUES ($1,$1,'absence.cancelled','absence',$2,$3::jsonb)",
+      [session.user.id, parsed.data.id, JSON.stringify({ absenceType: absence.rows[0].absence_type })],
+    );
+    await client.query("COMMIT");
+    return NextResponse.json(updated.rows[0]);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    const code = error instanceof Error ? error.message : "";
+    const messages: Record<string, string> = {
+      NOT_FOUND: "Abwesenheit nicht gefunden.",
+      DAY_CLOSED: "Mindestens ein Tag ist bereits abgeschlossen. Korrigiere das Gleitzeitkonto über die Auswertungen.",
+    };
+    return NextResponse.json({ error: messages[code] || "Abwesenheit konnte nicht storniert werden." }, { status: code === "NOT_FOUND" ? 404 : 409 });
+  } finally { client.release(); }
+}
+
 export async function POST(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const session = await auth.api.getSession({ headers: await headers() });
