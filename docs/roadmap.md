@@ -20,6 +20,7 @@
 
 ## Phase 2 – Anwendung
 - [ ] Authentifizierung und Benutzerprofil.
+- [ ] MFA: E-Mail-OTP, Passkeys/WebAuthn und TOTP-Authenticator-Apps inkl. Recovery-Codes.
 - [ ] Dashboard mit persistenten Kommen-/Gehen-Aktionen und Live-Zeit.
 - [ ] Tages-, Wochen- und Monatsübersicht.
 - [ ] Manuelle Korrekturen mit Änderungsgrund.
