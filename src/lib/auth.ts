@@ -5,6 +5,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
+import { hashPassword, verifyPassword } from "@/lib/password";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL ist nicht konfiguriert.");
@@ -77,6 +78,10 @@ export const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
     minPasswordLength: 12,
     maxPasswordLength: 128,
+    password: { hash: hashPassword, verify: verifyPassword },
+    sendResetPassword: async ({ user, url }) => {
+      await sendMail(user.email, "Zeitlotse – Passwort zurücksetzen", "Setze dein Passwort zurück: " + url, '<p>Setze dein Passwort zurück:</p><p><a href="' + url + '">Passwort zurücksetzen</a></p>');
+    },
   },
   emailVerification: {
     sendVerificationEmail: async ({ user, url }) => {
