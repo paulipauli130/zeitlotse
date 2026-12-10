@@ -22,7 +22,7 @@ export async function applyClockAction(userId: string, action: ClockAction, idem
     }
 
     const now = new Date();
-    const tzResult = await client.query("SELECT timezone FROM app_users WHERE id = $1", [userId]);
+    const tzResult = await client.query("SELECT timezone FROM app_users WHERE id = $1 FOR UPDATE", [userId]);
     const timezone = tzResult.rows[0]?.timezone as string | undefined;
     if (!timezone) throw new Error("USER_NOT_FOUND");
 
