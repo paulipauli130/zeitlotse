@@ -17,7 +17,11 @@ import {
 
 export const appUsers = pgTable("app_users", {
   id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull().default("Zeitlotse Benutzer"),
   email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   passwordHash: text("password_hash"),
   timezone: text("timezone").notNull().default("Europe/Berlin"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
