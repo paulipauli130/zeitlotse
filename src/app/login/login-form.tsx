@@ -13,7 +13,10 @@ export function LoginForm() {
   const [code, setCode] = useState("");
   const [method, setMethod] = useState<TwoFactorMethod>("totp");
   const [challenge, setChallenge] = useState(search.get("mfa") === "1");
-  const [methods, setMethods] = useState<TwoFactorMethod[]>(["totp", "otp"]);
+  const [methods, setMethods] = useState<TwoFactorMethod[]>(() => {
+    const value = search.get("methods");
+    return value ? value.split(",").filter((item): item is TwoFactorMethod => item === "totp" || item === "otp") : ["totp", "otp"];
+  });
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -29,7 +32,6 @@ export function LoginForm() {
       setMethods(available);
       setMethod(available.includes("totp") ? "totp" : "otp");
       setChallenge(true);
-      if (available.includes("otp")) await authClient.twoFactor.sendOtp({ trustDevice: false });
       return;
     }
     router.replace("/"); router.refresh();
@@ -82,7 +84,7 @@ export function LoginForm() {
           <label className="block text-sm font-medium">Code<input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
           <button disabled={busy} className="w-full rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Prüfe Code …" : "Code bestätigen"}</button>
           <button type="button" onClick={useBackupCode} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 text-sm font-medium">Stattdessen Recovery-Code verwenden</button>
-          {method === "otp" && <button type="button" onClick={() => void authClient.twoFactor.sendOtp({ trustDevice: false })} className="w-full text-sm text-[var(--brand)] underline">E-Mail-Code erneut senden</button>}
+          {method === "otp" && <button type="button" onClick={async () => { const result = await authClient.twoFactor.sendOtp({ trustDevice: false }); setMessage(result.error?.message || "E-Mail-Code wurde angefordert."); }} className="w-full text-sm text-[var(--brand)] underline">E-Mail-Code anfordern / erneut senden</button>}
         </form>}
         {message && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{message}</p>}
       </section>
