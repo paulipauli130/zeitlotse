@@ -4,7 +4,7 @@ import Link from "next/link";
 
 type Profile = { name: string; email: string; timezone: string };
 type Schedule = { id: string; name: string; valid_from: string; valid_until: string | null };
-type RecordItem = { id: string; starts_on?: string; ends_on?: string; local_date?: string; absence_type?: string; status?: string; weekday?: number };
+type RecordItem = { id: string; starts_on?: string; ends_on?: string; local_date?: string; valid_from?: string; valid_until?: string | null; absence_type?: string; status?: string; weekday?: number };
 
 async function send(path: string, method: string, body?: unknown) {
   const response = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
