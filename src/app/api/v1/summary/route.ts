@@ -35,5 +35,5 @@ export async function GET(request: Request) {
     balanceMinutes: acc.balanceMinutes + row.ledgerMinutes,
   }), { targetMinutes: 0, actualMinutes: 0, balanceMinutes: 0 });
   const lifetime = await pool.query("SELECT COALESCE(SUM(amount_minutes),0)::int AS balance FROM ledger_entries WHERE user_id = $1", [session.user.id]);
-  return NextResponse.json({ from: from.data, to: to.data, days: rows, totals, lifetimeBalanceMinutes: Number(lifetime.rows[0].balance) });
+  return NextResponse.json({ from: from.data, to: to.data, days: rows, totals, lifetimeBalanceMinutes: Number(lifetime.rows[0].balance) }, { headers: { "Cache-Control": "no-store, private" } });
 }
