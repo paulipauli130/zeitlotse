@@ -35,6 +35,13 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 
 ## Sicherheit
 - Argon2id für lokale Passwort-Hashes, sofern lokale Passwörter eingesetzt werden.
+- Mehrfaktor-Authentifizierung (MFA) mit einzeln verwaltbaren Faktoren: E-Mail-OTP, Passkeys/WebAuthn und TOTP-Authenticator-Apps (RFC 6238, kompatibel mit Google Authenticator).
+- E-Mail-OTP: verifizierte E-Mail-Adresse, kurze Ablaufzeit, Einmalverwendung, Hashing, Zweckbindung, begrenzte Fehlversuche, Rate-Limits und sichere SMTP-Zustellung.
+- SMTP-Konfiguration ausschließlich über Secrets/Umgebungsvariablen; Absenderadresse `noreply@paulbuettner.de`. Die Mailbox-Adresse allein ist keine SMTP-Konfiguration.
+- Passkeys: serverseitig validierte WebAuthn-Challenges mit Origin-/RP-ID-Prüfung, User Verification und Einmalverwendung; nur Credential Public Key und Metadaten speichern.
+- TOTP-Secrets nach Enrollment-Verifikation verschlüsselt speichern; Verschlüsselungsschlüssel außerhalb der Datenbank über Deployment-Secret.
+- Gehashte, einmalig verwendbare Recovery-Codes; Faktoränderungen und MFA-Deaktivierung nur nach Re-Authentifizierung.
+- MFA-Events auditieren; keine MFA-Bypass- oder Recovery-Schwachstelle.
 - Sichere HttpOnly-, Secure- und SameSite-Cookies für Sessions.
 - CSRF-Schutz für cookie-authentifizierte schreibende Requests.
 - Rate-Limits und Brute-Force-Schutz für Login und sensible Endpunkte.
@@ -42,6 +49,7 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Audit Events für relevante Änderungen.
 - Secrets ausschließlich über Umgebungsvariablen oder Secret Stores.
 - HTTPS im produktiven Betrieb.
+- Änderungen an MFA-Faktoren lösen eine Sicherheitsbenachrichtigung aus; Zugangswiederherstellung muss unabhängig getestet werden.
 - Regelmäßige PostgreSQL-Backups und überprüfte Restore-Tests.
 
 ## PWA und Offline
