@@ -53,7 +53,8 @@ export function Dashboard() {
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [loading, setLoading] = useState(true);
-  const [closing, setClosing] = useState(false);\n  const [online, setOnline] = useState(true);
+  const [closing, setClosing] = useState(false);
+  const [online, setOnline] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
@@ -74,6 +75,11 @@ export function Dashboard() {
   }, [router]);
 
   useEffect(() => {
+    setOnline(navigator.onLine);
+    const handleOnline = () => setOnline(true);
+    const handleOffline = () => setOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
     const synchronize = async () => {
       const result = await syncPendingClockActions();
       if (result.synced > 0) { setMessage(result.synced + " Offline-Buchung(en) synchronisiert."); await refresh(); }
@@ -93,7 +99,9 @@ export function Dashboard() {
     return () => {
       window.clearInterval(refreshInterval);
       window.clearInterval(clockInterval);
-      window.removeEventListener("online", synchronize);\n      window.removeEventListener("online", handleOnline);\n      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", synchronize);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
       navigator.serviceWorker?.removeEventListener("message", onServiceWorkerMessage);
     };
   }, [refresh]);
