@@ -84,11 +84,6 @@ export function Dashboard() {
   }, [router]);
 
   useEffect(() => {
-    setOnline(navigator.onLine);
-    const handleOnline = () => setOnline(true);
-    const handleOffline = () => setOnline(false);
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
     const synchronize = async () => {
       const result = await syncPendingClockActions();
       if (result.synced > 0) { setMessage(result.synced + " Offline-Buchung(en) synchronisiert."); await refresh(); }
@@ -109,8 +104,6 @@ export function Dashboard() {
       window.clearInterval(refreshInterval);
       window.clearInterval(clockInterval);
       window.removeEventListener("online", synchronize);
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
       navigator.serviceWorker?.removeEventListener("message", onServiceWorkerMessage);
     };
   }, [refresh]);
