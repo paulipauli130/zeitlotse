@@ -69,7 +69,7 @@ POSTGRES_USER=zeitlotse
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 AUTH_SECRET=$AUTH_SECRET
 BOOTSTRAP_TOKEN=$BOOTSTRAP_TOKEN
-BETTER_AUTH_URL=http://localhost:3000
+BETTER_AUTH_URL=http://localhost:3180
 WEBAUTHN_RP_ID=localhost
 TRUSTED_ORIGINS=
 SMTP_HOST=
@@ -98,7 +98,7 @@ append_env_default() {
     printf '%s=%s\n' "$key" "$value" >> .env
   fi
 }
-append_env_default BETTER_AUTH_URL "http://localhost:3000"
+append_env_default BETTER_AUTH_URL "http://localhost:3180"
 append_env_default WEBAUTHN_RP_ID "localhost"
 append_env_default TRUSTED_ORIGINS ""
 append_env_default SMTP_HOST ""
