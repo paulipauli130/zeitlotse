@@ -42,14 +42,15 @@ CREATE TABLE IF NOT EXISTS workdays (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK ((status = 'open' AND closed_at IS NULL) OR (status = 'closed' AND closed_at IS NOT NULL)),
-  UNIQUE (user_id, local_date)
+  UNIQUE (user_id, local_date),
+  UNIQUE (id, user_id)
 );
 CREATE INDEX IF NOT EXISTS workdays_user_date_idx ON workdays(user_id, local_date DESC);
 
 CREATE TABLE IF NOT EXISTS time_entries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
-  workday_id uuid NOT NULL REFERENCES workdays(id) ON DELETE CASCADE,
+  workday_id uuid NOT NULL,
   entry_type text NOT NULL CHECK (entry_type IN ('work', 'break', 'school', 'vacation', 'sickness', 'public_holiday', 'correction')),
   starts_at timestamptz NOT NULL,
   ends_at timestamptz,
@@ -59,7 +60,8 @@ CREATE TABLE IF NOT EXISTS time_entries (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (ends_at IS NULL OR ends_at > starts_at),
-  UNIQUE (user_id, idempotency_key)
+  UNIQUE (user_id, idempotency_key),
+  FOREIGN KEY (workday_id, user_id) REFERENCES workdays(id, user_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS time_entries_user_start_idx ON time_entries(user_id, starts_at DESC);
 CREATE INDEX IF NOT EXISTS time_entries_workday_idx ON time_entries(workday_id, starts_at);
@@ -102,19 +104,21 @@ CREATE TABLE IF NOT EXISTS school_days (
   template_id uuid REFERENCES school_day_templates(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (user_id, local_date)
+  UNIQUE (user_id, local_date),
+  CHECK (status <> 'cancelled' OR credit_minutes = 0)
 );
 
 CREATE TABLE IF NOT EXISTS ledger_entries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
-  workday_id uuid NOT NULL REFERENCES workdays(id) ON DELETE RESTRICT,
+  workday_id uuid NOT NULL,
   entry_type text NOT NULL CHECK (entry_type IN ('daily_balance', 'absence_credit', 'manual_adjustment', 'reversal')),
   amount_minutes integer NOT NULL,
   source_key text NOT NULL,
   reverses_entry_id uuid REFERENCES ledger_entries(id) ON DELETE RESTRICT,
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (user_id, source_key)
+  UNIQUE (user_id, source_key),
+  FOREIGN KEY (workday_id, user_id) REFERENCES workdays(id, user_id) ON DELETE RESTRICT
 );
 CREATE INDEX IF NOT EXISTS ledger_entries_user_created_idx ON ledger_entries(user_id, created_at);
 
