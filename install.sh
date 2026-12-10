@@ -77,7 +77,7 @@ SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=
 SMTP_PASSWORD=
-SMTP_FROM=Zeitlotse noreply@paulbuettner.de
+SMTP_FROM=Zeitlotse <noreply@paulbuettner.de>
 EOF
   chmod 600 .env
   if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
@@ -106,7 +106,7 @@ append_env_default SMTP_PORT "587"
 append_env_default SMTP_SECURE "false"
 append_env_default SMTP_USER ""
 append_env_default SMTP_PASSWORD ""
-append_env_default SMTP_FROM "Zeitlotse noreply@paulbuettner.de"
+append_env_default SMTP_FROM "Zeitlotse <noreply@paulbuettner.de>"
 
 chmod 600 .env
 
