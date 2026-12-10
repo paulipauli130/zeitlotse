@@ -16,7 +16,7 @@ export function SecuritySettings({ email }: { email: string }) {
 
   const loadPasskeys = useCallback(async () => {
     const result = await authClient.passkey.listUserPasskeys();
-    if (result.data) setPasskeys(result.data.map((item) => ({ id: item.id, name: item.name, createdAt: item.createdAt })));
+    if (result.data) setPasskeys(result.data.map((item) => ({ id: item.id, name: item.name ?? null, createdAt: item.createdAt })));
   }, []);
   useEffect(() => { void Promise.resolve().then(() => loadPasskeys()); }, [loadPasskeys]);
 
