@@ -7,16 +7,12 @@ type TwoFactorMethod = "totp" | "otp";
 
 export function LoginForm() {
   const router = useRouter();
-  const search = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [method, setMethod] = useState<TwoFactorMethod>("totp");
-  const [challenge, setChallenge] = useState(search.get("mfa") === "1");
-  const [methods, setMethods] = useState<TwoFactorMethod[]>(() => {
-    const value = search.get("methods");
-    return value ? value.split(",").filter((item): item is TwoFactorMethod => item === "totp" || item === "otp") : ["totp", "otp"];
-  });
+  const [challenge, setChallenge] = useState(false);
+  const [methods, setMethods] = useState<TwoFactorMethod[]>(["totp", "otp"]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
