@@ -15,8 +15,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate installer syntax
-        run: bash -n install.sh
+      - name: Validate shell scripts
+        run: bash -n install.sh scripts/backup.sh scripts/restore.sh
       - name: Validate Docker Compose configuration
         run: APP_PORT=3180 POSTGRES_DB=zeitlotse POSTGRES_USER=zeitlotse POSTGRES_PASSWORD=ci-placeholder AUTH_SECRET=ci-placeholder docker compose config --quiet
       - name: Validate PostgreSQL schema
