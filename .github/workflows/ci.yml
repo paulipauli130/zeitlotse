@@ -22,9 +22,7 @@ jobs:
       - name: Validate PostgreSQL schema
         shell: bash
         run: |
-          docker run --detach --name zeitlotse-schema-check \\
-            --env POSTGRES_PASSWORD=ci-placeholder \\
-            --env POSTGRES_DB=zeitlotse postgres:17-alpine
+          docker run --detach --name zeitlotse-schema-check --env POSTGRES_PASSWORD=ci-placeholder --env POSTGRES_DB=zeitlotse postgres:17-alpine
           trap 'docker rm -f zeitlotse-schema-check >/dev/null 2>&1 || true' EXIT
           ready=0
           for attempt in $(seq 1 30); do
