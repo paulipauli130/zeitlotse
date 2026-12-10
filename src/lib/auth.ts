@@ -1,0 +1,141 @@
+import { timingSafeEqual } from "node:crypto";
+import { Pool } from "pg";
+import nodemailer from "nodemailer";
+import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { twoFactor } from "better-auth/plugins";
+import { passkey } from "@better-auth/passkey";
+
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error("DATABASE_URL ist nicht konfiguriert.");
+if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 32) {
+  throw new Error("AUTH_SECRET muss mindestens 32 Zeichen lang sein.");
+}
+
+export const pool = new Pool({
+  connectionString,
+  max: 10,
+  idleTimeoutMillis: 20_000,
+  connectionTimeoutMillis: 10_000,
+});
+
+const mailTransport = () => {
+  const host = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const password = process.env.SMTP_PASSWORD;
+  if (!host || !user || !password) {
+    throw new Error("SMTP ist nicht konfiguriert. SMTP_HOST, SMTP_USER und SMTP_PASSWORD fehlen.");
+  }
+  return nodemailer.createTransport({
+    host,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: process.env.SMTP_SECURE === "true",
+    auth: { user, pass: password },
+  });
+};
+
+async function sendMail(to: string, subject: string, text: string, html: string) {
+  await mailTransport().sendMail({
+    from: process.env.SMTP_FROM || "Zeitlotse <noreply@paulbuettner.de>",
+    to,
+    subject,
+    text,
+    html,
+  });
+}
+
+function safeTokenMatch(candidate: string | null, expected: string | undefined) {
+  if (!candidate || !expected) return false;
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+const baseURL = process.env.BETTER_AUTH_URL || "http://localhost:3000";
+const trustedOrigins = [
+  baseURL,
+  ...(process.env.TRUSTED_ORIGINS || "").split(",").map((origin) => origin.trim()).filter(Boolean),
+];
+
+export const auth = betterAuth({
+  appName: "Zeitlotse",
+  baseURL,
+  secret: process.env.AUTH_SECRET,
+  trustedOrigins,
+  database: pool,
+  advanced: {
+    database: {
+      generateId: "uuid",
+      casing: "snake_case",
+    },
+    useSecureCookies: baseURL.startsWith("https://"),
+  },
+  user: { modelName: "app_users" },
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    revokeSessionsOnPasswordReset: true,
+    minPasswordLength: 12,
+    maxPasswordLength: 128,
+  },
+  emailVerification: {
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendMail(
+        user.email,
+        "Zeitlotse – E-Mail-Adresse bestätigen",
+        "Bestätige deine E-Mail-Adresse: " + url + "\n\nWenn du diese Anmeldung nicht gestartet hast, ignoriere diese Nachricht.",
+        '<p>Bestätige deine E-Mail-Adresse:</p><p><a href="' + url + '">E-Mail-Adresse bestätigen</a></p><p>Wenn du diese Anmeldung nicht gestartet hast, ignoriere diese Nachricht.</p>',
+      );
+    },
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+  },
+  plugins: [
+    twoFactor({
+      issuer: "Zeitlotse",
+      twoFactorTable: "two_factor",
+      allowPasswordless: true,
+      totpOptions: { storeSecret: "encrypted" },
+      otpOptions: {
+        async sendOTP({ user, otp }) {
+          await sendMail(
+            user.email,
+            "Zeitlotse – Dein Anmeldecode",
+            "Dein Zeitlotse-Anmeldecode lautet: " + otp + "\n\nDer Code ist nur kurz gültig. Gib ihn niemals an andere Personen weiter.",
+            '<p>Dein Zeitlotse-Anmeldecode:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">' + otp + "</p><p>Der Code ist nur kurz gültig. Gib ihn niemals an andere Personen weiter.</p>",
+          );
+        },
+      },
+    }),
+    passkey({
+      rpID: process.env.WEBAUTHN_RP_ID || "localhost",
+      origin: baseURL,
+      registration: { userVerification: "required" },
+      authentication: { userVerification: "required" },
+    }),
+  ],
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, ctx) => {
+          const supplied = ctx.context.headers?.get("x-zeitlotse-bootstrap") ?? null;
+          if (!safeTokenMatch(supplied, process.env.BOOTSTRAP_TOKEN)) {
+            throw new APIError("FORBIDDEN", { message: "Die Ersteinrichtung ist nur mit dem Installationscode möglich." });
+          }
+          const result = await pool.query("SELECT COUNT(*)::int AS count FROM app_users");
+          if (result.rows[0]?.count !== 0) {
+            throw new APIError("FORBIDDEN", { message: "Das erste Benutzerkonto wurde bereits eingerichtet." });
+          }
+          return { data: user };
+        },
+        after: async (user) => {
+          await pool.query(
+            "INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes) VALUES ($1, 'Standard – 40 Stunden', CURRENT_DATE, 480, 480, 480, 480, 480) ON CONFLICT (user_id, valid_from) DO NOTHING",
+            [user.id],
+          );
+        },
+      },
+    },
+  },
+  rateLimit: { enabled: true, window: 60, max: 100 },
+});
