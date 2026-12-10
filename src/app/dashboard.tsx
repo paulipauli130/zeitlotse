@@ -38,12 +38,12 @@ export function Dashboard() {
     }
   }, [router]);
   useEffect(() => {
-    void refresh();
     const synchronize = async () => {
       const result = await syncPendingClockActions();
       if (result.synced > 0) { setMessage(result.synced + " Offline-Buchung(en) synchronisiert."); await refresh(); }
       if (result.error) setMessage(result.error);
     };
+    void Promise.resolve().then(async () => { await refresh(); await synchronize(); });
     window.addEventListener("online", synchronize);
     return () => window.removeEventListener("online", synchronize);
   }, [refresh]);
