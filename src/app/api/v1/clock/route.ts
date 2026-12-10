@@ -1,0 +1,41 @@
+import { NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { applyClockAction, getClockSnapshot } from "@/server/clock";
+
+export const runtime = "nodejs";
+const bodySchema = z.object({
+  action: z.enum(["clock_in", "clock_out", "break_start", "break_end"]),
+  idempotencyKey: z.string().uuid(),
+});
+
+export async function GET() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  const snapshot = await getClockSnapshot(session.user.id);
+  return NextResponse.json(snapshot, { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST(request: Request) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Ungültige Eingabe.", details: parsed.error.flatten() }, { status: 400 });
+  try {
+    const result = await applyClockAction(session.user.id, parsed.data.action, parsed.data.idempotencyKey);
+    return NextResponse.json(result);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "UNKNOWN";
+    const messages: Record<string, string> = {
+      ALREADY_CLOCKED_IN: "Du bist bereits eingestempelt.",
+      NOT_CLOCKED_IN: "Du bist aktuell nicht eingestempelt.",
+      BREAK_STILL_OPEN: "Beende zuerst deine laufende Pause.",
+      BREAK_ALREADY_OPEN: "Es läuft bereits eine Pause.",
+      NO_OPEN_BREAK: "Es läuft keine Pause.",
+      IDEMPOTENCY_CONFLICT: "Dieser Buchungsschlüssel wurde bereits für eine andere Aktion verwendet.",
+      USER_NOT_FOUND: "Benutzerkonto nicht gefunden.",
+    };
+    return NextResponse.json({ error: messages[code] || "Buchung fehlgeschlagen." }, { status: code === "IDEMPOTENCY_CONFLICT" ? 409 : 400 });
+  }
+}
