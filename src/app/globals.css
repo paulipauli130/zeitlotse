@@ -159,3 +159,24 @@ a { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* Shared settings and security surfaces */
+.zeit-settings-page { padding-top: 34px; padding-bottom: 48px; }
+.zeit-settings-page > a:first-child { display: inline-flex; align-items: center; border-radius: 6px; color: #1768b5; font-size: 12px; font-weight: 700; text-decoration: none; }
+.zeit-settings-page > a:first-child:hover { color: #0c477e; }
+.zeit-settings-page > h1 { font-size: clamp(28px, 3vw, 36px); letter-spacing: -.05em; font-weight: 760; }
+.zeit-settings-page > section { border-color: #e3e9f0; border-radius: 12px; box-shadow: 0 2px 6px rgba(17,38,64,.025); padding: 22px; }
+.zeit-settings-page > section h2 { color: #142b47; letter-spacing: -.025em; font-size: 16px; }
+.zeit-settings-page > section p { line-height: 1.65; }
+.zeit-settings-page label { color: #52657b; font-size: 12px; font-weight: 650; }
+.zeit-settings-page input, .zeit-settings-page select, .zeit-settings-page textarea { border-color: #dfe6ee; border-radius: 8px; background: #fbfcfd; color: #172e49; font-size: 13px; outline: none; transition: border-color .15s ease, box-shadow .15s ease; }
+.zeit-settings-page input:focus, .zeit-settings-page select:focus, .zeit-settings-page textarea:focus { border-color: #5b9bd3; box-shadow: 0 0 0 3px #eaf3fb; }
+.zeit-settings-page button { border-radius: 8px; font-size: 12px; transition: background .15s ease, border-color .15s ease; }
+.zeit-settings-page button:disabled { cursor: not-allowed; }
+.zeit-settings-page ul > li { color: #52657b; font-size: 12px; }
+.zeit-settings-page [role="status"] { border: 1px solid #dce8f4; background: #f3f8fc; color: #315a7e; }
+@media (max-width: 640px) {
+  .zeit-settings-page { padding: 24px 16px 36px; }
+  .zeit-settings-page > section { padding: 17px; }
+}
