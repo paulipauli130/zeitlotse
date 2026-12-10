@@ -10,6 +10,7 @@ type Snapshot = {
   open_break: { id: string; starts_at: string } | null;
   timezone: string;
   balance_minutes: number;
+  live_work_minutes: number;
   recent_entries: Array<{ id: string; entry_type: string; starts_at: string; ends_at: string | null; note: string | null }> | null;
 };
 
@@ -104,7 +105,7 @@ export function Dashboard() {
         </header>
         <section className="mt-10"><p className="text-sm font-semibold text-[var(--brand)]">DASHBOARD</p><h1 className="mt-2 text-3xl font-bold sm:text-4xl">Arbeitszeit</h1><p className="mt-2 text-sm text-[var(--muted)]">Erfasse deine Arbeitszeit und Pausen.</p></section>
         <section className="mt-8 grid gap-3 sm:grid-cols-3">
-          <article className="rounded-2xl border border-[var(--line)] bg-white p-5"><p className="text-sm text-[var(--muted)]">Status</p><p className="mt-2 text-2xl font-bold">{onBreak ? "Pause" : clockedIn ? "Eingestempelt" : "Nicht eingestempelt"}</p><p className="mt-1 text-xs text-[var(--muted)]">{snapshot?.open_work ? "Seit " + new Date(snapshot.open_work.starts_at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Keine laufende Arbeitszeit"}</p></article>
+          <article className="rounded-2xl border border-[var(--line)] bg-white p-5"><p className="text-sm text-[var(--muted)]">Status</p><p className="mt-2 text-2xl font-bold">{onBreak ? "Pause" : clockedIn ? "Eingestempelt" : "Nicht eingestempelt"}</p><p className="mt-1 text-xs text-[var(--muted)]">{snapshot?.open_work ? "Seit " + new Date(snapshot.open_work.starts_at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Keine laufende Arbeitszeit"}</p><p className="mt-2 text-sm font-semibold tabular-nums">Netto heute: {durationLabel(snapshot?.live_work_minutes || 0)}</p></article>
           <article className="rounded-2xl border border-[var(--line)] bg-white p-5"><p className="text-sm text-[var(--muted)]">Gleitzeitkonto</p><p className="mt-2 text-2xl font-bold tabular-nums">{durationLabel(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0)}</p><p className="mt-1 text-xs text-[var(--muted)]">Gesamter Saldo</p></article>
           <article className="rounded-2xl border border-[var(--line)] bg-white p-5"><p className="text-sm text-[var(--muted)]">Dieser Monat</p><p className="mt-2 text-2xl font-bold tabular-nums">{durationLabel(summary?.totals.actualMinutes || 0)}</p><p className="mt-1 text-xs text-[var(--muted)]">Ist-Zeit · Soll {durationLabel(summary?.totals.targetMinutes || 0)}</p></article><article className="rounded-2xl border border-[var(--line)] bg-white p-5"><p className="text-sm text-[var(--muted)]">Zeitzone</p><p className="mt-2 text-2xl font-bold">{snapshot?.timezone || "Europe/Berlin"}</p><p className="mt-1 text-xs text-[var(--muted)]">Persönliche Zeitzone</p></article>
         </section>
