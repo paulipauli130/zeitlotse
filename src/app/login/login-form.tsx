@@ -1,0 +1,91 @@
+"use client";
+import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { authClient } from "@/lib/auth-client";
+
+type TwoFactorMethod = "totp" | "otp";
+
+export function LoginForm() {
+  const router = useRouter();
+  const search = useSearchParams();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [method, setMethod] = useState<TwoFactorMethod>("totp");
+  const [challenge, setChallenge] = useState(search.get("mfa") === "1");
+  const [methods, setMethods] = useState<TwoFactorMethod[]>(["totp", "otp"]);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function signIn(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setMessage("");
+    const result = await authClient.signIn.email({ email, password });
+    setBusy(false);
+    if (result.error) { setMessage(result.error.message || "Anmeldung fehlgeschlagen."); return; }
+    const data = result.data as typeof result.data & { twoFactorRedirect?: boolean; twoFactorMethods?: TwoFactorMethod[] };
+    if (data?.twoFactorRedirect) {
+      const available = data.twoFactorMethods || ["totp", "otp"];
+      setMethods(available);
+      setMethod(available.includes("totp") ? "totp" : "otp");
+      setChallenge(true);
+      if (available.includes("otp")) await authClient.twoFactor.sendOtp({ trustDevice: false });
+      return;
+    }
+    router.replace("/"); router.refresh();
+  }
+
+  async function verify(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setMessage("");
+    const result = method === "totp"
+      ? await authClient.twoFactor.verifyTotp({ code, trustDevice: false })
+      : await authClient.twoFactor.verifyOtp({ code, trustDevice: false });
+    setBusy(false);
+    if (result.error) { setMessage(result.error.message || "Code ungültig oder abgelaufen."); return; }
+    router.replace("/"); router.refresh();
+  }
+
+  async function useBackupCode() {
+    setBusy(true);
+    const result = await authClient.twoFactor.verifyBackupCode({ code, trustDevice: false });
+    setBusy(false);
+    if (result.error) setMessage(result.error.message || "Recovery-Code ungültig.");
+    else { router.replace("/"); router.refresh(); }
+  }
+
+  async function passkeySignIn() {
+    setBusy(true);
+    const result = await authClient.signIn.passkey({});
+    setBusy(false);
+    if (result.error) setMessage(result.error.message || "Passkey-Anmeldung fehlgeschlagen.");
+    else { router.replace("/"); router.refresh(); }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center px-4 py-10">
+      <section className="w-full max-w-md rounded-3xl border border-[var(--line)] bg-white p-6 shadow-sm sm:p-8">
+        <p className="text-sm font-semibold text-[var(--brand)]">ZEITLOTSE</p>
+        <h1 className="mt-3 text-2xl font-bold">{challenge ? "Zweiter Faktor" : "Willkommen zurück"}</h1>
+        {!challenge ? <>
+          <form onSubmit={signIn} className="mt-6 space-y-4">
+            <label className="block text-sm font-medium">E-Mail-Adresse<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
+            <label className="block text-sm font-medium">Passwort<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
+            <button disabled={busy} className="w-full rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Anmeldung …" : "Anmelden"}</button>
+          </form>
+          <div className="my-5 flex items-center gap-3 text-xs text-[var(--muted)]"><span className="h-px flex-1 bg-[var(--line)]"/><span>oder</span><span className="h-px flex-1 bg-[var(--line)]"/></div>
+          <button onClick={passkeySignIn} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 font-semibold">Mit Passkey anmelden</button>
+          <p className="mt-5 text-center text-xs text-[var(--muted)]">Erste Anmeldung? <a href="/setup" className="font-semibold text-[var(--brand)] underline">Konto einrichten</a></p>
+        </> : <form onSubmit={verify} className="mt-6 space-y-4">
+          <p className="text-sm text-[var(--muted)]">Bestätige deine Anmeldung mit einem Einmalcode.</p>
+          <label className="block text-sm font-medium">Verfahren<select value={method} onChange={(e) => setMethod(e.target.value as TwoFactorMethod)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3">{methods.includes("totp") && <option value="totp">Authenticator-App</option>}{methods.includes("otp") && <option value="otp">E-Mail-Code</option>}</select></label>
+          <label className="block text-sm font-medium">Code<input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
+          <button disabled={busy} className="w-full rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Prüfe Code …" : "Code bestätigen"}</button>
+          <button type="button" onClick={useBackupCode} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 text-sm font-medium">Stattdessen Recovery-Code verwenden</button>
+          {method === "otp" && <button type="button" onClick={() => void authClient.twoFactor.sendOtp({ trustDevice: false })} className="w-full text-sm text-[var(--brand)] underline">E-Mail-Code erneut senden</button>}
+        </form>}
+        {message && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{message}</p>}
+      </section>
+    </main>
+  );
+}
