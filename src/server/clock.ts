@@ -68,6 +68,8 @@ export async function applyClockAction(userId: string, action: ClockAction, idem
     let entryId: string | null = null;
     if (action === "clock_in") {
       if (openWork.rowCount) throw new Error("ALREADY_CLOCKED_IN");
+      const latest = await client.query("SELECT MAX(ends_at) AS latest_end FROM time_entries WHERE user_id = $1 AND entry_type = 'work' AND ends_at IS NOT NULL", [userId]);
+      if (latest.rows[0]?.latest_end && now.getTime() < new Date(latest.rows[0].latest_end).getTime()) throw new Error("EVENT_OUT_OF_ORDER");
       const overlap = await client.query(
         "SELECT 1 FROM time_entries WHERE user_id = $1 AND entry_type = 'work' AND starts_at <= $2 AND (ends_at IS NULL OR ends_at > $2) LIMIT 1",
         [userId, now],
@@ -82,6 +84,8 @@ export async function applyClockAction(userId: string, action: ClockAction, idem
       if (!openWork.rowCount) throw new Error("NOT_CLOCKED_IN");
       if (now.getTime() <= new Date(openWork.rows[0].starts_at).getTime()) throw new Error("INVALID_INTERVAL_ORDER");
       if (openBreak.rowCount) throw new Error("BREAK_STILL_OPEN");
+      const overlap = await client.query("SELECT 1 FROM time_entries WHERE user_id = $1 AND entry_type = 'work' AND id <> $2 AND starts_at < $3 AND ends_at > $4 LIMIT 1", [userId, openWork.rows[0].id, now, openWork.rows[0].starts_at]);
+      if (overlap.rowCount) throw new Error("WORK_INTERVAL_OVERLAP");
       const result = await client.query("UPDATE time_entries SET ends_at = $2, updated_at = $2 WHERE id = $1 RETURNING id", [openWork.rows[0].id, now]);
       entryId = result.rows[0].id as string;
     } else if (action === "break_start") {
