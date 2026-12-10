@@ -16,7 +16,7 @@ as_root() {
 [[ "$(uname -s)" == "Linux" ]] || fail "Dieses Installationsskript ist für Linux-Server vorgesehen."
 
 # Install Docker Engine and Compose v2 on Debian when they are not already available.
-if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+if ! command -v docker >/dev/null 2>&1; then
   [[ -f /etc/os-release ]] || fail "Linux-Distribution konnte nicht erkannt werden."
   . /etc/os-release
   [[ "${ID:-}" == "debian" ]] || fail "Die automatische Docker-Installation ist aktuell für Debian vorgesehen (erkannt: ${ID:-unbekannt})."
@@ -32,6 +32,8 @@ if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>
   as_root apt-get update
   as_root apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   as_root systemctl enable --now docker
+elif ! docker compose version >/dev/null 2>&1; then
+  fail "Docker ist bereits installiert, aber Docker Compose v2 fehlt. Die bestehende Docker-Installation wird aus Sicherheitsgründen nicht ersetzt. Installiere das Compose-Plugin passend zu deiner vorhandenen Docker-Installation und starte erneut."
 fi
 
 # If the current account cannot access the daemon, retry the whole installer as root.
