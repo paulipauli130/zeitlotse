@@ -1,5 +1,6 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import * as schema from "./schema";
 
 type DatabaseGlobals = typeof globalThis & {
   __zeitlotsePostgres?: ReturnType<typeof postgres>;
@@ -24,7 +25,7 @@ function getPostgresClient(): ReturnType<typeof postgres> {
 }
 
 export function getDatabase() {
-  return drizzle(getPostgresClient());
+  return drizzle(getPostgresClient(), { schema });
 }
 
 export async function pingDatabase(): Promise<void> {
