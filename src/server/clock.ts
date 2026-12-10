@@ -68,6 +68,11 @@ export async function applyClockAction(userId: string, action: ClockAction, idem
     let entryId: string | null = null;
     if (action === "clock_in") {
       if (openWork.rowCount) throw new Error("ALREADY_CLOCKED_IN");
+      const overlap = await client.query(
+        "SELECT 1 FROM time_entries WHERE user_id = $1 AND entry_type = 'work' AND starts_at <= $2 AND (ends_at IS NULL OR ends_at > $2) LIMIT 1",
+        [userId, now],
+      );
+      if (overlap.rowCount) throw new Error("WORK_INTERVAL_OVERLAP");
       const result = await client.query(
         "INSERT INTO time_entries (user_id, workday_id, entry_type, starts_at, source, idempotency_key) VALUES ($1, $2, 'work', $3, 'web', $4) RETURNING id",
         [userId, currentWorkdayId, now, idempotencyKey],
@@ -75,11 +80,13 @@ export async function applyClockAction(userId: string, action: ClockAction, idem
       entryId = result.rows[0].id as string;
     } else if (action === "clock_out") {
       if (!openWork.rowCount) throw new Error("NOT_CLOCKED_IN");
+      if (now.getTime() <= new Date(openWork.rows[0].starts_at).getTime()) throw new Error("INVALID_INTERVAL_ORDER");
       if (openBreak.rowCount) throw new Error("BREAK_STILL_OPEN");
       const result = await client.query("UPDATE time_entries SET ends_at = $2, updated_at = $2 WHERE id = $1 RETURNING id", [openWork.rows[0].id, now]);
       entryId = result.rows[0].id as string;
     } else if (action === "break_start") {
       if (!openWork.rowCount) throw new Error("NOT_CLOCKED_IN");
+      if (now.getTime() <= new Date(openWork.rows[0].starts_at).getTime()) throw new Error("INVALID_INTERVAL_ORDER");
       if (openBreak.rowCount) throw new Error("BREAK_ALREADY_OPEN");
       const result = await client.query(
         "INSERT INTO time_entries (user_id, workday_id, entry_type, starts_at, source, idempotency_key) VALUES ($1, $2, 'break', $3, 'web', $4) RETURNING id",
@@ -88,6 +95,7 @@ export async function applyClockAction(userId: string, action: ClockAction, idem
       entryId = result.rows[0].id as string;
     } else {
       if (!openBreak.rowCount) throw new Error("NO_OPEN_BREAK");
+      if (now.getTime() <= new Date(openBreak.rows[0].starts_at).getTime()) throw new Error("INVALID_INTERVAL_ORDER");
       const result = await client.query("UPDATE time_entries SET ends_at = $2, updated_at = $2 WHERE id = $1 RETURNING id", [openBreak.rows[0].id, now]);
       entryId = result.rows[0].id as string;
     }
