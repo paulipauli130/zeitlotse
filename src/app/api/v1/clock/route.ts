@@ -39,6 +39,7 @@ export async function POST(request: Request) {
       INVALID_TIMESTAMP: "Zeitpunkt muss auf eine volle Minute fallen.",
       TIMESTAMP_OUT_OF_RANGE: "Offline-Buchungen dürfen höchstens sieben Tage zurückliegen und nicht in der Zukunft liegen.",
       WORK_INTERVAL_OVERLAP: "Der Zeitpunkt überschneidet sich mit einer bereits erfassten Arbeitszeit.",
+      EVENT_OUT_OF_ORDER: "Offline-Buchungen müssen in zeitlicher Reihenfolge synchronisiert werden.",
       INVALID_INTERVAL_ORDER: "Der Buchungszeitpunkt muss nach dem Beginn des laufenden Intervalls liegen.",
     };
     return NextResponse.json({ error: messages[code] || "Buchung fehlgeschlagen." }, { status: code === "IDEMPOTENCY_CONFLICT" ? 409 : 400 });
