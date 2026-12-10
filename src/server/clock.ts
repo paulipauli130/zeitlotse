@@ -57,11 +57,11 @@ export async function applyClockAction(userId: string, action: ClockAction, idem
     if (!currentWorkdayId) throw new Error("WORKDAY_NOT_FOUND");
 
     const openWork = await client.query(
-      "SELECT id, workday_id FROM time_entries WHERE user_id = $1 AND entry_type = 'work' AND ends_at IS NULL FOR UPDATE",
+      "SELECT id, workday_id, starts_at FROM time_entries WHERE user_id = $1 AND entry_type = 'work' AND ends_at IS NULL FOR UPDATE",
       [userId],
     );
     const openBreak = await client.query(
-      "SELECT id FROM time_entries WHERE user_id = $1 AND entry_type = 'break' AND ends_at IS NULL FOR UPDATE",
+      "SELECT id, starts_at FROM time_entries WHERE user_id = $1 AND entry_type = 'break' AND ends_at IS NULL FOR UPDATE",
       [userId],
     );
 
