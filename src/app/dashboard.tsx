@@ -178,7 +178,8 @@ export function Dashboard() {
   }, [summary]);
   const dateLabel = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: snapshot?.timezone || "Europe/Berlin" }).format(now);
   const timeLabel = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: snapshot?.timezone || "Europe/Berlin" }).format(now);
-  const greeting = now.getHours() < 11 ? "Guten Morgen" : now.getHours() < 18 ? "Guten Tag" : "Guten Abend";
+  const localHour = Number(new Intl.DateTimeFormat("en-US", { hour: "2-digit", hourCycle: "h23", timeZone: snapshot?.timezone || "Europe/Berlin" }).format(now));
+  const greeting = localHour < 11 ? "Guten Morgen" : localHour < 18 ? "Guten Tag" : "Guten Abend";
 
   return (
     <main className="zeit-app min-h-screen">
@@ -209,8 +210,8 @@ export function Dashboard() {
 
           <div className="zeit-content">
             <section className="zeit-welcome">
-              <div><p className="zeit-eyebrow">{dateLabel}</p><h1>{greeting}.</h1><p className="zeit-subtitle">Hier ist dein Tag. Und alles, was du daraus machst.</p></div>
-              <div className="zeit-current-time"><span>LOKALE UHRZEIT</span><strong>{timeLabel}</strong><small>{snapshot?.timezone || "Europe/Berlin"}</small></div>
+              <div><p className="zeit-eyebrow" suppressHydrationWarning>{dateLabel}</p><h1 suppressHydrationWarning>{greeting}.</h1><p className="zeit-subtitle">Hier ist dein Tag. Und alles, was du daraus machst.</p></div>
+              <div className="zeit-current-time"><span>LOKALE UHRZEIT</span><strong suppressHydrationWarning>{timeLabel}</strong><small>{snapshot?.timezone || "Europe/Berlin"}</small></div>
             </section>
 
             <section className="zeit-stat-grid" aria-label="Kennzahlen">
