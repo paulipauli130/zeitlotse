@@ -14,7 +14,7 @@ export interface WorkTimeSummary {
 }
 
 function toEpochMinute(value: string): number {
-  if (!/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(value)) {
+  if (!/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(value)) {
     throw new RangeError("Zeitstempel benötigen eine explizite Zeitzone (Z oder UTC-Offset).");
   }
   const timestamp = Date.parse(value);
