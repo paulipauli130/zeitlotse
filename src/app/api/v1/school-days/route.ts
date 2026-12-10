@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
+import { ensureWorkday } from "@/server/workdays";
 
 export const runtime = "nodejs";
 const schema = z.object({
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
       [session.user.id, value.localDate, value.status, credit, value.idempotencyKey],
     );
     if (!result.rowCount) throw new Error("DATE_EXISTS");
+    await ensureWorkday(client, session.user.id, value.localDate);
     await client.query("COMMIT");
     return NextResponse.json(result.rows[0], { status: 201 });
   } catch (error) {
