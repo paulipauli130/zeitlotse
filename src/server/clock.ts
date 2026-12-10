@@ -2,7 +2,7 @@ import { pool } from "@/lib/auth";
 
 export type ClockAction = "clock_in" | "clock_out" | "break_start" | "break_end";
 
-export async function applyClockAction(userId: string, action: ClockAction, idempotencyKey: string) {
+export async function applyClockAction(userId: string, action: ClockAction, idempotencyKey: string, occurredAt?: string) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -21,7 +21,10 @@ export async function applyClockAction(userId: string, action: ClockAction, idem
       return record.response;
     }
 
-    const now = new Date();
+    const now = occurredAt ? new Date(occurredAt) : new Date();
+    if (!Number.isFinite(now.getTime()) || now.getUTCSeconds() !== 0 || now.getUTCMilliseconds() !== 0) throw new Error("INVALID_TIMESTAMP");
+    const realNow = Date.now();
+    if (now.getTime() > realNow + 60_000 || now.getTime() < realNow - 7 * 24 * 60 * 60 * 1000) throw new Error("TIMESTAMP_OUT_OF_RANGE");
     const tzResult = await client.query("SELECT timezone FROM app_users WHERE id = $1 FOR UPDATE", [userId]);
     const timezone = tzResult.rows[0]?.timezone as string | undefined;
     if (!timezone) throw new Error("USER_NOT_FOUND");
