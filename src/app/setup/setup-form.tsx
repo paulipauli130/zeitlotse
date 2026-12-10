@@ -6,6 +6,7 @@ import { authClient } from "@/lib/auth-client";
 export function SetupForm() {
   const router = useRouter();
   const [available, setAvailable] = useState<boolean | null>(null);
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,8 +18,9 @@ export function SetupForm() {
     void fetch("/api/setup/status", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Datenbank ist noch nicht bereit.");
-        const data = (await response.json()) as { setupAvailable: boolean };
+        const data = (await response.json()) as { setupAvailable: boolean; smtpConfigured: boolean };
         setAvailable(data.setupAvailable);
+        setSmtpConfigured(data.smtpConfigured);
       })
       .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Einrichtung nicht verfügbar."));
   }, []);
@@ -48,6 +50,8 @@ export function SetupForm() {
           <div className="mt-6 rounded-xl bg-slate-50 p-4 text-sm">
             Die Ersteinrichtung wurde bereits abgeschlossen. <button className="font-semibold text-[var(--brand)] underline" onClick={() => router.push("/login")}>Zur Anmeldung</button>
           </div>
+        ) : !smtpConfigured ? (
+          <div className="mt-6 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">SMTP ist noch nicht eingerichtet. Trage SMTP_HOST, SMTP_USER und SMTP_PASSWORD in der Serverdatei .env ein und starte die Anwendung mit docker compose up -d neu. Erst dann kann die E-Mail-Adresse sicher bestätigt werden.</div>
         ) : (
           <form onSubmit={submit} className="mt-6 space-y-4">
             <label className="block text-sm font-medium">Name<input required autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
