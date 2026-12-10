@@ -80,13 +80,26 @@ CREATE TABLE IF NOT EXISTS absences (
 );
 CREATE INDEX IF NOT EXISTS absences_user_dates_idx ON absences(user_id, starts_on, ends_on);
 
+CREATE TABLE IF NOT EXISTS school_day_templates (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  weekday smallint NOT NULL CHECK (weekday BETWEEN 1 AND 7),
+  valid_from date NOT NULL,
+  valid_until date,
+  credit_minutes integer NOT NULL DEFAULT 480 CHECK (credit_minutes >= 0),
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (valid_until IS NULL OR valid_until > valid_from)
+);
+CREATE INDEX IF NOT EXISTS school_day_templates_user_validity_idx ON school_day_templates(user_id, valid_from, valid_until);
+
 CREATE TABLE IF NOT EXISTS school_days (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
   local_date date NOT NULL,
   status text NOT NULL CHECK (status IN ('scheduled', 'attended', 'cancelled')),
   credit_minutes integer NOT NULL DEFAULT 480 CHECK (credit_minutes >= 0),
-  template_id uuid,
+  template_id uuid REFERENCES school_day_templates(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (user_id, local_date)
