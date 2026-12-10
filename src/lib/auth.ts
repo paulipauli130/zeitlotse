@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Pool } from "pg";
 import nodemailer from "nodemailer";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { hashPassword, verifyPassword } from "@/lib/password";
@@ -100,7 +100,6 @@ export const auth = betterAuth({
       issuer: "Zeitlotse",
       twoFactorTable: "two_factor",
       allowPasswordless: true,
-      totpOptions: { storeSecret: "encrypted" },
       otpOptions: {
         async sendOTP({ user, otp }) {
           await sendMail(
@@ -115,24 +114,25 @@ export const auth = betterAuth({
     passkey({
       rpID: process.env.WEBAUTHN_RP_ID || "localhost",
       origin: baseURL,
-      registration: { userVerification: "required" },
-      authentication: { userVerification: "required" },
+      authenticatorSelection: { userVerification: "required" },
     }),
   ],
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-up/email") return;
+      const supplied = ctx.headers?.get("x-zeitlotse-bootstrap") ?? null;
+      if (!safeTokenMatch(supplied, process.env.BOOTSTRAP_TOKEN)) {
+        throw new APIError("FORBIDDEN", { message: "Die Ersteinrichtung ist nur mit dem Installationscode möglich." });
+      }
+      const result = await pool.query("SELECT COUNT(*)::int AS count FROM app_users");
+      if (result.rows[0]?.count !== 0) {
+        throw new APIError("FORBIDDEN", { message: "Das erste Benutzerkonto wurde bereits eingerichtet." });
+      }
+    }),
+  },
   databaseHooks: {
     user: {
       create: {
-        before: async (user, ctx) => {
-          const supplied = ctx.context.headers?.get("x-zeitlotse-bootstrap") ?? null;
-          if (!safeTokenMatch(supplied, process.env.BOOTSTRAP_TOKEN)) {
-            throw new APIError("FORBIDDEN", { message: "Die Ersteinrichtung ist nur mit dem Installationscode möglich." });
-          }
-          const result = await pool.query("SELECT COUNT(*)::int AS count FROM app_users");
-          if (result.rows[0]?.count !== 0) {
-            throw new APIError("FORBIDDEN", { message: "Das erste Benutzerkonto wurde bereits eingerichtet." });
-          }
-          return { data: user };
-        },
         after: async (user) => {
           await pool.query(
             "INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes) VALUES ($1, 'Standard – 40 Stunden', CURRENT_DATE, 480, 480, 480, 480, 480) ON CONFLICT (user_id, valid_from) DO NOTHING",
