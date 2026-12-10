@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
+import { ensureWorkday } from "@/server/workdays";
 
 export const runtime = "nodejs";
 const schema = z.object({
@@ -33,9 +34,10 @@ export async function POST(request: Request) {
            AND a.starts_on <= days.day::date AND a.ends_on >= days.day::date
        )
        ON CONFLICT (user_id, local_date) DO NOTHING
-       RETURNING id`,
+       RETURNING id, local_date`,
       [session.user.id, parsed.data.startsOn, parsed.data.endsOn],
     );
+    for (const row of result.rows) await ensureWorkday(client, session.user.id, row.local_date);
     await client.query("COMMIT");
     return NextResponse.json({ created: result.rowCount || 0 });
   } catch {
