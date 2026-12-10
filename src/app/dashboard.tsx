@@ -51,9 +51,11 @@ export function Dashboard() {
         void refresh();
       }
     };
+    const refreshInterval = window.setInterval(() => { void refresh(); }, 60_000);
     window.addEventListener("online", synchronize);
     navigator.serviceWorker?.addEventListener("message", onServiceWorkerMessage);
     return () => {
+      window.clearInterval(refreshInterval);
       window.removeEventListener("online", synchronize);
       navigator.serviceWorker?.removeEventListener("message", onServiceWorkerMessage);
     };
