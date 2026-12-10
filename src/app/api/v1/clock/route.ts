@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 const bodySchema = z.object({
   action: z.enum(["clock_in", "clock_out", "break_start", "break_end"]),
   idempotencyKey: z.string().uuid(),
+  occurredAt: z.string().datetime().optional(),
 });
 
 export async function GET() {
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Eingabe.", details: parsed.error.flatten() }, { status: 400 });
   try {
-    const result = await applyClockAction(session.user.id, parsed.data.action, parsed.data.idempotencyKey);
+    const result = await applyClockAction(session.user.id, parsed.data.action, parsed.data.idempotencyKey, parsed.data.occurredAt);
     return NextResponse.json(result);
   } catch (error) {
     const code = error instanceof Error ? error.message : "UNKNOWN";
@@ -35,6 +36,8 @@ export async function POST(request: Request) {
       NO_OPEN_BREAK: "Es läuft keine Pause.",
       IDEMPOTENCY_CONFLICT: "Dieser Buchungsschlüssel wurde bereits für eine andere Aktion verwendet.",
       USER_NOT_FOUND: "Benutzerkonto nicht gefunden.",
+      INVALID_TIMESTAMP: "Zeitpunkt muss auf eine volle Minute fallen.",
+      TIMESTAMP_OUT_OF_RANGE: "Offline-Buchungen dürfen höchstens sieben Tage zurückliegen und nicht in der Zukunft liegen.",
     };
     return NextResponse.json({ error: messages[code] || "Buchung fehlgeschlagen." }, { status: code === "IDEMPOTENCY_CONFLICT" ? 409 : 400 });
   }
