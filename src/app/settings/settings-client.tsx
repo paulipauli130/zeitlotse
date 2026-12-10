@@ -26,6 +26,7 @@ export function SettingsClient() {
   const [school, setSchool] = useState({ localDate: new Date().toISOString().slice(0,10), status: "attended", creditMinutes: 480 });
   const [template, setTemplate] = useState({ weekday: 1, validFrom: new Date().toISOString().slice(0,10), creditMinutes: 480 });
   const [generation, setGeneration] = useState({ startsOn: new Date().toISOString().slice(0,10), endsOn: new Date().toISOString().slice(0,10) });
+  const [manual, setManual] = useState({ entryType: "work", startsAt: "", endsAt: "", reason: "" });
 
   const load = useCallback(async () => {
     const [p,s,a,sd,t] = await Promise.all([
@@ -69,6 +70,17 @@ export function SettingsClient() {
         </div>
         <button disabled={busy} onClick={() => void run(() => send("/api/v1/work-schedules","POST",schedule))} className="mt-4 rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">Arbeitszeitmodell hinzufügen</button>
         <ul className="mt-4 divide-y divide-[var(--line)]">{schedules.map((item)=><li key={item.id} className="py-2 text-sm"><strong>{item.name}</strong> · ab {item.valid_from}{item.valid_until ? " bis " + item.valid_until : " · aktuell offen"}</li>)}</ul>
+      </section>
+      <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
+        <h2 className="text-lg font-bold">Manuelle Zeitbuchung</h2>
+        <p className="mt-1 text-sm text-[var(--muted)]">Für vergessene oder nachzutragende Zeiten an noch offenen Arbeitstagen. Abgeschlossene Tage bleiben unveränderlich; dort verwendest du die Gleitzeitkorrektur in den Auswertungen.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">Art<select value={manual.entryType} onChange={(e)=>setManual({...manual,entryType:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"><option value="work">Arbeitszeit</option><option value="break">Pause</option></select></label>
+          <label className="text-sm">Begründung<input required minLength={5} value={manual.reason} onChange={(e)=>setManual({...manual,reason:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
+          <label className="text-sm">Beginn<input type="datetime-local" step="60" value={manual.startsAt} onChange={(e)=>setManual({...manual,startsAt:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
+          <label className="text-sm">Ende<input type="datetime-local" step="60" value={manual.endsAt} onChange={(e)=>setManual({...manual,endsAt:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
+        </div>
+        <button disabled={busy || !manual.startsAt || !manual.endsAt || manual.reason.trim().length<5} onClick={() => void run(() => send("/api/v1/time-entries/manual","POST",{entryType:manual.entryType,startsAt:new Date(manual.startsAt).toISOString(),endsAt:new Date(manual.endsAt).toISOString(),reason:manual.reason,idempotencyKey:crypto.randomUUID()}))} className="mt-4 rounded-xl border border-[var(--line)] px-4 py-3 font-semibold disabled:opacity-50">Manuelle Buchung speichern</button>
       </section>
       <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
         <h2 className="text-lg font-bold">Abwesenheiten</h2>
