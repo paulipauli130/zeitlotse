@@ -53,7 +53,7 @@ export function Dashboard() {
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [loading, setLoading] = useState(true);
-  const [closing, setClosing] = useState(false);
+  const [closing, setClosing] = useState(false);\n  const [online, setOnline] = useState(true);
 
   const refresh = useCallback(async () => {
     try {
@@ -93,7 +93,7 @@ export function Dashboard() {
     return () => {
       window.clearInterval(refreshInterval);
       window.clearInterval(clockInterval);
-      window.removeEventListener("online", synchronize);
+      window.removeEventListener("online", synchronize);\n      window.removeEventListener("online", handleOnline);\n      window.removeEventListener("offline", handleOffline);
       navigator.serviceWorker?.removeEventListener("message", onServiceWorkerMessage);
     };
   }, [refresh]);
@@ -192,7 +192,7 @@ export function Dashboard() {
           <header className="zeit-topbar">
             <div className="zeit-mobile-brand"><BrandLogo variant="full" /></div>
             <div className="zeit-breadcrumb">Mein Arbeitsplatz <span>/</span> Übersicht</div>
-            <div className="zeit-topbar-right"><span className="zeit-live-indicator"><i /> {navigator.onLine ? "Verbunden" : "Offline"}</span><span className="zeit-avatar">P</span></div>
+            <div className="zeit-topbar-right"><span className="zeit-live-indicator"><i /> {online ? "Verbunden" : "Offline"}</span><span className="zeit-avatar">P</span></div>
           </header>
 
           <div className="zeit-content">
