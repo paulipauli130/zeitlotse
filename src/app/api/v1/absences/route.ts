@@ -44,6 +44,7 @@ export async function POST(request: Request) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await client.query("SELECT id FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
     const overlap = await client.query(
       "SELECT 1 FROM absences WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= $3::date AND ends_on >= $2::date UNION ALL SELECT 1 FROM school_days WHERE user_id = $1 AND status <> 'cancelled' AND local_date BETWEEN $2::date AND $3::date LIMIT 1",
       [session.user.id, value.startsOn, value.endsOn],
