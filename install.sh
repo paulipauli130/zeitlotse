@@ -65,12 +65,48 @@ POSTGRES_DB=zeitlotse
 POSTGRES_USER=zeitlotse
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 AUTH_SECRET=$AUTH_SECRET
+BOOTSTRAP_TOKEN=$(openssl rand -hex 32)
+BETTER_AUTH_URL=http://localhost:3000
+WEBAUTHN_RP_ID=localhost
+TRUSTED_ORIGINS=
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=Zeitlotse noreply@paulbuettner.de
 EOF
   chmod 600 .env
   if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
     chown "${SUDO_UID}:${SUDO_GID}" .env
   fi
 fi
+
+BOOTSTRAP_TOKEN_CREATED=0
+if ! grep -q '^BOOTSTRAP_TOKEN=.' .env; then
+  BOOTSTRAP_TOKEN_VALUE="$(openssl rand -hex 32)"
+  printf '\nBOOTSTRAP_TOKEN=%s\n' "$BOOTSTRAP_TOKEN_VALUE" >> .env
+  BOOTSTRAP_TOKEN_CREATED=1
+fi
+
+append_env_default() {
+  local key="$1"
+  local value="$2"
+  if ! grep -q "^\${key}=" .env; then
+    printf '%s=%s\n' "$key" "$value" >> .env
+  fi
+}
+append_env_default BETTER_AUTH_URL "http://localhost:3000"
+append_env_default WEBAUTHN_RP_ID "localhost"
+append_env_default TRUSTED_ORIGINS ""
+append_env_default SMTP_HOST ""
+append_env_default SMTP_PORT "587"
+append_env_default SMTP_SECURE "false"
+append_env_default SMTP_USER ""
+append_env_default SMTP_PASSWORD ""
+append_env_default SMTP_FROM "Zeitlotse noreply@paulbuettner.de"
+
+chmod 600 .env
 
 [[ -f docker-compose.yml ]] || fail "docker-compose.yml fehlt."
 [[ -f Dockerfile ]] || fail "Dockerfile fehlt."
