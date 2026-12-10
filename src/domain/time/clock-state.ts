@@ -46,6 +46,10 @@ export function startBreak(state: ClockState, at: string): ClockState {
   if (!state.openWork) throw new RangeError("Eine Pause kann nur während einer laufenden Arbeitszeit beginnen.");
   if (state.openBreak) throw new RangeError("Es läuft bereits eine Pause.");
   assertAfter(state.openWork.start, at);
+  const previousBreak = state.breakIntervals.at(-1);
+  if (previousBreak && Date.parse(at) < Date.parse(previousBreak.end)) {
+    throw new RangeError("Pausenintervalle dürfen sich nicht überschneiden.");
+  }
   return { ...state, openBreak: { start: at } };
 }
 
