@@ -229,7 +229,7 @@ Die Anwendung besitzt bereits ein Web-App-Manifest und einen Service Worker. Die
 - **Android/Chromium:** Browsermenü öffnen → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
 - **Desktop:** Installationssymbol in der Adressleiste oder Browsermenü verwenden, sofern der Browser es anbietet.
 
-Die Offline-Fallback-Seite ist noch keine vollständige Offline-Zeiterfassung. Zeitbuchungen werden aktuell nicht offline gespeichert oder synchronisiert.
+Zeitbuchungen können bei fehlender Verbindung lokal in IndexedDB vorgemerkt und später idempotent synchronisiert werden. Unterstützte Browser verwenden zusätzlich die Background-Sync-API; auf iOS erfolgt die Synchronisierung, sobald die App wieder geöffnet ist und eine Verbindung besteht. Abgelehnte Buchungen bleiben zur Prüfung in der Warteschlange.
 
 ## 13. Fehlerbehebung
 
