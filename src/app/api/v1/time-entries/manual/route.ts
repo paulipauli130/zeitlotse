@@ -75,6 +75,8 @@ export async function POST(request: Request) {
       );
       if (!parent.rowCount) throw new Error("BREAK_OUTSIDE_WORK");
       workdayId = parent.rows[0].workday_id as string;
+      const parentDay = await client.query("SELECT status FROM workdays WHERE id = $1 FOR UPDATE", [workdayId]);
+      if (parentDay.rows[0]?.status !== "open") throw new Error("DAY_CLOSED");
       const overlap = await client.query(
         "SELECT 1 FROM time_entries WHERE user_id = $1 AND entry_type = 'break' AND starts_at < $3 AND COALESCE(ends_at, 'infinity'::timestamptz) > $2 LIMIT 1",
         [session.user.id, startsAt, endsAt],
