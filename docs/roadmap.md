@@ -37,7 +37,8 @@
 - [x] Offline-Warteschlange für Zeitaktionen mit stabilen Idempotency Keys und serverseitiger Wiederholung.
 - [ ] Hintergrund-Synchronisation bei geschlossener App und Konfliktauflösung.
 - [ ] Konfliktbehandlung und Statusanzeige.
-- [ ] Playwright-End-to-End-Tests und vollständige Auth-/MFA-Integrationstests.
+- [x] Playwright-Smoke-Tests für Login, Passwort-Reset und SMTP-geschützte Ersteinrichtung.
+- [ ] Vollständige Auth-/MFA-Integrationstests und Zeiterfassungs-End-to-End-Tests.
 - [ ] Accessibility- und Responsive-Tests.
 
 ## Phase 4 – Betrieb
