@@ -75,7 +75,7 @@ export function LoginForm() {
           </form>
           <div className="my-5 flex items-center gap-3 text-xs text-[var(--muted)]"><span className="h-px flex-1 bg-[var(--line)]"/><span>oder</span><span className="h-px flex-1 bg-[var(--line)]"/></div>
           <button onClick={passkeySignIn} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 font-semibold">Mit Passkey anmelden</button>
-          <p className="mt-5 text-center text-xs text-[var(--muted)]">Erste Anmeldung? <a href="/setup" className="font-semibold text-[var(--brand)] underline">Konto einrichten</a></p>
+          <p className="mt-4 text-center text-xs"><a href="/reset-password" className="text-[var(--brand)] underline">Passwort vergessen?</a></p><p className="mt-5 text-center text-xs text-[var(--muted)]">Erste Anmeldung? <a href="/setup" className="font-semibold text-[var(--brand)] underline">Konto einrichten</a></p>
         </> : <form onSubmit={verify} className="mt-6 space-y-4">
           <p className="text-sm text-[var(--muted)]">Bestätige deine Anmeldung mit einem Einmalcode.</p>
           <label className="block text-sm font-medium">Verfahren<select value={method} onChange={(e) => setMethod(e.target.value as TwoFactorMethod)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3">{methods.includes("totp") && <option value="totp">Authenticator-App</option>}{methods.includes("otp") && <option value="otp">E-Mail-Code</option>}</select></label>
