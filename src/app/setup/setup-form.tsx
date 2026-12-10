@@ -28,8 +28,7 @@ export function SetupForm() {
     setBusy(true);
     setMessage("");
     const result = await authClient.signUp.email(
-      { name, email, password },
-      { fetchOptions: { headers: { "x-zeitlotse-bootstrap": token } } },
+      { name, email, password, fetchOptions: { headers: { "x-zeitlotse-bootstrap": token } } },
     );
     setBusy(false);
     if (result.error) {
