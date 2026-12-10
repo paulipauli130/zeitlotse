@@ -26,6 +26,21 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Abwesenheit.", details: parsed.error.flatten() }, { status: 400 });
   const value = parsed.data;
   if (value.endsOn < value.startsOn) return NextResponse.json({ error: "Das Enddatum liegt vor dem Startdatum." }, { status: 400 });
+  if (value.partialCreditMinutes != null) {
+    if (value.startsOn !== value.endsOn) return NextResponse.json({ error: "Eine Teilgutschrift ist nur für einen einzelnen Abwesenheitstag zulässig." }, { status: 400 });
+    const target = await pool.query(
+      `SELECT COALESCE(CASE EXTRACT(ISODOW FROM $2::date)
+        WHEN 1 THEN monday_minutes WHEN 2 THEN tuesday_minutes WHEN 3 THEN wednesday_minutes
+        WHEN 4 THEN thursday_minutes WHEN 5 THEN friday_minutes WHEN 6 THEN saturday_minutes WHEN 7 THEN sunday_minutes
+      END, 0)::int AS target_minutes
+      FROM work_schedules WHERE user_id = $1 AND valid_from <= $2::date
+        AND (valid_until IS NULL OR valid_until > $2::date)
+      ORDER BY valid_from DESC LIMIT 1`,
+      [session.user.id, value.startsOn],
+    );
+    const targetMinutes = Number(target.rows[0]?.target_minutes || 0);
+    if (value.partialCreditMinutes > targetMinutes) return NextResponse.json({ error: "Die Teilgutschrift darf die tägliche Sollzeit nicht überschreiten." }, { status: 400 });
+  }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
