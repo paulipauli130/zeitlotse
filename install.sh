@@ -67,6 +67,9 @@ POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 AUTH_SECRET=$AUTH_SECRET
 EOF
   chmod 600 .env
+  if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
+    chown "${SUDO_UID}:${SUDO_GID}" .env
+  fi
 fi
 
 [[ -f docker-compose.yml ]] || fail "docker-compose.yml fehlt."
