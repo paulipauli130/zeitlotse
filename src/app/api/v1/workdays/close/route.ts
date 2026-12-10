@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
 
 export const runtime = "nodejs";
 const bodySchema = z.object({ localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
 
 export async function POST(request: Request) {
+  if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
