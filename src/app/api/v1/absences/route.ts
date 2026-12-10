@@ -81,6 +81,6 @@ export async function POST(request: Request) {
   } catch (error) {
     await client.query("ROLLBACK");
     const code = error instanceof Error ? error.message : "";
-    return NextResponse.json({ error: code === "DATE_CONFLICT" ? "Der Zeitraum überschneidet sich mit einer bestehenden Abwesenheit oder Berufsschule." : "Abwesenheit konnte nicht gespeichert werden." }, { status: code === "DATE_CONFLICT" ? 409 : 400 });
+    return NextResponse.json({ error: code === "DATE_CONFLICT" ? "Der Zeitraum überschneidet sich mit einer bestehenden Abwesenheit oder Berufsschule." : "Abwesenheit konnte nicht gespeichert werden." }, { status: code === "DATE_CONFLICT" || code === "IDEMPOTENCY_CONFLICT" ? 409 : 400 });
   } finally { client.release(); }
 }
