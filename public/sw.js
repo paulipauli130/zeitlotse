@@ -1,18 +1,20 @@
 const CACHE_NAME = "zeitlotse-shell-v1";
-const SHELL_ASSETS = ["/offline.html", "/manifest.webmanifest", "/icon.svg"];
+const OFFLINE_URL = "/offline.html";
+const DB_NAME = "zeitlotse-offline";
+const STORE_NAME = "pending-clock-actions";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)));
-  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll([OFFLINE_URL, "/manifest.webmanifest", "/icon.svg"]))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(
-        keys.filter((key) => key.startsWith("zeitlotse-shell-") && key !== CACHE_NAME)
-          .map((key) => caches.delete(key)),
-      ))
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -20,27 +22,87 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  // Never cache API responses or potentially personal time-tracking data.
-  if (url.pathname.startsWith("/api/")) return;
+  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(async () => {
-      const cached = await caches.match("/offline.html");
-      return cached || Response.error();
-    }));
+    event.respondWith(
+      fetch(request).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()),
+    );
     return;
   }
 
-  if (url.pathname.startsWith("/_next/static/") || SHELL_ASSETS.includes(url.pathname)) {
-    event.respondWith(caches.match(request).then(async (cached) => {
-      if (cached) return cached;
-      const response = await fetch(request);
-      if (response.ok) {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(request, response.clone());
-      }
-      return response;
-    }));
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(
+      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })),
+    );
   }
+});
+
+function openQueueDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(STORE_NAME)) {
+        request.result.createObjectStore(STORE_NAME, { keyPath: "idempotencyKey" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Offline-Datenbank nicht verfügbar."));
+  });
+}
+
+async function getPendingActions() {
+  const db = await openQueueDatabase();
+  const items = await new Promise((resolve, reject) => {
+    const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
+    request.onsuccess = () => resolve(request.result.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)));
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return items;
+}
+
+async function deletePendingAction(idempotencyKey) {
+  const db = await openQueueDatabase();
+  await new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readwrite");
+    transaction.objectStore(STORE_NAME).delete(idempotencyKey);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error);
+  });
+  db.close();
+}
+
+async function syncClockQueue() {
+  const actions = await getPendingActions();
+  let synced = 0;
+  for (const action of actions) {
+    const response = await fetch("/api/v1/clock", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(action),
+    });
+    if (response.status === 401 || !response.ok) break;
+    await deletePendingAction(action.idempotencyKey);
+    synced += 1;
+  }
+  if (synced > 0) {
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clients) client.postMessage({ type: "ZEITLOTSE_SYNC_COMPLETE", synced });
+  }
+}
+
+self.addEventListener("sync", (event) => {
+  if (event.tag === "zeitlotse-clock-sync") event.waitUntil(syncClockQueue());
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "ZEITLOTSE_SYNC_CLOCK_QUEUE") event.waitUntil(syncClockQueue());
 });
