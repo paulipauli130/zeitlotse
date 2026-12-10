@@ -25,6 +25,8 @@
 - [ ] Vollständige Sicherheitsprüfung, Faktor-/Geräteverwaltung und Recovery-Tests.
 - [ ] MFA: E-Mail-OTP, Passkeys/WebAuthn und TOTP-Authenticator-Apps inkl. Recovery-Codes.
 - [x] Dashboard mit persistenten Kommen-/Gehen-/Pausen-Aktionen.
+- [x] Eigenständiges responsives Dashboard-Design mit Desktop-Navigation, mobiler Navigation, Live-Uhr und Verbindungsstatus.
+- [x] CSV-Export der Tagesauswertung mit deutschem Excel-kompatiblem Trennzeichen.
 - [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).
 - [x] Gleitzeitkorrekturen mit Begründung und append-only Journal.
 - [x] Arbeitszeitmodelle mit Gültigkeitszeiträumen anlegen.
@@ -34,6 +36,7 @@
 ## Phase 3 – PWA und Robustheit
 - [x] PWA-Grundgerüst mit Web-App-Manifest, Service Worker und Offline-Fallback.
 - [ ] Installationsprüfung und iPhone-optimierte Bedienung.
+- [x] Mobile Bedienoberfläche für Dashboard, Auswertungen, Einstellungen und Sicherheitsverwaltung.
 - [x] Offline-Warteschlange für Zeitaktionen mit stabilen Idempotency Keys und serverseitiger Wiederholung.
 - [x] Background Sync API für unterstützte Browser; Online-Event als Fallback.
 - [ ] Interaktive Konfliktauflösung für abgelehnte Offline-Buchungen.
