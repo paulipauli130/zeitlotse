@@ -50,6 +50,13 @@ export async function POST(request: Request) {
   try {
     await client.query("BEGIN");
     await client.query("SELECT id FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
+    const existingKey = await client.query("SELECT * FROM absences WHERE user_id = $1 AND idempotency_key = $2", [session.user.id, value.idempotencyKey]);
+    if (existingKey.rowCount) {
+      const row = existingKey.rows[0];
+      if (row.absence_type !== value.absenceType || row.starts_on !== value.startsOn || row.ends_on !== value.endsOn || row.partial_credit_minutes !== (value.partialCreditMinutes ?? null)) throw new Error("IDEMPOTENCY_CONFLICT");
+      await client.query("COMMIT");
+      return NextResponse.json(row);
+    }
     const overlap = await client.query(
       "SELECT 1 FROM absences WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= $3::date AND ends_on >= $2::date UNION ALL SELECT 1 FROM school_days WHERE user_id = $1 AND status <> 'cancelled' AND local_date BETWEEN $2::date AND $3::date LIMIT 1",
       [session.user.id, value.startsOn, value.endsOn],
