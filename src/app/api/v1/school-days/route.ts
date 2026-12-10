@@ -20,6 +20,52 @@ export async function GET() {
   return NextResponse.json(result.rows, { headers: { "Cache-Control": "no-store" } });
 }
 
+
+const updateSchema = z.object({
+  localDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  status: z.enum(["scheduled", "attended", "cancelled"]),
+  creditMinutes: z.number().int().min(0).max(1440).optional(),
+});
+
+export async function PATCH(request: Request) {
+  if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  const parsed = updateSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Ungültiger Berufsschultag." }, { status: 400 });
+  const value = parsed.data;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT id FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
+    const day = await client.query("SELECT * FROM school_days WHERE user_id = $1 AND local_date = $2 FOR UPDATE", [session.user.id, value.localDate]);
+    if (!day.rowCount) throw new Error("NOT_FOUND");
+    const workday = await client.query("SELECT status FROM workdays WHERE user_id = $1 AND local_date = $2 FOR UPDATE", [session.user.id, value.localDate]);
+    if (workday.rows[0]?.status === "closed") throw new Error("DAY_CLOSED");
+    if (value.status !== "cancelled") {
+      const absence = await client.query("SELECT 1 FROM absences WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= $2::date AND ends_on >= $2::date LIMIT 1", [session.user.id, value.localDate]);
+      if (absence.rowCount) throw new Error("ABSENCE_CONFLICT");
+    }
+    const credit = value.status === "cancelled" ? 0 : (value.creditMinutes ?? Number(day.rows[0].credit_minutes));
+    const updated = await client.query("UPDATE school_days SET status = $3, credit_minutes = $4, updated_at = now() WHERE id = $1 AND user_id = $2 RETURNING *", [day.rows[0].id, session.user.id, value.status, credit]);
+    await client.query(
+      "INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, entity_id, details) VALUES ($1,$1,'school_day.updated','school_day',$2,$3::jsonb)",
+      [session.user.id, day.rows[0].id, JSON.stringify({ status: value.status, creditMinutes: credit })],
+    );
+    await client.query("COMMIT");
+    return NextResponse.json(updated.rows[0]);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    const code = error instanceof Error ? error.message : "";
+    const messages: Record<string, string> = {
+      NOT_FOUND: "Berufsschultag nicht gefunden.",
+      DAY_CLOSED: "Ein abgeschlossener Tag kann nicht verändert werden. Nutze eine Gleitzeitkorrektur.",
+      ABSENCE_CONFLICT: "Für diesen Tag ist eine Abwesenheit eingetragen.",
+    };
+    return NextResponse.json({ error: messages[code] || "Berufsschultag konnte nicht geändert werden." }, { status: code === "NOT_FOUND" ? 404 : 409 });
+  } finally { client.release(); }
+}
+
 export async function POST(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const session = await auth.api.getSession({ headers: await headers() });
