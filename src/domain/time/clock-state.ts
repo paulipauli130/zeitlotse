@@ -89,12 +89,20 @@ export function calculateLiveClockSummary(state: ClockState, now: string): WorkT
   const breakIntervals = [...state.breakIntervals];
 
   if (state.openWork) {
-    assertAfter(state.openWork.start, now);
-    workIntervals.push({ start: state.openWork.start, end: now });
+    if (Date.parse(now) < Date.parse(state.openWork.start)) {
+      throw new RangeError("Der aktuelle Zeitpunkt liegt vor dem Beginn der Arbeitszeit.");
+    }
+    if (Date.parse(now) > Date.parse(state.openWork.start)) {
+      workIntervals.push({ start: state.openWork.start, end: now });
+    }
   }
   if (state.openBreak) {
-    assertAfter(state.openBreak.start, now);
-    breakIntervals.push({ start: state.openBreak.start, end: now });
+    if (Date.parse(now) < Date.parse(state.openBreak.start)) {
+      throw new RangeError("Der aktuelle Zeitpunkt liegt vor dem Beginn der Pause.");
+    }
+    if (Date.parse(now) > Date.parse(state.openBreak.start)) {
+      breakIntervals.push({ start: state.openBreak.start, end: now });
+    }
   }
 
   return calculateWorkTime(workIntervals, breakIntervals);
