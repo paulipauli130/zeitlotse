@@ -42,6 +42,11 @@ describe("calculateWorkTime", () => {
     expect(result.netMinutes).toBe(120);
   });
 
+  it("rejects ambiguous timestamps without timezone offsets and sub-minute timestamps", () => {
+    expect(() => calculateWorkTime([interval("2026-12-10T08:00:00", "2026-12-10T09:00:00")], [])).toThrow(RangeError);
+    expect(() => calculateWorkTime([interval("2026-12-10T08:00:30Z", "2026-12-10T09:00:00Z")], [])).toThrow(RangeError);
+  });
+
   it("rejects overlapping work intervals and invalid intervals", () => {
     expect(() => calculateWorkTime(
       [interval("2026-12-10T08:00:00Z", "2026-12-10T10:00:00Z"), interval("2026-12-10T09:00:00Z", "2026-12-10T11:00:00Z")], [],
