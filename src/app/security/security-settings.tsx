@@ -18,8 +18,10 @@ export function SecuritySettings({ email }: { email: string }) {
     const result = await authClient.twoFactor.enable({ password, method: "totp", issuer: "Zeitlotse" });
     setBusy(false);
     if (result.error) { setMessage(result.error.message || "TOTP konnte nicht eingerichtet werden."); return; }
-    if (result.data?.totpURI) setQr(await QRCode.toDataURL(result.data.totpURI));
-    if (result.data?.backupCodes) setBackupCodes(result.data.backupCodes);
+    if (result.data?.method === "totp") {
+      setQr(await QRCode.toDataURL(result.data.totpURI));
+      setBackupCodes(result.data.backupCodes);
+    }
     setMessage("Scanne den QR-Code und gib danach einen aktuellen 6-stelligen Code ein, um die Einrichtung zu bestätigen.");
   }
 
