@@ -70,7 +70,7 @@ export function SecuritySettings({ email }: { email: string }) {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl px-4 py-8 sm:px-8">
+    <main className="zeit-app zeit-settings-page mx-auto min-h-screen max-w-3xl px-4 py-8 sm:px-8">
       <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Zurück zum Dashboard</Link>
       <p className="mt-8 text-sm font-semibold text-[var(--brand)]">KONTO</p>
       <h1 className="mt-2 text-3xl font-bold">Sicherheit & Anmeldung</h1>
