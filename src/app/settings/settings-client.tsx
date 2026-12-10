@@ -21,7 +21,7 @@ export function SettingsClient() {
   const [templates, setTemplates] = useState<RecordItem[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [schedule, setSchedule] = useState({ name: "Arbeitszeitmodell", validFrom: new Date().toISOString().slice(0,10), mondayMinutes: 480, tuesdayMinutes: 480, wednesdayMinutes: 480, thursdayMinutes: 480, fridayMinutes: 480, saturdayMinutes: 0, sundayMinutes: 0 });
+  const [schedule, setSchedule] = useState({ name: "Arbeitszeitmodell", validFrom: new Date().toISOString().slice(0,10), validUntil: "", mondayMinutes: 480, tuesdayMinutes: 480, wednesdayMinutes: 480, thursdayMinutes: 480, fridayMinutes: 480, saturdayMinutes: 0, sundayMinutes: 0 });
   const [absence, setAbsence] = useState({ absenceType: "vacation", startsOn: new Date().toISOString().slice(0,10), endsOn: new Date().toISOString().slice(0,10) });
   const [school, setSchool] = useState({ localDate: new Date().toISOString().slice(0,10), status: "attended", creditMinutes: 480 });
   const [template, setTemplate] = useState({ weekday: 1, validFrom: new Date().toISOString().slice(0,10), creditMinutes: 480 });
@@ -65,10 +65,10 @@ export function SettingsClient() {
         <p className="mt-1 text-sm text-[var(--muted)]">Gültigkeitszeiträume sind historisch. Ein bereits gespeichertes Modell wird nicht überschrieben.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="text-sm">Bezeichnung<input value={schedule.name} onChange={(e)=>setSchedule({...schedule,name:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
-          <label className="text-sm">Gültig ab<input type="date" value={schedule.validFrom} onChange={(e)=>setSchedule({...schedule,validFrom:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
+          <label className="text-sm">Gültig ab<input type="date" value={schedule.validFrom} onChange={(e)=>setSchedule({...schedule,validFrom:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label><label className="text-sm">Gültig bis (optional, exklusiv)<input type="date" value={schedule.validUntil} onChange={(e)=>setSchedule({...schedule,validUntil:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
           {(["mondayMinutes","tuesdayMinutes","wednesdayMinutes","thursdayMinutes","fridayMinutes","saturdayMinutes","sundayMinutes"] as const).map((day,i)=><label key={day} className="text-sm">{["Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"][i]} (Minuten)<input type="number" min="0" max="1440" step="1" value={schedule[day]} onChange={(e)=>setDay(day,e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>)}
         </div>
-        <button disabled={busy} onClick={() => void run(() => send("/api/v1/work-schedules","POST",schedule))} className="mt-4 rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">Arbeitszeitmodell hinzufügen</button>
+        <button disabled={busy} onClick={() => void run(() => send("/api/v1/work-schedules","POST",{...schedule,validUntil:schedule.validUntil || null}))} className="mt-4 rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">Arbeitszeitmodell hinzufügen</button>
         <ul className="mt-4 divide-y divide-[var(--line)]">{schedules.map((item)=><li key={item.id} className="py-2 text-sm"><strong>{item.name}</strong> · ab {item.valid_from}{item.valid_until ? " bis " + item.valid_until : " · aktuell offen"}</li>)}</ul>
       </section>
       <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
