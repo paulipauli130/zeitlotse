@@ -7,12 +7,15 @@ export const metadata: Metadata = {
   description: "Persönliche Arbeitszeitverwaltung mit Gleitzeitkonto.",
   applicationName: "Zeitlotse",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Zeitlotse", statusBarStyle: "default" },
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  appleWebApp: { capable: true, title: "Zeitlotse", statusBarStyle: "black-translucent" },
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/icon.svg", sizes: "512x512", type: "image/svg+xml" }],
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#087e78",
+  themeColor: "#071a33",
   width: "device-width",
   initialScale: 1,
 };
