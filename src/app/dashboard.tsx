@@ -1,11 +1,15 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { enqueueClockAction, syncPendingClockActions } from "@/lib/offline-queue";
 import { BrandLogo } from "@/components/brand";
 
-type Summary = { totals: { targetMinutes: number; actualMinutes: number; balanceMinutes: number }; lifetimeBalanceMinutes: number };
+type Summary = {
+  totals: { targetMinutes: number; actualMinutes: number; balanceMinutes: number };
+  lifetimeBalanceMinutes: number;
+};
 type Snapshot = {
   open_work: { id: string; starts_at: string } | null;
   open_break: { id: string; starts_at: string } | null;
@@ -17,8 +21,28 @@ type Snapshot = {
 
 function durationLabel(minutes: number) {
   const sign = minutes < 0 ? "−" : "";
-  const absolute = Math.abs(minutes);
-  return sign + Math.floor(absolute / 60) + ":" + String(absolute % 60).padStart(2, "0") + " h";
+  const absolute = Math.abs(Math.trunc(minutes));
+  return sign + Math.floor(absolute / 60) + ":" + String(absolute % 60).padStart(2, "0");
+}
+
+function Icon({ name, size = 18 }: { name: "clock" | "chart" | "settings" | "shield" | "logout" | "arrow" | "calendar" | "refresh" | "sun" | "check"; size?: number }) {
+  const paths: Record<string, React.ReactNode> = {
+    clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+    chart: <><path d="M4 19V5M4 19h16" /><path d="m7 15 3-4 3 2 5-7" /></>,
+    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.9Z" /></>,
+    shield: <><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /><path d="m9 12 2 2 4-4" /></>,
+    logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
+    arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
+    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
+    refresh: <><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" /></>,
+    sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></>,
+    check: <><path d="m5 12 4 4L19 6" /></>,
+  };
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
+}
+
+function formatTime(value: string, timezone?: string) {
+  return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: timezone || "Europe/Berlin" }).format(new Date(value));
 }
 
 export function Dashboard() {
@@ -27,18 +51,28 @@ export function Dashboard() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  const [loading, setLoading] = useState(true);
+  const [closing, setClosing] = useState(false);
+
   const refresh = useCallback(async () => {
-    const response = await fetch("/api/v1/clock", { cache: "no-store" });
-    if (response.status === 401) { router.replace("/login"); return; }
-    if (response.ok) {
+    try {
+      const response = await fetch("/api/v1/clock", { cache: "no-store" });
+      if (response.status === 401) { router.replace("/login"); return; }
+      if (!response.ok) throw new Error("Dein Überblick konnte nicht geladen werden.");
       const data = (await response.json()) as Snapshot;
       setSnapshot(data);
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: data.timezone || "Europe/Berlin" }).format(new Date());
       const from = today.slice(0, 7) + "-01";
       const overview = await fetch("/api/v1/summary?from=" + from + "&to=" + today, { cache: "no-store" });
       if (overview.ok) setSummary((await overview.json()) as Summary);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Verbindung fehlgeschlagen.");
+    } finally {
+      setLoading(false);
     }
   }, [router]);
+
   useEffect(() => {
     const synchronize = async () => {
       const result = await syncPendingClockActions();
@@ -52,78 +86,154 @@ export function Dashboard() {
         void refresh();
       }
     };
-    const refreshInterval = window.setInterval(() => { void refresh(); }, 60_000);
+    const refreshInterval = window.setInterval(() => { setNow(new Date()); void refresh(); }, 60_000);
+    const clockInterval = window.setInterval(() => setNow(new Date()), 1_000);
     window.addEventListener("online", synchronize);
     navigator.serviceWorker?.addEventListener("message", onServiceWorkerMessage);
     return () => {
       window.clearInterval(refreshInterval);
+      window.clearInterval(clockInterval);
       window.removeEventListener("online", synchronize);
       navigator.serviceWorker?.removeEventListener("message", onServiceWorkerMessage);
     };
   }, [refresh]);
 
   async function act(action: "clock_in" | "clock_out" | "break_start" | "break_end") {
-    setBusy(true); setMessage("");
+    setBusy(true);
+    setMessage("");
     const event = {
       action,
       idempotencyKey: crypto.randomUUID(),
       occurredAt: new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString(),
     };
-    if (!navigator.onLine) {
-      await enqueueClockAction(event);
-      setBusy(false);
-      setMessage("Offline gespeichert. Die Buchung wird bei bestehender Verbindung synchronisiert.");
-      return;
-    }
     try {
+      if (!navigator.onLine) {
+        await enqueueClockAction(event);
+        setMessage("Offline gespeichert. Die Buchung wird bei bestehender Verbindung synchronisiert.");
+        return;
+      }
       const response = await fetch("/api/v1/clock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(event),
       });
       const data = (await response.json()) as { error?: string };
-      setBusy(false);
       if (!response.ok) setMessage(data.error || "Buchung fehlgeschlagen.");
       else await refresh();
     } catch {
-      await enqueueClockAction(event);
+      try {
+        await enqueueClockAction(event);
+        setMessage("Verbindung unterbrochen. Buchung wurde lokal gespeichert.");
+      } catch {
+        setMessage("Buchung konnte nicht gespeichert werden. Bitte Verbindung prüfen und erneut versuchen.");
+      }
+    } finally {
       setBusy(false);
-      setMessage("Verbindung unterbrochen. Buchung wurde lokal gespeichert und wird später synchronisiert.");
     }
   }
+
+  async function closeDay() {
+    const timezone = snapshot?.timezone || "Europe/Berlin";
+    const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
+    if (!window.confirm("Möchtest du den heutigen Arbeitstag wirklich abschließen? Danach sind normale Zeitbuchungen für diesen Tag gesperrt.")) return;
+    setClosing(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/v1/workdays/close", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ localDate }),
+      });
+      const result = await response.json() as { error?: string; balanceMinutes?: number };
+      if (!response.ok) setMessage(result.error || "Tagesabschluss fehlgeschlagen.");
+      else { setMessage("Tag abgeschlossen. Tagesbilanz: " + durationLabel(result.balanceMinutes || 0) + " h"); await refresh(); }
+    } catch {
+      setMessage("Der Tagesabschluss konnte nicht übertragen werden.");
+    } finally {
+      setClosing(false);
+    }
+  }
+
   async function signOut() {
     await authClient.signOut();
     router.replace("/login");
     router.refresh();
   }
+
   const clockedIn = Boolean(snapshot?.open_work);
   const onBreak = Boolean(snapshot?.open_break);
+  const monthProgress = useMemo(() => {
+    if (!summary?.totals.targetMinutes) return 0;
+    return Math.min(100, Math.max(0, Math.round(summary.totals.actualMinutes / summary.totals.targetMinutes * 100)));
+  }, [summary]);
+  const dateLabel = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: snapshot?.timezone || "Europe/Berlin" }).format(now);
+  const timeLabel = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: snapshot?.timezone || "Europe/Berlin" }).format(now);
+  const greeting = now.getHours() < 11 ? "Guten Morgen" : now.getHours() < 18 ? "Guten Tag" : "Guten Abend";
 
   return (
-    <main className="min-h-screen px-4 py-6 sm:px-8 sm:py-10">
-      <div className="mx-auto max-w-5xl">
-        <header className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--line)] bg-white px-4 py-3 shadow-sm sm:px-5">
-          <BrandLogo variant="full" />
-          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-sm"><a href="/reports" className="font-semibold text-[var(--brand-dark)] hover:underline">Auswertungen</a><a href="/settings" className="font-semibold text-[var(--brand-dark)] hover:underline">Einstellungen</a><a href="/security" className="font-semibold text-[var(--brand-dark)] hover:underline">Sicherheit</a><button onClick={signOut} className="text-[var(--muted)] hover:underline">Abmelden</button></div>
-        </header>
-        <section className="mt-10"><p className="text-sm font-bold tracking-[0.16em] text-[var(--brand-dark)]">DEIN ÜBERBLICK</p><h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Arbeitszeit</h1><p className="mt-2 text-sm text-[var(--muted)]">Erfasse deine Arbeitszeit und Pausen.</p></section>
-        <section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <article className="rounded-2xl border border-[var(--line)] bg-white p-5 shadow-sm"><p className="text-sm text-[var(--muted)]">Status</p><p className="mt-2 text-2xl font-bold">{onBreak ? "Pause" : clockedIn ? "Eingestempelt" : "Nicht eingestempelt"}</p><p className="mt-1 text-xs text-[var(--muted)]">{snapshot?.open_work ? "Seit " + new Date(snapshot.open_work.starts_at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "Keine laufende Arbeitszeit"}</p><p className="mt-2 text-sm font-semibold tabular-nums">Netto heute: {durationLabel(snapshot?.live_work_minutes || 0)}</p></article>
-          <article className="rounded-2xl border border-[var(--line)] bg-white p-5 shadow-sm"><p className="text-sm text-[var(--muted)]">Gleitzeitkonto</p><p className="mt-2 text-2xl font-bold tabular-nums">{durationLabel(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0)}</p><p className="mt-1 text-xs text-[var(--muted)]">Gesamter Saldo</p></article>
-          <article className="rounded-2xl border border-[var(--line)] bg-white p-5 shadow-sm"><p className="text-sm text-[var(--muted)]">Dieser Monat</p><p className="mt-2 text-2xl font-bold tabular-nums">{durationLabel(summary?.totals.actualMinutes || 0)}</p><p className="mt-1 text-xs text-[var(--muted)]">Ist-Zeit · Soll {durationLabel(summary?.totals.targetMinutes || 0)}</p></article>
-          <article className="rounded-2xl border border-[var(--line)] bg-white p-5 shadow-sm"><p className="text-sm text-[var(--muted)]">Zeitzone</p><p className="mt-2 text-2xl font-bold">{snapshot?.timezone || "Europe/Berlin"}</p><p className="mt-1 text-xs text-[var(--muted)]">Persönliche Zeitzone</p></article>
-        </section>
-        <section className="mt-6 rounded-3xl border border-[var(--line)] bg-white p-5 shadow-sm sm:p-8">
-          <h2 className="text-xl font-bold">Zeiterfassung</h2>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {!clockedIn ? <button disabled={busy} onClick={() => void act("clock_in")} className="min-h-16 rounded-2xl bg-[var(--brand)] px-6 py-4 text-lg font-bold text-white shadow-sm transition hover:bg-[var(--brand-dark)] disabled:opacity-50">KOMMEN</button> : <button disabled={busy || onBreak} onClick={() => void act("clock_out")} className="min-h-16 rounded-2xl bg-[var(--brand)] px-6 py-4 text-lg font-bold text-white shadow-sm transition hover:bg-[var(--brand-dark)] disabled:opacity-50">GEHEN</button>}
-            {clockedIn && (onBreak ? <button disabled={busy} onClick={() => void act("break_end")} className="min-h-16 rounded-2xl border border-[var(--line)] bg-slate-50 px-6 py-4 text-lg font-bold hover:bg-slate-100 disabled:opacity-50">PAUSE BEENDEN</button> : <button disabled={busy} onClick={() => void act("break_start")} className="min-h-16 rounded-2xl border border-[var(--line)] bg-slate-50 px-6 py-4 text-lg font-bold hover:bg-slate-100 disabled:opacity-50">PAUSE STARTEN</button>)}
+    <main className="zeit-app min-h-screen">
+      <div className="zeit-shell">
+        <aside className="zeit-sidebar">
+          <div className="zeit-sidebar-brand"><BrandLogo variant="full" /></div>
+          <div className="zeit-sidebar-label">ARBEITSPLATZ</div>
+          <nav className="zeit-nav" aria-label="Hauptnavigation">
+            <a href="/" className="zeit-nav-link active"><Icon name="clock" /> <span>Übersicht</span></a>
+            <a href="/reports" className="zeit-nav-link"><Icon name="chart" /> <span>Auswertungen</span></a>
+            <a href="/settings" className="zeit-nav-link"><Icon name="settings" /> <span>Einstellungen</span></a>
+            <a href="/security" className="zeit-nav-link"><Icon name="shield" /> <span>Sicherheit</span></a>
+          </nav>
+          <div className="zeit-sidebar-bottom">
+            <div className="zeit-sidebar-note"><span className="zeit-status-dot" /> Alles an einem Ort. Jede Minute im Blick.</div>
+            <button onClick={signOut} className="zeit-nav-link zeit-signout"><Icon name="logout" /> <span>Abmelden</span></button>
           </div>
-          {!clockedIn && <button disabled={busy} onClick={async () => { const timezone = snapshot?.timezone || "Europe/Berlin"; const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date()); setBusy(true); setMessage(""); const response = await fetch("/api/v1/workdays/close", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ localDate }) }); const result = await response.json() as { error?: string; balanceMinutes?: number }; setBusy(false); if (!response.ok) setMessage(result.error || "Tagesabschluss fehlgeschlagen."); else { setMessage("Tag abgeschlossen. Tagesbilanz: " + durationLabel(result.balanceMinutes || 0)); await refresh(); } }} className="mt-4 rounded-xl border border-[var(--line)] px-4 py-3 text-sm font-semibold disabled:opacity-50">Heutigen Arbeitstag abschließen</button>}{message && <p role="alert" className="mt-4 text-sm text-red-700">{message}</p>}
-        </section>
-        <section className="mt-6 rounded-2xl border border-[var(--line)] bg-white p-5 shadow-sm"><div className="flex items-center justify-between gap-3"><h2 className="font-bold">Letzte Buchungen</h2><button onClick={() => void refresh()} className="text-sm font-semibold text-[var(--brand-dark)] hover:underline">Aktualisieren</button></div>
-          <div className="mt-4 divide-y divide-[var(--line)]">{snapshot?.recent_entries?.length ? snapshot.recent_entries.map((entry) => <div key={entry.id} className="flex justify-between gap-4 py-3 text-sm"><span>{entry.entry_type === "work" ? "Arbeitszeit" : "Pause"}</span><span className="text-[var(--muted)]">{new Date(entry.starts_at).toLocaleString("de-DE")} – {entry.ends_at ? new Date(entry.ends_at).toLocaleTimeString("de-DE") : "läuft"}</span></div>) : <p className="py-3 text-sm text-[var(--muted)]">Noch keine Buchungen vorhanden.</p>}</div>
-        </section>
+        </aside>
+
+        <div className="zeit-main">
+          <header className="zeit-topbar">
+            <div className="zeit-mobile-brand"><BrandLogo variant="full" /></div>
+            <div className="zeit-breadcrumb">Mein Arbeitsplatz <span>/</span> Übersicht</div>
+            <div className="zeit-topbar-right"><span className="zeit-live-indicator"><i /> {navigator.onLine ? "Verbunden" : "Offline"}</span><span className="zeit-avatar">P</span></div>
+          </header>
+
+          <div className="zeit-content">
+            <section className="zeit-welcome">
+              <div><p className="zeit-eyebrow">{dateLabel}</p><h1>{greeting}.</h1><p className="zeit-subtitle">Hier ist dein Tag. Und alles, was du daraus machst.</p></div>
+              <div className="zeit-current-time"><span>LOKALE UHRZEIT</span><strong>{timeLabel}</strong><small>{snapshot?.timezone || "Europe/Berlin"}</small></div>
+            </section>
+
+            <section className="zeit-stat-grid" aria-label="Kennzahlen">
+              <article className="zeit-stat-card zeit-stat-primary"><div className="zeit-stat-top"><span>Arbeitszeit heute</span><span className="zeit-stat-icon"><Icon name="clock" size={17} /></span></div><strong>{durationLabel(snapshot?.live_work_minutes || 0)}<small> h</small></strong><p>{onBreak ? "Pause läuft gerade" : clockedIn ? "Deine Zeit läuft" : "Noch nicht eingestempelt"}</p><div className="zeit-stat-foot"><span className={"zeit-pill " + (onBreak ? "pause" : clockedIn ? "working" : "idle")}><i />{onBreak ? "In der Pause" : clockedIn ? "Eingestempelt" : "Nicht aktiv"}</span></div></article>
+              <article className="zeit-stat-card"><div className="zeit-stat-top"><span>Gleitzeitkonto</span><span className="zeit-stat-icon"><Icon name="chart" size={17} /></span></div><strong className={(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0) < 0 ? "negative" : ""}>{durationLabel(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0)}<small> h</small></strong><p>Dein gesamter Saldo</p><div className="zeit-stat-foot"><span className="zeit-stat-detail">Fortlaufend berechnet</span></div></article>
+              <article className="zeit-stat-card"><div className="zeit-stat-top"><span>Monat bisher</span><span className="zeit-stat-icon"><Icon name="calendar" size={17} /></span></div><strong>{durationLabel(summary?.totals.actualMinutes || 0)}<small> h</small></strong><p>Ist-Zeit im laufenden Monat</p><div className="zeit-stat-foot"><span className="zeit-stat-detail">Soll {durationLabel(summary?.totals.targetMinutes || 0)} h</span><span className="zeit-stat-detail">{monthProgress}%</span></div><div className="zeit-progress"><span style={{ width: monthProgress + "%" }} /></div></article>
+            </section>
+
+            <div className="zeit-workspace-grid">
+              <section className="zeit-panel zeit-clock-panel">
+                <div className="zeit-panel-heading"><div><p className="zeit-section-kicker">ZEITERFASSUNG</p><h2>Dein Arbeitstag</h2></div><span className="zeit-panel-date"><Icon name="sun" size={15} /> Heute</span></div>
+                <div className="zeit-clock-state">
+                  <div className={"zeit-state-mark " + (onBreak ? "is-break" : clockedIn ? "is-running" : "")}><Icon name={onBreak ? "sun" : "clock"} size={21} /></div>
+                  <div><strong>{onBreak ? "Zeit für eine Pause." : clockedIn ? "Du bist auf der Uhr." : "Bereit, wenn du es bist."}</strong><p>{snapshot?.open_work ? "Gestartet um " + formatTime(snapshot.open_work.starts_at, snapshot.timezone) + " Uhr" : "Starte deine Erfassung mit einem Klick."}</p></div>
+                </div>
+                <div className="zeit-action-grid">
+                  {!clockedIn ? <button disabled={busy || loading} onClick={() => void act("clock_in")} className="zeit-action zeit-action-primary"><span>KOMMEN</span><small>Arbeitszeit starten <Icon name="arrow" size={15} /></small></button> : <button disabled={busy || onBreak} onClick={() => void act("clock_out")} className="zeit-action zeit-action-primary"><span>GEHEN</span><small>Arbeitszeit beenden <Icon name="arrow" size={15} /></small></button>}
+                  {clockedIn && (onBreak ? <button disabled={busy} onClick={() => void act("break_end")} className="zeit-action zeit-action-secondary"><span>PAUSE BEENDEN</span><small>Zurück an die Arbeit <Icon name="arrow" size={15} /></small></button> : <button disabled={busy} onClick={() => void act("break_start")} className="zeit-action zeit-action-secondary"><span>PAUSE STARTEN</span><small>Erholung gehört dazu <Icon name="arrow" size={15} /></small></button>)}
+                </div>
+                {!clockedIn && <button disabled={busy || closing || loading} onClick={() => void closeDay()} className="zeit-close-day">{closing ? "Wird abgeschlossen …" : "Arbeitstag abschließen"} <Icon name="arrow" size={14} /></button>}
+                {message && <p role="status" className="zeit-feedback">{message}</p>}
+              </section>
+
+              <section className="zeit-panel zeit-entries-panel">
+                <div className="zeit-panel-heading"><div><p className="zeit-section-kicker">DEIN VERLAUF</p><h2>Letzte Buchungen</h2></div><button onClick={() => void refresh()} className="zeit-icon-button" aria-label="Buchungen aktualisieren"><Icon name="refresh" /></button></div>
+                <div className="zeit-entry-list">
+                  {snapshot?.recent_entries?.length ? snapshot.recent_entries.slice(0, 6).map((entry) => <div key={entry.id} className="zeit-entry"><span className={"zeit-entry-marker " + (entry.entry_type === "work" ? "work" : "break")} /><div className="zeit-entry-main"><strong>{entry.entry_type === "work" ? "Arbeitszeit" : "Pause"}</strong><small>{new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }).format(new Date(entry.starts_at))}</small></div><div className="zeit-entry-time"><strong>{formatTime(entry.starts_at, snapshot.timezone)} – {entry.ends_at ? formatTime(entry.ends_at, snapshot.timezone) : "läuft"}</strong><small>{entry.ends_at ? "Erfasst" : "Offener Eintrag"}</small></div></div>) : <div className="zeit-empty"><span><Icon name="calendar" size={22} /></span><strong>Noch ist es ruhig.</strong><p>Deine Buchungen erscheinen hier, sobald du startest.</p></div>}
+                </div>
+                <a href="/reports" className="zeit-text-link">Zum vollständigen Journal <Icon name="arrow" size={15} /></a>
+              </section>
+            </div>
+
+            <footer className="zeit-footer"><span>ZEITLOTSE <b>·</b> Deine Zeit. Dein Überblick.</span><span>Alle Zeiten in Stunden und Minuten · Keine Rundung auf Dezimalstunden</span></footer>
+          </div>
+        </div>
       </div>
     </main>
   );
