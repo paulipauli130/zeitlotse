@@ -47,6 +47,22 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Exercise transactional migration runner
+        shell: bash
+        run: |
+          docker run --detach --name zeitlotse-migration-runner --publish 55432:5432 --env POSTGRES_PASSWORD=ci-placeholder --env POSTGRES_DB=zeitlotse postgres:17-alpine
+          trap 'docker rm -f zeitlotse-migration-runner >/dev/null 2>&1 || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if docker exec zeitlotse-migration-runner pg_isready -U postgres -d zeitlotse >/dev/null 2>&1; then ready=1; break; fi
+            sleep 2
+          done
+          [[ "$ready" -eq 1 ]]
+          docker cp database/init/001_initial_schema.sql zeitlotse-migration-runner:/tmp/001_initial_schema.sql
+          docker exec zeitlotse-migration-runner psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/001_initial_schema.sql
+          DATABASE_URL=postgresql://postgres:ci-placeholder@localhost:55432/zeitlotse npm run db:migrate
+          DATABASE_URL=postgresql://postgres:ci-placeholder@localhost:55432/zeitlotse npm run db:migrate
+          docker exec zeitlotse-migration-runner psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -c "SELECT COUNT(*) = 2 AS all_migrations_applied FROM schema_migrations" | grep -q t
       - name: Lint
         run: npm run lint
       - name: Type check
