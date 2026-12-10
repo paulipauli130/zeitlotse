@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import QRCode from "qrcode";
@@ -10,8 +10,15 @@ export function SecuritySettings({ email }: { email: string }) {
   const [code, setCode] = useState("");
   const [qr, setQr] = useState("");
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [passkeys, setPasskeys] = useState<Array<{ id: string; name: string | null; createdAt?: string | Date | null }>>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const loadPasskeys = async () => {
+    const result = await authClient.passkey.listUserPasskeys();
+    if (result.data) setPasskeys(result.data.map((item) => ({ id: item.id, name: item.name, createdAt: item.createdAt })));
+  };
+  useEffect(() => { void Promise.resolve().then(() => loadPasskeys()); }, []);
 
   async function enableTotp() {
     setBusy(true); setMessage("");
@@ -44,6 +51,15 @@ export function SecuritySettings({ email }: { email: string }) {
     const result = await authClient.passkey.addPasskey({ name: "Zeitlotse Passkey" });
     setBusy(false);
     setMessage(result.error ? (result.error.message || "Passkey konnte nicht hinzugefügt werden.") : "Passkey erfolgreich registriert.");
+    if (!result.error) await loadPasskeys();
+  }
+
+  async function deletePasskey(id: string) {
+    setBusy(true); setMessage("");
+    const result = await authClient.passkey.deletePasskey({ id });
+    setBusy(false);
+    setMessage(result.error ? (result.error.message || "Passkey konnte nicht entfernt werden.") : "Passkey entfernt.");
+    if (!result.error) await loadPasskeys();
   }
 
   async function disableMfa() {
@@ -64,6 +80,7 @@ export function SecuritySettings({ email }: { email: string }) {
         <h2 className="text-lg font-bold">Passkeys</h2>
         <p className="mt-2 text-sm text-[var(--muted)]">Anmeldung mit Face ID, Touch ID, Windows Hello oder einem FIDO2-Sicherheitsschlüssel.</p>
         <button onClick={addPasskey} disabled={busy} className="mt-4 rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">Passkey hinzufügen</button>
+        <ul className="mt-4 divide-y divide-[var(--line)]">{passkeys.map((item)=><li key={item.id} className="flex items-center justify-between gap-3 py-3 text-sm"><span>{item.name || "Passkey"}{item.createdAt ? " · " + new Date(item.createdAt).toLocaleDateString("de-DE") : ""}</span><button disabled={busy} onClick={()=>void deletePasskey(item.id)} className="text-red-700 underline">Entfernen</button></li>)}</ul>
       </section>
       <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
         <h2 className="text-lg font-bold">Authenticator-App (TOTP)</h2>
