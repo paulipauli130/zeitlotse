@@ -1,9 +1,9 @@
 import { minutes, type Minutes } from "./duration";
 
 export interface TimeInterval {
-  /** ISO-8601 timestamp with timezone information. */
+  /** ISO-8601 timestamp with an explicit UTC offset or Z suffix. */
   start: string;
-  /** ISO-8601 timestamp with timezone information. */
+  /** ISO-8601 timestamp with an explicit UTC offset or Z suffix. */
   end: string;
 }
 
@@ -14,6 +14,9 @@ export interface WorkTimeSummary {
 }
 
 function toEpochMinute(value: string): number {
+  if (!/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(value)) {
+    throw new RangeError("Zeitstempel benötigen eine explizite Zeitzone (Z oder UTC-Offset).");
+  }
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp)) throw new RangeError(`Ungültiger Zeitstempel: ${value}`);
   if (timestamp % 60_000 !== 0) throw new RangeError("Zeitstempel müssen minutengenau sein.");
@@ -36,11 +39,8 @@ function mergeIntervals(intervals: { start: number; end: number }[]): { start: n
   const merged: { start: number; end: number }[] = [];
   for (const current of sorted) {
     const previous = merged.at(-1);
-    if (!previous || current.start > previous.end) {
-      merged.push({ ...current });
-    } else {
-      previous.end = Math.max(previous.end, current.end);
-    }
+    if (!previous || current.start > previous.end) merged.push({ ...current });
+    else previous.end = Math.max(previous.end, current.end);
   }
   return merged;
 }
@@ -57,8 +57,8 @@ function assertNoOverlappingWork(intervals: { start: number; end: number }[]): v
 /**
  * Calculates elapsed work minutes from absolute timestamps. Break intervals are
  * intersected with work intervals and merged first, so overlapping automatic
- * and manual breaks can never be deducted twice. DST transitions are naturally
- * handled because Date.parse converts offsets to absolute instants.
+ * and manual breaks can never be deducted twice. Explicit offsets make DST
+ * transitions unambiguous.
  */
 export function calculateWorkTime(
   workIntervals: TimeInterval[],
