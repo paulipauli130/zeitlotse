@@ -46,7 +46,14 @@ export async function PATCH(request: Request) {
       const absence = await client.query("SELECT 1 FROM absences WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= $2::date AND ends_on >= $2::date LIMIT 1", [session.user.id, value.localDate]);
       if (absence.rowCount) throw new Error("ABSENCE_CONFLICT");
     }
-    const credit = value.status === "cancelled" ? 0 : (value.creditMinutes ?? Number(day.rows[0].credit_minutes));
+    let previousCredit = Number(day.rows[0].credit_minutes);
+    if (day.rows[0].status === "cancelled" && value.status !== "cancelled") {
+      if (day.rows[0].template_id) {
+        const template = await client.query("SELECT credit_minutes FROM school_day_templates WHERE id = $1", [day.rows[0].template_id]);
+        previousCredit = Number(template.rows[0]?.credit_minutes ?? 480);
+      } else previousCredit = 480;
+    }
+    const credit = value.status === "cancelled" ? 0 : (value.creditMinutes ?? previousCredit);
     const updated = await client.query("UPDATE school_days SET status = $3, credit_minutes = $4, updated_at = now() WHERE id = $1 AND user_id = $2 RETURNING *", [day.rows[0].id, session.user.id, value.status, credit]);
     await client.query(
       "INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, entity_id, details) VALUES ($1,$1,'school_day.updated','school_day',$2,$3::jsonb)",
