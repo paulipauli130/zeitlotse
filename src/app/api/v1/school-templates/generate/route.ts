@@ -6,10 +6,8 @@ import { auth, pool } from "@/lib/auth";
 import { ensureWorkday } from "@/server/workdays";
 
 export const runtime = "nodejs";
-const schema = z.object({
-  startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
+const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => { const date = new Date(value + "T00:00:00.000Z"); return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value; }, "Ungültiges Kalenderdatum.");
+const schema = z.object({ startsOn: calendarDate, endsOn: calendarDate });
 
 export async function POST(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
@@ -17,7 +15,9 @@ export async function POST(request: Request) {
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || parsed.data.endsOn < parsed.data.startsOn) return NextResponse.json({ error: "Ungültiger Zeitraum." }, { status: 400 });
-  const rangeDays = (Date.parse(parsed.data.endsOn + "T00:00:00Z") - Date.parse(parsed.data.startsOn + "T00:00:00Z")) / 86_400_000;\n  if (rangeDays > 366) return NextResponse.json({ error: "Vorlagen dürfen höchstens für 367 Kalendertage auf einmal erzeugt werden." }, { status: 400 });\n  const client = await pool.connect();
+  const rangeDays = (Date.parse(parsed.data.endsOn + "T00:00:00Z") - Date.parse(parsed.data.startsOn + "T00:00:00Z")) / 86_400_000;
+  if (rangeDays > 366) return NextResponse.json({ error: "Vorlagen dürfen höchstens für 367 Kalendertage auf einmal erzeugt werden." }, { status: 400 });
+  const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT id FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
