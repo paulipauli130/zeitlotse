@@ -22,7 +22,7 @@ export async function GET() {
 
 
 const updateSchema = z.object({
-  localDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   status: z.enum(["scheduled", "attended", "cancelled"]),
   creditMinutes: z.number().int().min(0).max(1440).optional(),
 });
