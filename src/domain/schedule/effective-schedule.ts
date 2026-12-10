@@ -1,4 +1,4 @@
-import type { Minutes } from "../time/duration";
+import { minutes, type Minutes } from "../time/duration";
 
 export interface WorkScheduleVersion {
   id: string;
@@ -11,7 +11,7 @@ export interface WorkScheduleVersion {
 }
 
 function assertLocalDate(value: string): void {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) throw new RangeError("Datum muss im Format YYYY-MM-DD angegeben werden.");
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) throw new RangeError("Datum muss im Format YYYY-MM-DD angegeben werden.");
   const parsed = new Date(`${value}T00:00:00.000Z`);
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
     throw new RangeError("Ungültiges Kalenderdatum.");
@@ -43,5 +43,5 @@ export function getTargetMinutesForDate(schedule: WorkScheduleVersion, localDate
   }
   const date = new Date(`${localDate}T00:00:00.000Z`);
   const weekday = (date.getUTCDay() || 7) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
-  return schedule.targetMinutesByWeekday[weekday] ?? (0 as Minutes);
+  return schedule.targetMinutesByWeekday[weekday] ?? minutes(0);
 }
