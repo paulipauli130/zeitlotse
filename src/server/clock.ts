@@ -121,6 +121,10 @@ export async function getClockSnapshot(userId: string) {
     `SELECT
        (SELECT row_to_json(w) FROM (SELECT id, starts_at FROM time_entries WHERE user_id = $1 AND entry_type = 'work' AND ends_at IS NULL LIMIT 1) w) AS open_work,
        (SELECT row_to_json(b) FROM (SELECT id, starts_at FROM time_entries WHERE user_id = $1 AND entry_type = 'break' AND ends_at IS NULL LIMIT 1) b) AS open_break,
+       (SELECT GREATEST(0, COALESCE(EXTRACT(EPOCH FROM (now() - w.starts_at)) / 60
+         - COALESCE((SELECT SUM(EXTRACT(EPOCH FROM (COALESCE(b.ends_at, now()) - b.starts_at)) / 60)
+           FROM time_entries b WHERE b.user_id = $1 AND b.entry_type = 'break' AND b.starts_at >= w.starts_at), 0), 0)::int)
+         FROM time_entries w WHERE w.user_id = $1 AND w.entry_type = 'work' AND w.ends_at IS NULL LIMIT 1) AS live_work_minutes,
        (SELECT timezone FROM app_users WHERE id = $1) AS timezone,
        (SELECT COALESCE(SUM(amount_minutes), 0)::int FROM ledger_entries WHERE user_id = $1) AS balance_minutes,
        (SELECT json_agg(row_to_json(e)) FROM (SELECT id, entry_type, starts_at, ends_at, note FROM time_entries WHERE user_id = $1 ORDER BY starts_at DESC LIMIT 10) e) AS recent_entries`,
