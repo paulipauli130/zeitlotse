@@ -203,6 +203,8 @@ export function Dashboard() {
             <div className="zeit-topbar-right"><span className="zeit-live-indicator"><i /> {online ? "Verbunden" : "Offline"}</span><span className="zeit-avatar">P</span></div>
           </header>
 
+          <nav className="zeit-mobile-nav" aria-label="Hauptnavigation"><a href="/" className="active">Übersicht</a><a href="/reports">Auswertungen</a><a href="/settings">Einstellungen</a><a href="/security">Sicherheit</a></nav>
+
           <div className="zeit-content">
             <section className="zeit-welcome">
               <div><p className="zeit-eyebrow">{dateLabel}</p><h1>{greeting}.</h1><p className="zeit-subtitle">Hier ist dein Tag. Und alles, was du daraus machst.</p></div>
