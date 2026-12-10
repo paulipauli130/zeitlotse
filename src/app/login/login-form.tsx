@@ -62,9 +62,10 @@ export function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[radial-gradient(ellipse_at_top,_#dceeff_0%,_#f4f7fb_48%,_#f4f7fb_100%)] px-4 py-10">
-      <section className="w-full max-w-md rounded-3xl border border-[var(--line)] bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-8">
+    <main className="zeit-login-page flex min-h-screen items-center justify-center px-4 py-10">
+      <section className="zeit-login-card w-full max-w-md rounded-2xl border border-[var(--line)] bg-white p-6 sm:p-8">
         <div className="mb-7"><BrandLogo variant="full" /></div>
+        <p className="zeit-login-kicker">DEIN PERSÖNLICHER ZEITÜBERBLICK</p>
         <h1 className="mt-3 text-2xl font-extrabold tracking-tight">{challenge ? "Zweiter Faktor" : "Willkommen zurück"}</h1>
         {!challenge ? <>
           <form onSubmit={signIn} className="mt-6 space-y-4">
