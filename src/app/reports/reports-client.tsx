@@ -29,6 +29,15 @@ export function ReportsClient() {
   }, [from, to]);
   useEffect(() => { void Promise.resolve().then(() => load()).catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Fehler")); }, [load]);
 
+  async function closeDay(localDate: string) {
+    setMessage("");
+    const response = await fetch("/api/v1/workdays/close", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ localDate }) });
+    const body = await response.json() as { error?: string };
+    if (!response.ok) { setMessage(body.error || "Tagesabschluss fehlgeschlagen."); return; }
+    setMessage("Arbeitstag " + localDate + " abgeschlossen.");
+    await load();
+  }
+
   async function correct() {
     setMessage("");
     const response = await fetch("/api/v1/corrections", {
@@ -60,7 +69,7 @@ export function ReportsClient() {
         </section>
         <section className="mt-6 overflow-hidden rounded-2xl border border-[var(--line)] bg-white">
           <h2 className="p-5 font-bold">Tagesübersicht</h2>
-          <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50"><tr><th className="px-4 py-3">Datum</th><th className="px-4 py-3">Ist</th><th className="px-4 py-3">Soll</th><th className="px-4 py-3">Saldo</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Aktion</th></tr></thead><tbody>{data.days.map((day)=><tr key={day.local_date} className="border-t border-[var(--line)]"><td className="px-4 py-3">{day.local_date}</td><td className="px-4 py-3 tabular-nums">{hours(day.actualMinutes)}</td><td className="px-4 py-3 tabular-nums">{hours(day.targetMinutes)}</td><td className="px-4 py-3 tabular-nums">{hours(day.ledgerMinutes)}</td><td className="px-4 py-3">{day.status === "closed" ? "Abgeschlossen" : "Offen"}</td><td className="px-4 py-3"><button onClick={()=>{setSelectedDate(day.local_date);setCorrectedBalance(day.ledgerMinutes);}} className="text-[var(--brand)] underline">Korrigieren</button></td></tr>)}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50"><tr><th className="px-4 py-3">Datum</th><th className="px-4 py-3">Ist</th><th className="px-4 py-3">Soll</th><th className="px-4 py-3">Saldo</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Aktion</th></tr></thead><tbody>{data.days.map((day)=><tr key={day.local_date} className="border-t border-[var(--line)]"><td className="px-4 py-3">{day.local_date}</td><td className="px-4 py-3 tabular-nums">{hours(day.actualMinutes)}</td><td className="px-4 py-3 tabular-nums">{hours(day.targetMinutes)}</td><td className="px-4 py-3 tabular-nums">{hours(day.ledgerMinutes)}</td><td className="px-4 py-3">{day.status === "closed" ? "Abgeschlossen" : "Offen"}</td><td className="px-4 py-3">{day.status === "closed" ? <button onClick={()=>{setSelectedDate(day.local_date);setCorrectedBalance(day.ledgerMinutes);}} className="text-[var(--brand)] underline">Korrigieren</button> : <button onClick={()=>void closeDay(day.local_date)} className="text-[var(--brand)] underline">Abschließen</button>}</td></tr>)}</tbody></table></div>
         </section>
         {selectedDate && <section className="mt-6 rounded-2xl border border-[var(--line)] bg-white p-5"><h2 className="font-bold">Gleitzeitkorrektur · {selectedDate}</h2><p className="mt-1 text-sm text-[var(--muted)]">Gib den gewünschten endgültigen Tagessaldo in Minuten an. Die Differenz wird als neue Journalbuchung angefügt; alte Buchungen bleiben erhalten.</p><label className="mt-4 block text-sm">Neuer Saldo (Minuten)<input type="number" value={correctedBalance} onChange={(e)=>setCorrectedBalance(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3"/></label><label className="mt-3 block text-sm">Begründung<textarea value={reason} onChange={(e)=>setReason(e.target.value)} rows={3} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3"/></label><div className="mt-3 flex gap-3"><button onClick={()=>void correct()} disabled={reason.trim().length<5} className="rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">Korrektur speichern</button><button onClick={()=>setSelectedDate("")} className="rounded-xl border border-[var(--line)] px-4 py-3">Abbrechen</button></div></section>}
       </>}
