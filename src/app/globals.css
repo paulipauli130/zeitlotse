@@ -2,18 +2,156 @@
 
 :root {
   color-scheme: light;
-  --background: #f4f7fb;
-  --foreground: #0b1b34;
-  --muted: #64748b;
-  --line: #e2e8f0;
-  --brand: #1688ee;
-  --brand-dark: #0866c2;
-  --navy: #071a33;
+  --background: #f3f5f8;
+  --foreground: #10233f;
+  --muted: #718096;
+  --line: #e4e9f0;
+  --brand: #1677d2;
+  --brand-dark: #0c5eae;
+  --navy: #091d38;
   --surface: #ffffff;
 }
 
 * { box-sizing: border-box; }
 html { min-height: 100%; background: var(--background); }
-body { margin: 0; color: var(--foreground); font-family: Arial, Helvetica, sans-serif; }
-button { font: inherit; }
+body { margin: 0; color: var(--foreground); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+a { color: inherit; text-decoration: none; }
 ::selection { color: #fff; background: var(--brand-dark); }
+
+.zeit-app { background: #f3f5f8; min-height: 100vh; }
+.zeit-shell { min-height: 100vh; display: flex; }
+.zeit-sidebar { width: 246px; flex: 0 0 246px; background: #0a1d37; color: #d7e1ef; padding: 27px 17px 20px; display: flex; flex-direction: column; min-height: 100vh; }
+.zeit-sidebar-brand { padding: 0 10px 43px; }
+.zeit-sidebar-brand > * { filter: brightness(0) invert(1); }
+.zeit-sidebar-label { color: #71839d; font-size: 10px; font-weight: 750; letter-spacing: .16em; padding: 0 12px 12px; }
+.zeit-nav { display: grid; gap: 5px; }
+.zeit-nav-link { display: flex; align-items: center; gap: 13px; width: 100%; border: 0; background: transparent; color: #a9b9ce; border-radius: 9px; padding: 12px 13px; font-size: 13px; font-weight: 600; text-align: left; transition: background .18s ease, color .18s ease; }
+.zeit-nav-link:hover { background: #142b49; color: #fff; }
+.zeit-nav-link.active { background: #173b63; color: #fff; box-shadow: inset 3px 0 #49a5f5; }
+.zeit-sidebar-bottom { margin-top: auto; }
+.zeit-sidebar-note { border-top: 1px solid #20344f; border-bottom: 1px solid #20344f; padding: 17px 10px; margin-bottom: 12px; color: #8396b0; font-size: 11px; line-height: 1.6; }
+.zeit-status-dot { display: inline-block; width: 7px; height: 7px; background: #50c69a; border-radius: 50%; margin-right: 7px; }
+.zeit-signout { color: #91a3ba; }
+.zeit-main { min-width: 0; flex: 1; }
+.zeit-topbar { height: 69px; background: rgba(255,255,255,.82); border-bottom: 1px solid #e6eaf0; display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(22px, 4vw, 58px); }
+.zeit-breadcrumb { font-size: 12px; color: #8190a3; font-weight: 550; }
+.zeit-breadcrumb span { padding: 0 9px; color: #c1cad5; }
+.zeit-topbar-right { display: flex; align-items: center; gap: 17px; }
+.zeit-live-indicator { color: #66778d; font-size: 11px; display: flex; align-items: center; gap: 7px; }
+.zeit-live-indicator i { width: 7px; height: 7px; border-radius: 50%; background: #35b58a; box-shadow: 0 0 0 3px #e2f5ee; }
+.zeit-avatar { width: 31px; height: 31px; border-radius: 50%; display: grid; place-items: center; background: #e8f1fb; color: #1768b5; font-size: 12px; font-weight: 800; }
+.zeit-mobile-brand { display: none; }
+.zeit-content { width: min(1190px, 100%); margin: 0 auto; padding: 39px clamp(22px, 4vw, 58px) 25px; }
+.zeit-welcome { display: flex; align-items: flex-end; justify-content: space-between; gap: 25px; margin-bottom: 27px; }
+.zeit-eyebrow { color: #8794a5; font-size: 12px; font-weight: 600; text-transform: capitalize; margin: 0 0 9px; }
+.zeit-welcome h1 { margin: 0; font-size: clamp(29px, 3vw, 37px); letter-spacing: -.055em; font-weight: 760; color: #10233f; }
+.zeit-subtitle { margin: 8px 0 0; font-size: 13px; color: #718096; }
+.zeit-current-time { min-width: 164px; border-left: 1px solid #dce3eb; padding: 2px 0 2px 20px; display: flex; flex-direction: column; }
+.zeit-current-time span { font-size: 9px; letter-spacing: .15em; color: #8997a9; font-weight: 750; }
+.zeit-current-time strong { font-size: 25px; letter-spacing: -.04em; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 3px; }
+.zeit-current-time small { color: #94a0ae; font-size: 10px; margin-top: 1px; }
+.zeit-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.zeit-stat-card { position: relative; min-height: 159px; border: 1px solid #e4e9f0; border-radius: 12px; background: #fff; padding: 17px 19px 16px; box-shadow: 0 2px 5px rgba(17,38,64,.025); overflow: hidden; }
+.zeit-stat-primary { background: #102b4b; border-color: #102b4b; color: #fff; }
+.zeit-stat-top { display: flex; align-items: center; justify-content: space-between; color: #8593a5; font-size: 11px; font-weight: 600; }
+.zeit-stat-primary .zeit-stat-top { color: #b6c8dc; }
+.zeit-stat-icon { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 8px; background: #f0f5fa; color: #397bb6; }
+.zeit-stat-primary .zeit-stat-icon { background: #1e4268; color: #b9dcff; }
+.zeit-stat-card > strong { display: block; font-size: 30px; letter-spacing: -.055em; line-height: 1.15; font-weight: 730; font-variant-numeric: tabular-nums; margin-top: 12px; }
+.zeit-stat-card > strong small { font-size: 13px; letter-spacing: 0; font-weight: 550; }
+.zeit-stat-card > strong.negative { color: #bd4d51; }
+.zeit-stat-primary > strong.negative { color: #ffb6b6; }
+.zeit-stat-card > p { color: #8a97a8; font-size: 10px; margin: 5px 0 0; }
+.zeit-stat-primary > p { color: #b5c6d9; }
+.zeit-stat-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 13px; min-height: 17px; }
+.zeit-stat-detail { color: #9aa5b3; font-size: 10px; }
+.zeit-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 20px; padding: 4px 8px; font-size: 9px; font-weight: 700; }
+.zeit-pill i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.zeit-pill.working { background: #dff6eb; color: #20815b; }
+.zeit-pill.pause { background: #fff0d9; color: #a96a16; }
+.zeit-pill.idle { background: #e9eef4; color: #62748b; }
+.zeit-progress { height: 3px; background: #edf1f5; border-radius: 9px; margin-top: 7px; overflow: hidden; }
+.zeit-progress span { height: 100%; display: block; background: #398dd5; border-radius: inherit; transition: width .3s ease; }
+.zeit-workspace-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(340px, .88fr); gap: 14px; margin-top: 16px; align-items: stretch; }
+.zeit-panel { background: #fff; border: 1px solid #e4e9f0; border-radius: 12px; padding: 22px; box-shadow: 0 2px 5px rgba(17,38,64,.025); min-width: 0; }
+.zeit-panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.zeit-section-kicker { color: #8a99aa; font-size: 9px; font-weight: 800; letter-spacing: .16em; margin: 0 0 6px; }
+.zeit-panel-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.025em; font-weight: 730; }
+.zeit-panel-date { display: inline-flex; align-items: center; gap: 6px; color: #8493a5; background: #f5f7fa; border-radius: 20px; padding: 6px 9px; font-size: 10px; font-weight: 650; }
+.zeit-clock-state { display: flex; align-items: center; gap: 13px; margin: 25px 0 20px; }
+.zeit-state-mark { width: 43px; height: 43px; flex: 0 0 43px; border-radius: 12px; display: grid; place-items: center; color: #337bb9; background: #eaf3fb; }
+.zeit-state-mark.is-running { color: #20815b; background: #e6f6ee; }
+.zeit-state-mark.is-break { color: #a96a16; background: #fff3df; }
+.zeit-clock-state strong { display: block; font-size: 13px; font-weight: 700; }
+.zeit-clock-state p { margin: 4px 0 0; color: #8996a6; font-size: 10px; }
+.zeit-action-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.zeit-action { min-height: 82px; border: 1px solid transparent; border-radius: 9px; padding: 13px 15px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 7px; transition: transform .16s ease, background .16s ease, box-shadow .16s ease; }
+.zeit-action:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 13px rgba(16,43,75,.12); }
+.zeit-action:disabled { opacity: .43; }
+.zeit-action > span { font-size: 13px; letter-spacing: .04em; font-weight: 800; }
+.zeit-action > small { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 9px; opacity: .8; }
+.zeit-action-primary { background: #1478ce; color: #fff; }
+.zeit-action-primary:hover:not(:disabled) { background: #0d67b5; }
+.zeit-action-secondary { background: #f0f4f8; color: #28415e; border-color: #e6ecf2; }
+.zeit-action-secondary:hover:not(:disabled) { background: #e7eef5; }
+.zeit-close-day { display: flex; align-items: center; gap: 8px; margin-top: 17px; border: 0; background: transparent; color: #8190a2; font-size: 10px; font-weight: 650; padding: 0; }
+.zeit-close-day:hover { color: #286da9; }
+.zeit-feedback { background: #fff7e9; border: 1px solid #f4e3c2; color: #8d5b19; padding: 10px 12px; border-radius: 8px; font-size: 10px; line-height: 1.5; margin: 14px 0 0; }
+.zeit-icon-button { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #e7ecf2; border-radius: 8px; background: #fff; color: #74869a; }
+.zeit-icon-button:hover { background: #f4f7fa; color: #1b6eae; }
+.zeit-entry-list { margin-top: 15px; }
+.zeit-entry { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid #edf0f4; }
+.zeit-entry:last-child { border-bottom: 0; }
+.zeit-entry-marker { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
+.zeit-entry-marker.work { background: #398bd0; box-shadow: 0 0 0 3px #e9f2fa; }
+.zeit-entry-marker.break { background: #d7a24e; box-shadow: 0 0 0 3px #fbf2e4; }
+.zeit-entry-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.zeit-entry-main strong, .zeit-entry-time strong { color: #33475f; font-size: 10px; font-weight: 700; }
+.zeit-entry-main small, .zeit-entry-time small { color: #9aa5b2; font-size: 9px; }
+.zeit-entry-time { margin-left: auto; text-align: right; display: flex; flex-direction: column; gap: 3px; }
+.zeit-empty { display: flex; align-items: center; flex-direction: column; text-align: center; padding: 23px 10px 19px; }
+.zeit-empty > span { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #f1f5f9; color: #8a9bad; }
+.zeit-empty strong { margin-top: 11px; font-size: 11px; }
+.zeit-empty p { color: #98a4b2; font-size: 10px; margin: 4px 0 0; }
+.zeit-text-link { display: inline-flex; align-items: center; gap: 7px; color: #2676b7; font-size: 10px; font-weight: 700; margin-top: 9px; }
+.zeit-text-link:hover { color: #0d5795; }
+.zeit-footer { display: flex; justify-content: space-between; gap: 15px; padding: 22px 2px 0; color: #a0aab6; font-size: 9px; }
+.zeit-footer b { color: #4c83b3; padding: 0 3px; }
+
+@media (max-width: 1000px) {
+  .zeit-sidebar { width: 215px; flex-basis: 215px; }
+  .zeit-workspace-grid { grid-template-columns: 1fr; }
+  .zeit-entries-panel { min-height: 250px; }
+}
+@media (max-width: 700px) {
+  .zeit-shell { display: block; }
+  .zeit-sidebar { display: none; }
+  .zeit-topbar { height: 61px; padding: 0 18px; }
+  .zeit-mobile-brand { display: block; }
+  .zeit-mobile-brand > * { transform: scale(.88); transform-origin: left center; }
+  .zeit-breadcrumb { display: none; }
+  .zeit-topbar-right { gap: 11px; }
+  .zeit-content { padding: 28px 17px 20px; }
+  .zeit-welcome { align-items: flex-start; margin-bottom: 21px; }
+  .zeit-welcome h1 { font-size: 30px; }
+  .zeit-subtitle { max-width: 240px; line-height: 1.5; }
+  .zeit-current-time { min-width: 0; padding-left: 12px; margin-top: 7px; }
+  .zeit-current-time strong { font-size: 20px; }
+  .zeit-current-time span { font-size: 8px; white-space: nowrap; }
+  .zeit-stat-grid { grid-template-columns: 1fr 1fr; gap: 9px; }
+  .zeit-stat-card { min-height: 143px; padding: 14px; }
+  .zeit-stat-card:first-child { grid-column: span 2; min-height: 136px; }
+  .zeit-stat-card > strong { font-size: 27px; }
+  .zeit-stat-card > p { line-height: 1.4; }
+  .zeit-workspace-grid { margin-top: 10px; gap: 10px; }
+  .zeit-panel { padding: 17px; }
+  .zeit-clock-state { margin: 21px 0 17px; }
+  .zeit-action-grid { grid-template-columns: 1fr; }
+  .zeit-action { min-height: 70px; }
+  .zeit-footer { flex-direction: column; gap: 6px; line-height: 1.5; padding-top: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
