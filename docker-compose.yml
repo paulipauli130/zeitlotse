@@ -10,7 +10,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-zeitlotse}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-zeitlotse}
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET fehlt in .env}
       BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN:?BOOTSTRAP_TOKEN fehlt in .env}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3180}
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
       SMTP_HOST: ${SMTP_HOST:-}
