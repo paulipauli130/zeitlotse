@@ -4,7 +4,7 @@
 
 Zeitlotse ist eine persönliche, mobile-first Arbeitszeitverwaltung. Sie bildet Arbeitszeiten, Pausen, Gleitzeit, Urlaub, Krankheit, Feiertage und Berufsschule nachvollziehbar ab. Ziel ist eine installierbare Progressive Web App (PWA) für iPhone und Desktop.
 
-> Status: frühe Entwicklungsphase. Die Oberfläche und Zeitberechnungs-Grundlagen existieren; Authentifizierung und persistente Zeiterfassung sind noch nicht produktiv nutzbar.
+> **Status:** frühe Entwicklungsphase. Die Infrastruktur, das Datenbankschema und fachliche Zeitberechnungs-Grundlagen sind vorhanden. Authentifizierung und persistente Zeiterfassung sind noch nicht produktiv nutzbar.
 
 ## Kernfunktionen
 - Schnelle Kommen-/Gehen-Erfassung mit Live-Anzeige.
@@ -24,7 +24,9 @@ Zeitlotse ist eine persönliche, mobile-first Arbeitszeitverwaltung. Sie bildet 
 - Wiederkehrende Vorlagen erzeugen unabhängige Tagesdatensätze.
 
 ## Installation auf Debian
-Voraussetzungen: Debian-Server mit SSH-Zugriff und Internetverbindung. Das Installationsskript installiert bei Bedarf Docker Engine und das Docker-Compose-Plugin aus dem offiziellen Docker-APT-Repository. Danach erzeugt es sichere zufällige Zugangsdaten, erstellt die Compose-Umgebung, baut die Anwendung und startet App und PostgreSQL.
+Die vollständige Anleitung mit Voraussetzungen, Installation, Updates, Backups, Wiederherstellung und Fehlerbehebung findest du unter [Installationsanleitung](docs/installation.md).
+
+Kurzinstallation: Debian-Server mit SSH-Zugriff, sudo-Rechten und Internetverbindung. Das Installationsskript richtet bei Bedarf Docker Engine und Compose v2 ein, erzeugt sichere Zugangsdaten und startet App sowie PostgreSQL.
 
 ```bash
 git clone https://github.com/paulipauli130/zeitlotse.git
@@ -39,6 +41,9 @@ Nützliche Befehle im Projektverzeichnis:
 ```bash
 docker compose ps
 docker compose logs -f app
+bash scripts/backup.sh
+# Nur nach Prüfung und mit passender Backup-Datei:
+bash scripts/restore.sh backups/zeitlotse-JJJJMMTTHHMMSSZ.dump
 docker compose down
 ```
 
