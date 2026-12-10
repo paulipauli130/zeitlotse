@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Day = { local_date: string; targetMinutes: number; actualMinutes: number; balanceMinutes: number; ledgerMinutes: number; status: string };
 type Summary = { from: string; to: string; days: Day[]; totals: { targetMinutes: number; actualMinutes: number; balanceMinutes: number }; lifetimeBalanceMinutes: number };
@@ -20,13 +20,13 @@ export function ReportsClient() {
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState("");
 
-  async function load() {
+  const load = useCallback(async () => {
     const response = await fetch("/api/v1/summary?from=" + from + "&to=" + to, { cache: "no-store" });
     const body = await response.json() as Summary & { error?: string };
     if (!response.ok) throw new Error(body.error || "Auswertung konnte nicht geladen werden.");
     setData(body);
-  }
-  useEffect(() => { void load().catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Fehler")); }, []);
+  }, [from, to]);
+  useEffect(() => { void load().catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Fehler")); }, [load]);
 
   async function correct() {
     setMessage("");
