@@ -90,7 +90,7 @@ export function SettingsClient() {
           <label className="text-sm">Bis<input type="date" value={absence.endsOn} onChange={(e)=>setAbsence({...absence,endsOn:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
         </div>
         <button disabled={busy} onClick={() => void run(() => send("/api/v1/absences","POST",{...absence,idempotencyKey:crypto.randomUUID()}))} className="mt-4 rounded-xl border border-[var(--line)] px-4 py-3 font-semibold">Abwesenheit erfassen</button>
-        <ul className="mt-3 text-sm text-[var(--muted)]">{absences.slice(0,8).map((item)=><li key={item.id}>{item.absence_type}: {item.starts_on} – {item.ends_on}</li>)}</ul>
+        <ul className="mt-3 divide-y divide-[var(--line)] text-sm">{absences.slice(0,8).map((item)=><li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{item.absence_type}: {item.starts_on} – {item.ends_on} · {item.status}</span>{item.status !== "cancelled" && <button onClick={()=>void run(()=>send("/api/v1/absences","PATCH",{id:item.id}))} className="text-red-700 underline">Stornieren</button>}</li>)}</ul>
       </section>
       <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
         <h2 className="text-lg font-bold">Berufsschule</h2>
