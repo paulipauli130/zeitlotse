@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { enqueueClockAction, syncPendingClockActions } from "@/lib/offline-queue";
@@ -41,7 +41,7 @@ function Icon({ name, size = 18 }: { name: "clock" | "chart" | "settings" | "shi
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-function formatTime(value: string, timezone?: string) {
+function subscribeToNetwork(callback: () => void) {\n  window.addEventListener("online", callback);\n  window.addEventListener("offline", callback);\n  return () => { window.removeEventListener("online", callback); window.removeEventListener("offline", callback); };\n}\n\nfunction getNetworkStatus() { return navigator.onLine; }\nfunction getServerNetworkStatus() { return true; }\n\nfunction formatTime(value: string, timezone?: string) {
   return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: timezone || "Europe/Berlin" }).format(new Date(value));
 }
 
@@ -54,7 +54,7 @@ export function Dashboard() {
   const [now, setNow] = useState(() => new Date());
   const [loading, setLoading] = useState(true);
   const [closing, setClosing] = useState(false);
-  const [online, setOnline] = useState(true);
+  const online = useSyncExternalStore(subscribeToNetwork, getNetworkStatus, getServerNetworkStatus);
 
   const refresh = useCallback(async () => {
     try {
