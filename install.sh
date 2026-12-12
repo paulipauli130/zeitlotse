@@ -128,6 +128,7 @@ for attempt in $(seq 1 60); do
     printf 'Lokaler Status: http://127.0.0.1:%s/api/health\n' "$APP_PORT_VALUE"
     printf 'App-Port: %s (nur an localhost gebunden)\n' "$APP_PORT_VALUE"
     printf 'Logs: docker compose logs -f app\n'
+    printf 'Updates: bash scripts/update.sh\n'
     printf 'Status: docker compose ps\n'
     printf 'Stoppen: docker compose down (Datenbank-Volume bleibt erhalten)\n'
     if [[ "$BOOTSTRAP_TOKEN_CREATED" -eq 1 ]]; then
