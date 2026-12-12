@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { ThemeSettings } from "@/components/theme-settings";
 
 type Profile = { name: string; email: string; timezone: string };
 type Schedule = { id: string; name: string; valid_from: string; valid_until: string | null };
@@ -58,6 +59,7 @@ export function SettingsClient() {
       <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Dashboard</Link>
       <p className="mt-8 text-sm font-semibold text-[var(--brand)]">VERWALTUNG</p>
       <h1 className="mt-2 text-3xl font-bold">Einstellungen</h1>
+      <ThemeSettings />
       {message && <p role="status" className="mt-4 rounded-xl bg-slate-50 p-3 text-sm">{message}</p>}
       <section className="mt-6 rounded-2xl border border-[var(--line)] bg-white p-5">
         <h2 className="text-lg font-bold">Profil und Zeitzone</h2>
