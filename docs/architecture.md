@@ -22,6 +22,14 @@ UI und API duplizieren keine Berechnungsregeln. Zeitberechnungen laufen über di
 
 Bestehende Technologie wird nicht ohne technischen Grund ersetzt.
 
+## Mehrbenutzerbetrieb und Mandantentrennung
+- Jedes Konto ist ein eigener logischer Mandant.
+- Alle fachlichen Tabellen tragen `user_id`; Eindeutigkeitsregeln sind benutzerbezogen.
+- API-Endpunkte leiten die Benutzer-ID ausschließlich aus der authentifizierten Sitzung ab.
+- Fremde Datensatz-IDs müssen stets zusammen mit `user_id` abgefragt werden.
+- Datenbank-Constraints und Trigger verhindern insbesondere die Verknüpfung eines Berufsschultags mit einer Vorlage eines anderen Kontos.
+- Es gibt keine gemeinsame Team-/Arbeitgeberansicht und keine administrativen Querzugriffe.
+
 ## API
 Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, werden serverseitig validiert und in Datenbanktransaktionen ausgeführt.
 
@@ -58,6 +66,14 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Synchronisation ist wiederholbar und serverseitig idempotent.
 - Konflikte werden sichtbar gemacht und nicht stillschweigend überschrieben.
 - Synchronisationsstatus wird im Client eindeutig dargestellt.
+
+## Datenschutz und Verschlüsselung
+- Passwörter werden mit Argon2id gehasht, nicht reversibel gespeichert.
+- Sitzungen verwenden sichere Cookies und sensible API-Antworten `Cache-Control: no-store`.
+- PostgreSQL wird nicht auf einen Host-Port veröffentlicht.
+- Datenbank-Backups werden mit OpenPGP/AES-256 verschlüsselt; Schlüsselmaterial liegt außerhalb der Backup-Dateien.
+- Verschlüsselung der Live-Datenbank im Ruhezustand erfordert ein LUKS/dm-crypt-verschlüsseltes Host-Dateisystem. Docker-Volume und Dateirechte allein sind keine Verschlüsselung.
+- Keine Behauptung automatischer DSGVO-Konformität: Betreiberangaben, Rechtsgrundlagen, Löschfristen, AV-Verträge und Betroffenenrechte sind deployment-spezifisch.
 
 ## Deployment-Leitplanken
 Zielumgebung ist ein vorhandener Debian-Rootserver mit Docker, PostgreSQL, Caddy und Cloudflare. Vor jeder Änderung werden Container, Compose-Projekte, Netzwerke, Volumes, Ports, Reverse-Proxy-Konfiguration und Backups erfasst. Port- und Namenskonflikte sind zu vermeiden. Bestehende Dienste müssen unverändert weiterlaufen. Keine pauschalen Firewall-, Docker-, Caddy- oder PostgreSQL-Änderungen ohne Bestandsaufnahme und Rollback-Plan.
