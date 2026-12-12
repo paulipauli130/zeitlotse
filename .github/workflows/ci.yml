@@ -23,6 +23,15 @@ jobs:
         run: |
           for script in install.sh scripts/backup.sh scripts/restore.sh scripts/start.sh scripts/update.sh; do bash -n "$script"; done
           node --check scripts/migrate.mjs
+      - name: Verify encrypted backup round-trip
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'zeitlotse-backup-test' > /tmp/zeitlotse-backup-plain
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output /tmp/zeitlotse-backup.gpg /tmp/zeitlotse-backup-plain 3<<<'ci-test-passphrase'
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt --output /tmp/zeitlotse-backup-restored /tmp/zeitlotse-backup.gpg 3<<<'ci-test-passphrase'
+          cmp /tmp/zeitlotse-backup-plain /tmp/zeitlotse-backup-restored
+          rm -f /tmp/zeitlotse-backup-plain /tmp/zeitlotse-backup.gpg /tmp/zeitlotse-backup-restored
       - name: Validate Docker Compose configuration
         run: APP_PORT=3180 POSTGRES_DB=zeitlotse POSTGRES_USER=zeitlotse POSTGRES_PASSWORD=ci-placeholder AUTH_SECRET=ci-placeholder BOOTSTRAP_TOKEN=ci-placeholder BETTER_AUTH_URL=http://localhost:3180 WEBAUTHN_RP_ID=localhost SMTP_PORT=587 SMTP_SECURE=false docker compose config --quiet
       - name: Validate PostgreSQL schema
