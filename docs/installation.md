@@ -64,7 +64,7 @@ Die erzeugte Datei `.env` enthält Zugangsdaten und darf nicht veröffentlicht o
 
 ### Erstes Benutzerkonto
 
-Wenn das Installationsskript erfolgreich startet, gibt es den einmaligen Ersteinrichtungscode im Terminal aus. Kopiere ihn sofort und bewahre ihn sicher auf. Der Code wird in der Datei .env gespeichert und nur akzeptiert, solange noch kein Benutzerkonto existiert. Eine Datenbank-Constraint verhindert parallel angelegte Zweitkonten.
+Wenn das Installationsskript erfolgreich startet, gibt es den einmaligen Ersteinrichtungscode im Terminal aus. Kopiere ihn sofort und bewahre ihn sicher auf. Der Code wird in der Datei .env gespeichert und nur akzeptiert, solange noch kein Benutzerkonto existiert. Die erste Registrierung benötigt den Installationscode. Danach können weitere Benutzer über `/register` eigene Konten anlegen. Jede Registrierung muss die E-Mail-Adresse bestätigen. Die Daten aller Benutzer werden anhand ihrer Konto-ID getrennt.
 
 Öffne anschließend über einen SSH-Tunnel die Anwendung:
 
@@ -72,7 +72,7 @@ Wenn das Installationsskript erfolgreich startet, gibt es den einmaligen Erstein
 ssh -L 3180:127.0.0.1:3180 BENUTZER@SERVER-IP
 ```
 
-Im Browser http://localhost:3180/setup aufrufen und Name, E-Mail, ein Passwort mit mindestens 12 Zeichen sowie den Ersteinrichtungscode eingeben. Die Registrierung wird erst nach Bestätigung der E-Mail-Adresse abgeschlossen.
+Im Browser http://localhost:3180/setup aufrufen und Name, E-Mail, ein Passwort mit mindestens 12 Zeichen sowie den Ersteinrichtungscode eingeben. Die Registrierung wird erst nach Bestätigung der E-Mail-Adresse abgeschlossen. Weitere Benutzer registrieren sich anschließend unter http://localhost:3180/register; für sie ist kein Bootstrap-Code erforderlich.
 
 ### SMTP für E-Mail-Bestätigung und E-Mail-MFA
 
@@ -196,10 +196,10 @@ Im Projektverzeichnis:
 bash scripts/backup.sh
 ```
 
-Das Skript prüft die Compose-Konfiguration und die Erreichbarkeit von PostgreSQL, legt bei Bedarf `backups/` mit restriktiven Rechten an und erstellt ein PostgreSQL-Custom-Format-Backup. Die Backup-Datei erhält Dateirechte 0600. Alternativ kann ein eigener Dateipfad angegeben werden:
+Das Skript prüft die Compose-Konfiguration und die Erreichbarkeit von PostgreSQL, legt bei Bedarf `backups/` mit restriktiven Rechten an und erstellt ein PostgreSQL-Custom-Format-Backup. Dieses wird mit OpenPGP und AES-256 verschlüsselt (`.dump.gpg`) und erhält Dateirechte 0600. Der Installationsvorgang erzeugt dafür `BACKUP_ENCRYPTION_PASSPHRASE` in `.env`. Bewahre diese Passphrase getrennt und sicher auf; ohne sie ist das Backup nicht wiederherstellbar. Ein eigener Dateipfad muss auf `.gpg` enden:
 
 ```bash
-bash scripts/backup.sh /sicherer/pfad/zeitlotse.dump
+bash scripts/backup.sh /sicherer/pfad/zeitlotse.dump.gpg
 ```
 
 Backups zusätzlich außerhalb des Servers aufbewahren (beispielsweise verschlüsselt auf einem anderen System). Ein Backup auf derselben Festplatte schützt nicht vor dem Ausfall des Servers oder Datenträgers. Die `.env`-Datei separat und sicher sichern; sie enthält die zur Datenbank passenden Zugangsdaten und den Anwendungsschlüssel. `backups/` ist in Git ignoriert.
@@ -210,7 +210,7 @@ Eine Wiederherstellung kann aktuelle Daten überschreiben. Zuerst ein aktuelles 
 
 ```bash
 bash scripts/backup.sh
-bash scripts/restore.sh backups/zeitlotse-JJJJMMDDTHHMMSSZ.dump
+bash scripts/restore.sh backups/zeitlotse-JJJJMMDDTHHMMSSZ.dump.gpg
 ```
 
 Das Restore-Skript zeigt eine Warnung und verlangt die ausdrückliche Eingabe von `RESTORE`. Es verwendet `pg_restore --clean --if-exists`, um Datenbankobjekte aus dem gewählten Backup wiederherzustellen. Die Anwendung sollte währenddessen nicht aktiv verwendet werden. Nach der Wiederherstellung App-Logs, Health-Endpunkt und Datenbestand kontrollieren.
@@ -293,7 +293,21 @@ docker compose down -v
 
 Anschließend kann das Projektverzeichnis entfernt werden. Docker Engine wird nicht automatisch deinstalliert, da sie möglicherweise von anderen Anwendungen auf dem Server verwendet wird. Das Installationsskript entfernt oder verändert keine bestehenden Serverdienste.
 
-## 15. Sicherheits- und Betriebsgrenzen
+## 15. Mehrere Benutzer und Datentrennung
+
+Jede Person verwendet ein eigenes Konto mit eigener E-Mail-Adresse und eigenem Passwort. Die E-Mail-Adresse muss bestätigt werden. Arbeitszeitmodelle, Arbeitstage, Buchungen, Gleitzeitkonto, Abwesenheiten, Berufsschule und Audit-Ereignisse werden mit einer Benutzer-ID gespeichert. API-Abfragen müssen ausschließlich die ID aus der authentifizierten Sitzung verwenden; eine vom Browser übermittelte Benutzer-ID darf niemals als Berechtigungsgrundlage dienen. Ein Benutzer kann keine anderen Benutzerkonten verwalten oder deren Daten einsehen.
+
+## 16. Verschlüsselung ruhender Daten
+
+Die Datenbank läuft in einem nicht veröffentlichten Docker-Netzwerk und ist nicht direkt aus dem Internet erreichbar. Das schützt nicht vor einem kompromittierten Host oder einem gestohlenen Datenträger. Für echte Verschlüsselung der PostgreSQL-Daten auf dem Server muss das Host-Dateisystem bzw. der Datenträger, auf dem das Docker-Volume `zeitlotse-postgres` liegt, mit LUKS/dm-crypt verschlüsselt sein. Das kann nicht sicher nachträglich aus der Web-App aktiviert werden: Es erfordert eine geplante Serverwartung, ein geprüftes Backup, Migration des Volumes auf ein verschlüsseltes Dateisystem und einen Restore-Test. Die Anwendung nimmt diese Änderung nicht automatisch vor.
+
+Backups werden mit OpenPGP/AES-256 verschlüsselt. `BACKUP_ENCRYPTION_PASSPHRASE` liegt in `.env` (Dateirechte 0600); eine zusätzliche Kopie muss getrennt vom Server und verschlüsselt aufbewahrt werden. Wer sowohl Server als auch `.env` erlangt, könnte damit lokale Backups entschlüsseln – deshalb ist die getrennte Schlüsselverwahrung zwingend.
+
+## 17. Datenschutz und Betreiberpflichten
+
+Zeitlotse stellt technische Schutzmaßnahmen bereit, garantiert aber nicht automatisch DSGVO-Konformität. Vor öffentlichem Betrieb muss der Betreiber insbesondere Verantwortlichen und Kontakt, Rechtsgrundlage, Aufbewahrungsfristen, Auftragsverarbeitungsverträge, Hosting-/E-Mail-Anbieter, Löschkonzept, Auskunfts- und Exportprozesse sowie gegebenenfalls eine Datenschutz-Folgenabschätzung prüfen und dokumentieren. Die Seite `/privacy` ist ein technischer Hinweistext und muss mit den tatsächlichen Betreiberangaben vervollständigt werden.
+
+## 18. Sicherheits- und Betriebsgrenzen
 
 - `.env` niemals committen, veröffentlichen oder unverschlüsselt weitergeben.
 - PostgreSQL nicht öffentlich freigeben.
