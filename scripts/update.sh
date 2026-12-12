@@ -26,7 +26,7 @@ if ! command -v gpg >/dev/null 2>&1; then
 fi
 if ! grep -q '^BACKUP_ENCRYPTION_PASSPHRASE=.' .env; then
   command -v openssl >/dev/null 2>&1 || fail "OpenSSL fehlt zum Erzeugen des Backup-Schlüssels."
-  printf 'BACKUP_ENCRYPTION_PASSPHRASE=%s\\n' "$(openssl rand -hex 32)" >> .env
+  printf 'BACKUP_ENCRYPTION_PASSPHRASE=%s\n' "$(openssl rand -hex 32)" >> .env
   chmod 600 .env
   log "Schlüssel für verschlüsselte Backups wurde in .env erzeugt. Sichere ihn zusätzlich außerhalb des Servers."
 fi
