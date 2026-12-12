@@ -168,15 +168,23 @@ Alle Befehle im Verzeichnis `zeitlotse` ausführen:
 
 ## 8. Updates installieren
 
-Vor jedem Update ein Backup erstellen (siehe Abschnitt 9). Danach:
+Du musst das Repository nach der Erstinstallation nicht erneut klonen und keine Konfiguration neu einrichten. Im bestehenden Projektverzeichnis genügt:
 
 ```bash
-cd zeitlotse
-git pull --ff-only
-docker compose config --quiet
-docker compose up -d --build
-docker compose ps
+bash scripts/update.sh
 ```
+
+Das Update-Skript:
+1. Prüft, ob du dich im originalen Repository auf dem Branch `main` befindest und keine lokalen Änderungen vorhanden sind.
+2. Holt den aktuellen Stand von GitHub und erkennt, ob überhaupt ein Update verfügbar ist.
+3. Erstellt automatisch ein PostgreSQL-Backup unter `backups/`.
+4. Übernimmt neue Commits ausschließlich per Fast-Forward.
+5. Prüft die Compose-Konfiguration, baut den App-Container neu und startet ihn.
+6. Wartet auf einen erfolgreichen Health-Check.
+
+Die vorhandene `.env`-Datei, der PostgreSQL-Docker-Volume und damit deine Zugangsdaten und Daten bleiben erhalten. Das Skript ersetzt keine Konfiguration und löscht keine Volumes. Bei einem fehlgeschlagenen Build oder Health-Check setzt es den Anwendungscode auf den vorherigen Commit zurück. Das Datenbank-Backup bleibt für eine nötige manuelle Wiederherstellung erhalten; bereits ausgeführte Datenbankmigrationen werden nicht automatisch rückgängig gemacht.
+
+**Wichtig:** Das Skript muss auf dem Debian-Server im Projektverzeichnis ausgeführt werden. Der Server benötigt weiterhin GitHub-Zugriff auf das private Repository. Bei SSH-Deploy-Key oder GitHub-Token bleiben die bestehenden Git-Zugangsdaten unverändert. Die Aktualisierung wird absichtlich nicht aus der Weboberfläche heraus gestartet, da die App dafür keinen Zugriff auf Docker-Socket oder Root-Rechte erhalten soll.
 
 Bei zukünftigen Datenbankänderungen müssen versionierte Migrationen ausgeführt werden. Das initiale SQL-Skript unter `database/init` wird vom PostgreSQL-Image nur beim Erstellen eines leeren Datenbank-Volumes ausgeführt. Änderungen an dieser Datei aktualisieren keine bereits installierte Datenbank. Lösche das Volume nicht, um ein Update zu erzwingen.
 
