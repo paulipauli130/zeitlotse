@@ -45,7 +45,7 @@ export function SetupForm() {
       <section className="w-full max-w-md rounded-3xl border border-[var(--line)] bg-white p-6 shadow-sm sm:p-8">
         <p className="text-sm font-semibold text-[var(--brand)]">ZEITLOTSE · ERSTEINRICHTUNG</p>
         <h1 className="mt-3 text-2xl font-bold">Dein Konto einrichten</h1>
-        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">Die Registrierung ist nur einmal mit dem Installationscode möglich. Der Code wird beim ersten Serverstart im Terminal ausgegeben.</p>
+        <p className="mt-2 text-sm leading-6 text-[var(--muted)]">Der Installationscode wird ausschließlich für das erste Benutzerkonto benötigt. Danach können weitere Benutzer eigene Konten über die Registrierungsseite anlegen.</p>
         {available === false ? (
           <div className="mt-6 rounded-xl bg-slate-50 p-4 text-sm">
             Die Ersteinrichtung wurde bereits abgeschlossen. <button className="font-semibold text-[var(--brand)] underline" onClick={() => router.push("/login")}>Zur Anmeldung</button>
