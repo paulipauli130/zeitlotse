@@ -1,6 +1,18 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: dark;
+  --background: #081321;
+  --foreground: #e6edf6;
+  --muted: #93a4b8;
+  --line: #26364a;
+  --brand: #55a9f5;
+  --brand-dark: #2e8ddd;
+  --navy: #0b1b2e;
+  --surface: #101f32;
+}
+
+:root[data-theme="light"] {
   color-scheme: light;
   --background: #f3f5f8;
   --foreground: #10233f;
@@ -192,3 +204,78 @@ a { color: inherit; text-decoration: none; }
 .zeit-login-card input, .zeit-login-card select { border-radius: 8px; border-color: #dfe6ee; background: #fbfcfd; }
 .zeit-login-card button { border-radius: 8px; }
 .zeit-login-card button:focus-visible, .zeit-login-card a:focus-visible { outline: 3px solid #9acbf6; outline-offset: 3px; }
+
+
+/* Theme system: dark is the default; light and system are resolved on the root element. */
+html[data-theme="dark"] { background: #081321; color-scheme: dark; }
+html[data-theme="dark"] body { background: #081321; color: #e6edf6; }
+html[data-theme="dark"] .zeit-app { background: #081321; color: #e6edf6; }
+html[data-theme="dark"] .zeit-topbar { background: rgba(13, 28, 46, .92); border-color: #26364a; }
+html[data-theme="dark"] .zeit-mobile-nav { background: #101f32; border-color: #26364a; }
+html[data-theme="dark"] .zeit-mobile-nav a { color: #9aacc1; }
+html[data-theme="dark"] .zeit-mobile-nav a.active { background: #193b5d; color: #a9d8ff; }
+html[data-theme="dark"] .zeit-welcome h1,
+html[data-theme="dark"] .zeit-panel-heading h2,
+html[data-theme="dark"] .zeit-clock-state strong { color: #e8f0fa; }
+html[data-theme="dark"] .zeit-stat-card:not(.zeit-stat-primary),
+html[data-theme="dark"] .zeit-panel { background: #101f32; border-color: #26364a; box-shadow: 0 5px 18px rgba(0,0,0,.12); }
+html[data-theme="dark"] .zeit-stat-top,
+html[data-theme="dark"] .zeit-stat-detail,
+html[data-theme="dark"] .zeit-eyebrow,
+html[data-theme="dark"] .zeit-subtitle,
+html[data-theme="dark"] .zeit-current-time span,
+html[data-theme="dark"] .zeit-current-time small,
+html[data-theme="dark"] .zeit-clock-state p,
+html[data-theme="dark"] .zeit-entry-main small,
+html[data-theme="dark"] .zeit-entry-time small { color: #91a4ba; }
+html[data-theme="dark"] .zeit-stat-card > p { color: #9aacc0; }
+html[data-theme="dark"] .zeit-stat-icon,
+html[data-theme="dark"] .zeit-icon-button { background: #1b2d43; border-color: #30445c; color: #a9c9e8; }
+html[data-theme="dark"] .zeit-panel-date,
+html[data-theme="dark"] .zeit-action-secondary,
+html[data-theme="dark"] .zeit-empty > span { background: #1a2b40; border-color: #30445c; color: #c1d0e1; }
+html[data-theme="dark"] .zeit-action-secondary:hover:not(:disabled),
+html[data-theme="dark"] .zeit-icon-button:hover { background: #243a54; }
+html[data-theme="dark"] .zeit-entry { border-color: #26364a; }
+html[data-theme="dark"] .zeit-entry-main strong,
+html[data-theme="dark"] .zeit-entry-time strong { color: #d7e3f1; }
+html[data-theme="dark"] .zeit-progress { background: #26364a; }
+html[data-theme="dark"] .zeit-current-time { border-color: #30445c; }
+html[data-theme="dark"] .zeit-footer { color: #71869f; }
+html[data-theme="dark"] .zeit-settings-page > section { background: #101f32; border-color: #2a3c52; }
+html[data-theme="dark"] .zeit-settings-page > section h2,
+html[data-theme="dark"] .zeit-settings-page > h1 { color: #e6edf6; }
+html[data-theme="dark"] .zeit-settings-page label,
+html[data-theme="dark"] .zeit-settings-page ul > li { color: #b7c6d8; }
+html[data-theme="dark"] .zeit-settings-page input,
+html[data-theme="dark"] .zeit-settings-page select,
+html[data-theme="dark"] .zeit-settings-page textarea,
+html[data-theme="dark"] .zeit-login-card input,
+html[data-theme="dark"] .zeit-login-card select { background: #0b192a; border-color: #344a63; color: #e6edf6; }
+html[data-theme="dark"] .zeit-settings-page input:focus,
+html[data-theme="dark"] .zeit-settings-page select:focus,
+html[data-theme="dark"] .zeit-settings-page textarea:focus { box-shadow: 0 0 0 3px rgba(65,151,220,.2); }
+html[data-theme="dark"] .zeit-settings-page [role="status"] { background: #172f49; border-color: #2c5276; color: #c1def8; }
+html[data-theme="dark"] .zeit-login-card { background: #101f32; border-color: #2a3c52; }
+html[data-theme="dark"] .zeit-login-card h1 { color: #e6edf6; }
+html[data-theme="dark"] .zeit-login-card .bg-red-50 { background: #3a2028; color: #ffc2c7; }
+html[data-theme="dark"] .zeit-settings-page .hover\\:bg-slate-50:hover { background: #1a2b40; }
+html[data-theme="dark"] .zeit-theme-option { background: #0b192a; border-color: #30445c; color: #c7d5e5; }
+html[data-theme="dark"] .zeit-theme-option:hover { background: #172b42; }
+html[data-theme="dark"] .zeit-theme-option.is-selected { border-color: #55a9f5; background: #173653; color: #e5f3ff; box-shadow: 0 0 0 1px #55a9f5 inset; }
+html[data-theme="light"] .zeit-theme-option { background: #fff; border-color: #e4e9f0; color: #33475f; }
+html[data-theme="light"] .zeit-theme-option.is-selected { border-color: #1677d2; background: #edf6ff; color: #123d66; box-shadow: 0 0 0 1px #1677d2 inset; }
+
+/* Shared Tailwind utility surfaces on non-dashboard pages. */
+html[data-theme="dark"] .bg-white { background-color: #101f32 !important; }
+html[data-theme="dark"] .bg-slate-50 { background-color: #17283d !important; }
+html[data-theme="dark"] .text-slate-950 { color: #e6edf6 !important; }
+html[data-theme="dark"] .text-slate-800,
+html[data-theme="dark"] .text-slate-700,
+html[data-theme="dark"] .text-slate-600 { color: #c0cede !important; }
+html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-300 { border-color: #30445c !important; }
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
