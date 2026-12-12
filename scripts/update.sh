@@ -40,7 +40,7 @@ docker compose config --quiet
 PREVIOUS_COMMIT="$(git rev-parse HEAD)"
 
 log "Erstelle vor dem Update ein PostgreSQL-Backup."
-BACKUP_FILE="$("$APP_DIR/scripts/backup.sh" | sed -n 's/^Backup erfolgreich: //p' | tail -n 1)"
+BACKUP_FILE="$(bash "$APP_DIR/scripts/backup.sh" | sed -n 's/^Backup erfolgreich: //p' | tail -n 1)"
 [[ -n "$BACKUP_FILE" && -s "$BACKUP_FILE" ]] || fail "Datenbank-Backup konnte nicht bestätigt werden. Update abgebrochen."
 log "Backup erstellt: $BACKUP_FILE"
 
