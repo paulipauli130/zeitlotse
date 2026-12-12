@@ -45,6 +45,10 @@ Zeitlotse ist eine persönliche, mobile-first Arbeitszeitverwaltung. Arbeitszeit
 - **Zeitlich robust:** Mitternacht sowie Sommer- und Winterzeit werden berücksichtigt.
 - **Berufsschule:** Standardmäßig 480 Minuten Gutschrift; Zusatzunterricht ändert diese nicht, Ausfall wird nicht gutgeschrieben.
 
+## Mehrbenutzerbetrieb und Datenschutz
+
+Zeitlotse unterstützt getrennte Benutzerkonten. Arbeitszeitdaten werden kontoabhängig gespeichert und über die angemeldete Benutzer-ID isoliert. E-Mail-Verifizierung und Argon2id-Passworthashes schützen die Konten. Datenbank-Backups werden verschlüsselt gespeichert. Für Verschlüsselung der Live-Datenbank auf dem Server ist zusätzlich ein LUKS-verschlüsseltes Host-Dateisystem erforderlich. Die technische Umsetzung allein stellt keine automatische DSGVO-Konformität her; Betreiberpflichten und Datenschutzhinweise müssen vor dem Produktiveinsatz vervollständigt werden.
+
 ## Technologie
 
 | Bereich | Technologie |
