@@ -120,13 +120,14 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-up/email") return;
-      const supplied = ctx.headers?.get("x-zeitlotse-bootstrap") ?? null;
-      if (!safeTokenMatch(supplied, process.env.BOOTSTRAP_TOKEN)) {
-        throw new APIError("FORBIDDEN", { message: "Die Ersteinrichtung ist nur mit dem Installationscode möglich." });
-      }
-      const result = await pool.query("SELECT COUNT(*)::int AS count FROM app_users");
-      if (result.rows[0]?.count !== 0) {
-        throw new APIError("FORBIDDEN", { message: "Das erste Benutzerkonto wurde bereits eingerichtet." });
+      // The one-time bootstrap secret is required only for the first account.
+      // Subsequent accounts are allowed, but must complete email verification.
+      const result = await pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized");
+      if (!result.rows[0]?.initialized) {
+        const supplied = ctx.headers?.get("x-zeitlotse-bootstrap") ?? null;
+        if (!safeTokenMatch(supplied, process.env.BOOTSTRAP_TOKEN)) {
+          throw new APIError("FORBIDDEN", { message: "Für das erste Benutzerkonto wird der einmalige Installationscode benötigt." });
+        }
       }
     }),
   },
