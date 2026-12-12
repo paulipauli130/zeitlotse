@@ -57,10 +57,25 @@ log "Prüfe die bestehende Compose-Konfiguration."
 docker compose config --quiet
 PREVIOUS_COMMIT="$(git rev-parse HEAD)"
 
-log "Erstelle vor dem Update ein PostgreSQL-Backup."
-BACKUP_FILE="$(bash "$APP_DIR/scripts/backup.sh" | sed -n 's/^Backup erfolgreich: //p' | tail -n 1)"
-[[ -n "$BACKUP_FILE" && -s "$BACKUP_FILE" ]] || fail "Datenbank-Backup konnte nicht bestätigt werden. Update abgebrochen."
-log "Backup erstellt: $BACKUP_FILE"
+log "Erstelle vor dem Update ein verschlüsseltes PostgreSQL-Backup."
+BACKUP_DIR="$APP_DIR/backups"
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+BACKUP_FILE="$BACKUP_DIR/zeitlotse-update-$(date -u +%Y%m%dT%H%M%SZ).dump.gpg"
+TMP_FILE="$(mktemp "$BACKUP_DIR/.zeitlotse-update.XXXXXX")"
+TMP_ENCRYPTED="$BACKUP_FILE.tmp"
+cleanup_backup() { rm -f "$TMP_FILE" "$TMP_ENCRYPTED"; }
+trap cleanup_backup EXIT
+docker compose exec -T db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null || fail "PostgreSQL ist nicht bereit; Update abgebrochen."
+docker compose exec -T db sh -c 'pg_dump --format=custom --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$TMP_FILE"
+[[ -s "$TMP_FILE" ]] || fail "Datenbank-Backup ist leer; Update abgebrochen."
+gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output "$TMP_ENCRYPTED" "$TMP_FILE" 3<<<"$BACKUP_ENCRYPTION_PASSPHRASE"
+[[ -s "$TMP_ENCRYPTED" ]] || fail "Verschlüsseltes Backup konnte nicht erstellt werden."
+mv "$TMP_ENCRYPTED" "$BACKUP_FILE"
+chmod 600 "$BACKUP_FILE"
+rm -f "$TMP_FILE"
+trap - EXIT
+log "Verschlüsseltes Backup erstellt: $BACKUP_FILE"
 
 log "Übernehme den neuen Stand (Fast-Forward, ohne lokale Konfiguration anzufassen)."
 git merge --ff-only origin/main
