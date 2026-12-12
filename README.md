@@ -66,6 +66,8 @@ cd zeitlotse
 bash install.sh
 ```
 
+Für spätere Updates im Projektverzeichnis genügt `bash scripts/update.sh`. Die vorhandene Konfiguration und Datenbank bleiben erhalten.
+
 Die Anwendung bindet standardmäßig ausschließlich an `127.0.0.1:3180`. Domain, TLS und Reverse Proxy werden separat nach Prüfung der Zielserver-Konfiguration eingerichtet.
 
 **Wichtig:** Vor einem produktiven Betrieb müssen SMTP-Zugangsdaten als Server-Secrets hinterlegt und die noch offenen Sicherheits- und Wiederherstellungstests abgeschlossen werden. Die lokale `.env` enthält vertrauliche Zugangsdaten und gehört niemals ins Repository.
