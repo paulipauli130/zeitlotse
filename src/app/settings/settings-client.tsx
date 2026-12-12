@@ -122,6 +122,21 @@ export function SettingsClient() {
         <ul className="mt-4 divide-y divide-[var(--line)] text-sm">{schoolDays.slice(0,10).map((item)=><li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{item.local_date}: {item.status}</span><span className="flex gap-3"><button onClick={()=>void run(()=>send("/api/v1/school-days","PATCH",{localDate:item.local_date,status:"attended"}))} className="text-[var(--brand)] underline">Besucht</button><button onClick={()=>void run(()=>send("/api/v1/school-days","PATCH",{localDate:item.local_date,status:"cancelled"}))} className="text-red-700 underline">Ausgefallen</button></span></li>)}</ul>
         <ul className="mt-2 text-sm text-[var(--muted)]">{templates.map((item)=><li key={item.id}>Vorlage Wochentag {item.weekday}, ab {item.valid_from}</li>)}</ul>
       </section>
+      <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
+        <h2 className="text-lg font-bold">Software-Updates</h2>
+        <p className="mt-1 text-sm text-[var(--muted)]">Zeitlotse kann direkt auf dem bestehenden Server aktualisiert werden. Deine .env-Konfiguration und PostgreSQL-Daten bleiben erhalten; das Update lädt nur neue Git-Commits und baut den App-Container neu.</p>
+        <div className="mt-4 rounded-xl bg-slate-950 p-4 text-sm text-slate-100">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Auf dem Server im Zeitlotse-Verzeichnis</p>
+          <code className="select-all">bash scripts/update.sh</code>
+        </div>
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[var(--muted)]">
+          <li>Prüft GitHub auf neue Versionen.</li>
+          <li>Erstellt vor dem Update automatisch ein PostgreSQL-Backup.</li>
+          <li>Übernimmt Änderungen nur per Fast-Forward und bricht bei lokalen Änderungen ab.</li>
+          <li>Baut und startet die Anwendung neu und prüft anschließend den Health-Endpunkt.</li>
+        </ul>
+        <p className="mt-3 text-xs text-[var(--muted)]">Die Aktualisierung wird bewusst auf dem Server ausgeführt – nicht über den Browser. So benötigt die Web-App keinen Zugriff auf den Docker-Socket oder Server-Root-Rechte.</p>
+      </section>
     </main>
   );
 }
