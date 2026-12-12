@@ -45,10 +45,10 @@ if ! docker info >/dev/null 2>&1; then
   fail "Kein Zugriff auf den Docker-Daemon. Docker-Dienst und Benutzerrechte prüfen."
 fi
 
-if ! command -v openssl >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
-  log "Installiere fehlende Hilfsprogramme openssl/curl."
+if ! command -v openssl >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v gpg >/dev/null 2>&1; then
+  log "Installiere fehlende Hilfsprogramme openssl/curl/gpg."
   as_root apt-get update
-  as_root apt-get install -y openssl curl
+  as_root apt-get install -y openssl curl gnupg
 fi
 
 BOOTSTRAP_TOKEN_CREATED=0
@@ -59,6 +59,7 @@ else
   umask 077
   POSTGRES_PASSWORD="$(openssl rand -hex 32)"
   AUTH_SECRET="$(openssl rand -hex 48)"
+  BACKUP_ENCRYPTION_PASSPHRASE="$(openssl rand -hex 32)"
   BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
   BOOTSTRAP_TOKEN_CREATED=1
   cat > .env <<EOF
@@ -68,6 +69,7 @@ POSTGRES_DB=zeitlotse
 POSTGRES_USER=zeitlotse
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 AUTH_SECRET=$AUTH_SECRET
+BACKUP_ENCRYPTION_PASSPHRASE=$BACKUP_ENCRYPTION_PASSPHRASE
 BOOTSTRAP_TOKEN=$BOOTSTRAP_TOKEN
 BETTER_AUTH_URL=http://localhost:3180
 WEBAUTHN_RP_ID=localhost
@@ -107,6 +109,9 @@ append_env_default SMTP_SECURE "false"
 append_env_default SMTP_USER ""
 append_env_default SMTP_PASSWORD ""
 append_env_default SMTP_FROM "Zeitlotse <noreply@paulbuettner.de>"
+if ! grep -q '^BACKUP_ENCRYPTION_PASSPHRASE=.' .env; then
+  printf 'BACKUP_ENCRYPTION_PASSPHRASE=%s\n' "$(openssl rand -hex 32)" >> .env
+fi
 
 chmod 600 .env
 
