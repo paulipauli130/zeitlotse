@@ -120,6 +120,9 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-up/email") return;
+      if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+        throw new APIError("SERVICE_UNAVAILABLE", { message: "Registrierung ist erst nach vollständiger SMTP-Konfiguration möglich, damit die E-Mail-Adresse bestätigt werden kann." });
+      }
       // The one-time bootstrap secret is required only for the first account.
       // Subsequent accounts are allowed, but must complete email verification.
       const result = await pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized");
