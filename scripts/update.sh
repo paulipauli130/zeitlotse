@@ -13,6 +13,24 @@ docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 ist nicht verf
 [[ -f .env ]] || fail ".env fehlt. Bitte zuerst die Installation ausführen."
 [[ -f docker-compose.yml && -f Dockerfile ]] || fail "Projektdateien fehlen."
 
+# Prepare encrypted backup support before invoking the backup helper.
+if ! command -v gpg >/dev/null 2>&1; then
+  log "Installiere GnuPG für verschlüsselte Datenbank-Backups."
+  if [[ "$EUID" -eq 0 ]]; then
+    apt-get update && apt-get install -y gnupg
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo apt-get update && sudo apt-get install -y gnupg
+  else
+    fail "GnuPG fehlt. Installiere gnupg mit Root-Rechten und starte das Update erneut."
+  fi
+fi
+if ! grep -q '^BACKUP_ENCRYPTION_PASSPHRASE=.' .env; then
+  command -v openssl >/dev/null 2>&1 || fail "OpenSSL fehlt zum Erzeugen des Backup-Schlüssels."
+  printf 'BACKUP_ENCRYPTION_PASSPHRASE=%s\\n' "$(openssl rand -hex 32)" >> .env
+  chmod 600 .env
+  log "Schlüssel für verschlüsselte Backups wurde in .env erzeugt. Sichere ihn zusätzlich außerhalb des Servers."
+fi
+
 BRANCH="$(git branch --show-current)"
 [[ "$BRANCH" == "main" ]] || fail "Update nur auf dem Branch main möglich (aktuell: $BRANCH)."
 REMOTE_URL="$(git remote get-url origin 2>/dev/null || true)"
