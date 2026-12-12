@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import { enqueueClockAction, syncPendingClockActions } from "@/lib/offline-queue";
 import { BrandLogo } from "@/components/brand";
@@ -188,10 +189,10 @@ export function Dashboard() {
           <div className="zeit-sidebar-brand"><BrandLogo variant="full" /></div>
           <div className="zeit-sidebar-label">ARBEITSPLATZ</div>
           <nav className="zeit-nav" aria-label="Hauptnavigation">
-            <a href="/" className="zeit-nav-link active"><Icon name="clock" /> <span>Übersicht</span></a>
-            <a href="/reports" className="zeit-nav-link"><Icon name="chart" /> <span>Auswertungen</span></a>
-            <a href="/settings" className="zeit-nav-link"><Icon name="settings" /> <span>Einstellungen</span></a>
-            <a href="/security" className="zeit-nav-link"><Icon name="shield" /> <span>Sicherheit</span></a>
+            <Link href="/" className="zeit-nav-link active"><Icon name="clock" /> <span>Übersicht</span></Link>
+            <Link href="/reports" className="zeit-nav-link"><Icon name="chart" /> <span>Auswertungen</span></Link>
+            <Link href="/settings" className="zeit-nav-link"><Icon name="settings" /> <span>Einstellungen</span></Link>
+            <Link href="/security" className="zeit-nav-link"><Icon name="shield" /> <span>Sicherheit</span></Link>
           </nav>
           <div className="zeit-sidebar-bottom">
             <div className="zeit-sidebar-note"><span className="zeit-status-dot" /> Alles an einem Ort. Jede Minute im Blick.</div>
@@ -206,7 +207,7 @@ export function Dashboard() {
             <div className="zeit-topbar-right"><span className="zeit-live-indicator"><i /> {online ? "Verbunden" : "Offline"}</span><span className="zeit-avatar">P</span></div>
           </header>
 
-          <nav className="zeit-mobile-nav" aria-label="Hauptnavigation"><a href="/" className="active">Übersicht</a><a href="/reports">Auswertungen</a><a href="/settings">Einstellungen</a><a href="/security">Sicherheit</a></nav>
+          <nav className="zeit-mobile-nav" aria-label="Hauptnavigation"><Link href="/" className="active">Übersicht</Link><Link href="/reports">Auswertungen</Link><Link href="/settings">Einstellungen</Link><Link href="/security">Sicherheit</Link></nav>
 
           <div className="zeit-content">
             <section className="zeit-welcome">
