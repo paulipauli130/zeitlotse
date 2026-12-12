@@ -137,6 +137,12 @@ export function SettingsClient() {
         </ul>
         <p className="mt-3 text-xs text-[var(--muted)]">Die Aktualisierung wird bewusst auf dem Server ausgeführt – nicht über den Browser. So benötigt die Web-App keinen Zugriff auf den Docker-Socket oder Server-Root-Rechte.</p>
       </section>
+      <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
+        <h2 className="text-lg font-bold">Datenschutz und Datenexport</h2>
+        <p className="mt-1 text-sm text-[var(--muted)]">Lade eine Kopie deiner persönlichen Zeitlotse-Daten herunter. Der Export enthält ausschließlich Datensätze deines angemeldeten Kontos.</p>
+        <a href="/api/v1/privacy/export" className="mt-4 inline-flex rounded-xl border border-[var(--line)] px-4 py-3 text-sm font-semibold hover:bg-slate-50">Meine Daten exportieren (JSON)</a>
+        <p className="mt-3 text-xs text-[var(--muted)]">Für eine vollständige Kontolöschung wende dich derzeit an den Betreiber des Servers. Die automatische Löschung ist noch nicht implementiert.</p>
+      </section>
     </main>
   );
 }
