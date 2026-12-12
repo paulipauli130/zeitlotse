@@ -1,0 +1,47 @@
+import { NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { auth, pool } from "@/lib/auth";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+
+  const userId = session.user.id;
+  const [profile, schedules, workdays, entries, absences, templates, schoolDays, ledger, audit] = await Promise.all([
+    pool.query("SELECT id, name, email, timezone, created_at, updated_at FROM app_users WHERE id = $1", [userId]),
+    pool.query("SELECT * FROM work_schedules WHERE user_id = $1 ORDER BY valid_from", [userId]),
+    pool.query("SELECT * FROM workdays WHERE user_id = $1 ORDER BY local_date", [userId]),
+    pool.query("SELECT * FROM time_entries WHERE user_id = $1 ORDER BY starts_at", [userId]),
+    pool.query("SELECT * FROM absences WHERE user_id = $1 ORDER BY starts_on", [userId]),
+    pool.query("SELECT * FROM school_day_templates WHERE user_id = $1 ORDER BY valid_from", [userId]),
+    pool.query("SELECT * FROM school_days WHERE user_id = $1 ORDER BY local_date", [userId]),
+    pool.query("SELECT * FROM ledger_entries WHERE user_id = $1 ORDER BY created_at", [userId]),
+    pool.query("SELECT action, entity_type, entity_id, reason, details, created_at FROM audit_events WHERE user_id = $1 ORDER BY created_at", [userId]),
+  ]);
+
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    format: "zeitlotse-user-data-v1",
+    profile: profile.rows[0] ?? null,
+    workSchedules: schedules.rows,
+    workdays: workdays.rows,
+    timeEntries: entries.rows,
+    absences: absences.rows,
+    schoolDayTemplates: templates.rows,
+    schoolDays: schoolDays.rows,
+    ledgerEntries: ledger.rows,
+    auditEvents: audit.rows,
+  };
+  return new NextResponse(JSON.stringify(payload, null, 2), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="zeitlotse-datenexport.json"',
+      "Cache-Control": "no-store, private",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
