@@ -3,12 +3,13 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
+import { calendarDateSchema } from "@/lib/date-validation";
 
 export const runtime = "nodejs";
 const schema = z.object({
   weekday: z.number().int().min(1).max(7),
-  validFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  validFrom: calendarDateSchema,
+  validUntil: calendarDateSchema.nullable().optional(),
   creditMinutes: z.number().int().min(0).max(1440).default(480),
 });
 
