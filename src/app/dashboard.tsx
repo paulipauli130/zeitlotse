@@ -134,7 +134,7 @@ export function Dashboard({ userId }: { userId: string }) {
       else await refresh();
     } catch {
       try {
-        await enqueueClockAction(event);
+        await enqueueClockAction(event, userId);
         setMessage("Verbindung unterbrochen. Buchung wurde lokal gespeichert.");
       } catch {
         setMessage("Buchung konnte nicht gespeichert werden. Bitte Verbindung prüfen und erneut versuchen.");
