@@ -104,18 +104,7 @@ jobs:
           BETTER_AUTH_URL: http://localhost:3180
           WEBAUTHN_RP_ID: localhost
         run: npm run build
-      - name: Smoke-test Docker installation and first admin bootstrap
-        env:
-          APP_PORT: "3199"
-          POSTGRES_DB: zeitlotse_smoke
-          POSTGRES_USER: zeitlotse
-          POSTGRES_PASSWORD: ci-smoke-postgres-password
-          AUTH_SECRET: ci-smoke-auth-secret-with-at-least-32-characters
-          BOOTSTRAP_TOKEN: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-          BETTER_AUTH_URL: http://localhost:3199
-          WEBAUTHN_RP_ID: localhost
-          SMTP_PORT: "587"
-          SMTP_SECURE: "false"
+      - name: Smoke-test real installer, first admin bootstrap and login
         shell: bash
         run: |
           set -euo pipefail
@@ -123,58 +112,60 @@ jobs:
             status=$?
             if [[ "$status" -ne 0 ]]; then
               echo "::group::Docker Compose status after smoke-test failure"
-              docker compose -p zeitlotse-smoke ps -a || true
+              docker compose ps -a || true
               echo "::endgroup::"
               echo "::group::Zeitlotse app logs after smoke-test failure"
-              docker compose -p zeitlotse-smoke logs --no-color --tail=200 app || true
+              docker compose logs --no-color --tail=200 app || true
               echo "::endgroup::"
               echo "::group::PostgreSQL logs after smoke-test failure"
-              docker compose -p zeitlotse-smoke logs --no-color --tail=100 db || true
+              docker compose logs --no-color --tail=100 db || true
               echo "::endgroup::"
             fi
-            docker compose -p zeitlotse-smoke down -v --remove-orphans >/dev/null 2>&1 || true
+            docker compose down -v --remove-orphans >/dev/null 2>&1 || true
+            rm -f .env
             return "$status"
           }
           trap cleanup_smoke EXIT
-          docker compose -p zeitlotse-smoke up -d --build
-          ready=0
-          for attempt in $(seq 1 45); do
-            if curl --fail --silent --show-error --max-time 3 http://127.0.0.1:3199/api/health >/tmp/zeitlotse-health.json; then
-              ready=1
-              break
-            fi
-            sleep 2
-          done
-          if [[ "$ready" -ne 1 ]]; then
-            echo "Zeitlotse health endpoint did not become ready within 90 seconds."
-            exit 1
-          fi
-          grep -q '"status":"ok"' /tmp/zeitlotse-health.json
 
-          token_hash="$(printf '%s' "$BOOTSTRAP_TOKEN" | openssl dgst -sha256 | awk '{print $NF}')"
-          docker compose -p zeitlotse-smoke exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
-          INSERT INTO installation_bootstrap (id, token_hash)
-          VALUES (1, '$token_hash')
-          ON CONFLICT (id) DO NOTHING;
-          SQL
+          bash install.sh | tee /tmp/zeitlotse-install.log
+          [[ "$(stat -c '%a' .env)" == "600" ]]
+          BOOTSTRAP_TOKEN="$(sed -n 's/^BOOTSTRAP_TOKEN=//p' .env | tail -n1)"
+          [[ "$BOOTSTRAP_TOKEN" =~ ^[a-f0-9]{64}$ ]]
+          grep -Fq "$BOOTSTRAP_TOKEN" /tmp/zeitlotse-install.log
 
-          curl --fail --silent http://127.0.0.1:3199/api/setup/status             | grep -q '"setupAvailable":true'
-          setup_status="$(curl --silent --output /tmp/zeitlotse-setup.json --write-out '%{http_code}' \
-            --request POST http://127.0.0.1:3199/api/setup \
-            --header 'Origin: http://localhost:3199' \
+          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3180/api/health \
+            | grep -q '"status":"ok"'
+          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3180/api/setup/status \
+            | grep -q '"setupAvailable":true'
+
+          setup_status="$(curl --silent --show-error --max-time 20 --output /tmp/zeitlotse-setup.json --write-out '%{http_code}' \
+            --request POST http://127.0.0.1:3180/api/setup \
+            --header 'Origin: http://localhost:3180' \
             --header 'Content-Type: application/json' \
             --data "{\"name\":\"CI Admin\",\"email\":\"admin@example.test\",\"password\":\"SicheresTestpasswort2026!\",\"setupKey\":\"$BOOTSTRAP_TOKEN\"}")"
-          [[ "$setup_status" == "201" ]]
+          if [[ "$setup_status" != "201" ]]; then
+            cat /tmp/zeitlotse-setup.json
+            exit 1
+          fi
           grep -q '"role":"admin"' /tmp/zeitlotse-setup.json
 
-          login_status="$(curl --silent --cookie-jar /tmp/zeitlotse-cookies.txt --output /tmp/zeitlotse-login.json --write-out '%{http_code}' \
-            --request POST http://127.0.0.1:3199/api/auth/sign-in/email \
-            --header 'Origin: http://localhost:3199' \
+          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3180/api/setup/status \
+            | grep -q '"setupAvailable":false'
+
+          login_status="$(curl --silent --show-error --max-time 20 --cookie-jar /tmp/zeitlotse-cookies.txt --output /tmp/zeitlotse-login.json --write-out '%{http_code}' \
+            --request POST http://127.0.0.1:3180/api/auth/sign-in/email \
+            --header 'Origin: http://localhost:3180' \
             --header 'Content-Type: application/json' \
             --data '{"email":"admin@example.test","password":"SicheresTestpasswort2026!"}')"
-          [[ "$login_status" == "200" ]]
+          if [[ "$login_status" != "200" ]]; then
+            cat /tmp/zeitlotse-login.json
+            exit 1
+          fi
 
-          admin_status="$(curl --silent --cookie /tmp/zeitlotse-cookies.txt --output /tmp/zeitlotse-admin.json --write-out '%{http_code}' \
-            http://127.0.0.1:3199/api/v1/admin/config)"
-          [[ "$admin_status" == "200" ]]
-          echo "Docker startup, database migrations, bootstrap, admin role and login passed."
+          admin_status="$(curl --silent --show-error --max-time 20 --cookie /tmp/zeitlotse-cookies.txt --output /tmp/zeitlotse-admin.json --write-out '%{http_code}' \
+            http://127.0.0.1:3180/api/v1/admin/config)"
+          if [[ "$admin_status" != "200" ]]; then
+            cat /tmp/zeitlotse-admin.json
+            exit 1
+          fi
+          echo "Real installer, database migrations, bootstrap key, first admin, session login and admin API passed."
