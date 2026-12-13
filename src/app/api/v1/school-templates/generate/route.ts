@@ -4,10 +4,11 @@ import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
 import { ensureWorkday } from "@/server/workdays";
+import { calendarDateSchema } from "@/lib/date-validation";
 
 export const runtime = "nodejs";
-const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => { const date = new Date(value + "T00:00:00.000Z"); return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value; }, "Ungültiges Kalenderdatum.");
-const schema = z.object({ startsOn: calendarDate, endsOn: calendarDate });
+
+const schema = z.object({ startsOn: calendarDateSchema, endsOn: calendarDateSchema });
 
 export async function POST(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
