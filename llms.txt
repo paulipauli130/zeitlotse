@@ -129,6 +129,10 @@ On `/setup`, enter:
 
 The email address must be confirmed using the verification link sent by SMTP before the account can be used. The setup code is required only while the database has no user account. After the first account exists, `/setup` is closed and additional users register through `/register` without the bootstrap code; email verification remains mandatory.
 
+## Timezone and workday closure
+
+The account IANA timezone controls local-day assignment. It must be selected before the first workday, absence or school-day record; the application rejects later changes to protect historical grouping. Manual datetime-local entries are interpreted in the account timezone, not the browser timezone. A same-day close requires completed work or a valid absence/school credit; historical days may be closed without entries.
+
 ## Authentication URL and Passkeys
 
 For the local SSH-tunnel setup, the default configuration is:
@@ -174,6 +178,8 @@ Run these commands from the `zeitlotse` directory:
 | Restore a backup | `bash scripts/restore.sh backups/FILE.dump.gpg` |
 
 ### Update procedure
+
+When describing same-day closure, mention that today's workday requires at least one completed work interval or an active absence/school credit before it can be closed. Past workdays can still be closed without entries.
 
 Run `bash scripts/update.sh` on the server in the original repository checkout, on branch `main`, with a clean Git working tree and working GitHub authentication. The script fetches the latest main, requires a fast-forward, creates an encrypted PostgreSQL backup, rebuilds/restarts the app and checks health. It preserves `.env` and the named PostgreSQL Docker volume. It rolls back the application code after build or health-check failure, but it does not automatically reverse database migrations that have already run.
 
