@@ -194,6 +194,7 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
             <Link href="/reports" className="zeit-nav-link"><Icon name="chart" /> <span>Auswertungen</span></Link>
             <Link href="/settings" className="zeit-nav-link"><Icon name="settings" /> <span>Einstellungen</span></Link>
             <Link href="/security" className="zeit-nav-link"><Icon name="shield" /> <span>Sicherheit</span></Link>
+            <Link href="/diagnostics" className="zeit-nav-link"><Icon name="shield" /> <span>Fehlerbericht</span></Link>
             {isAdmin && <Link href="/admin" className="zeit-nav-link"><Icon name="settings" /> <span>Administration</span></Link>}
           </nav>
           <div className="zeit-sidebar-bottom">
@@ -209,7 +210,7 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
             <div className="zeit-topbar-right"><span className="zeit-live-indicator"><i /> {online ? "Verbunden" : "Offline"}</span><span className="zeit-avatar">P</span></div>
           </header>
 
-          <nav className="zeit-mobile-nav" aria-label="Hauptnavigation"><Link href="/" className="active">Übersicht</Link><Link href="/reports">Auswertungen</Link><Link href="/settings">Einstellungen</Link><Link href="/security">Sicherheit</Link></nav>
+          <nav className="zeit-mobile-nav" aria-label="Hauptnavigation"><Link href="/" className="active">Übersicht</Link><Link href="/reports">Auswertungen</Link><Link href="/settings">Einstellungen</Link><Link href="/security">Sicherheit</Link><Link href="/diagnostics">Fehlerbericht</Link></nav>
 
           <div className="zeit-content">
             <section className="zeit-welcome">
