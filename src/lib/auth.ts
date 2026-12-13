@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { Pool } from "pg";
 import nodemailer from "nodemailer";
 import { betterAuth } from "better-auth";
@@ -137,23 +137,17 @@ export const auth = betterAuth({
       const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
 
       if (tokenHash) {
-        const client = await pool.connect();
-        try {
-          await client.query("SELECT pg_advisory_lock(72420261213)");
-          const [result, tokenResult] = await Promise.all([
-            client.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized"),
-            client.query("SELECT token_hash FROM installation_bootstrap WHERE id = 1 AND consumed_at IS NULL"),
-          ]);
-          const expected = tokenResult.rows[0]?.token_hash as string | undefined;
-          if (result.rows[0]?.initialized || !expected || !safeTokenMatch(tokenHash, expected)) {
-            throw new APIError("FORBIDDEN", { message: "Der einmalige Admin-Einrichtungsschlüssel ist ungültig oder wurde bereits verwendet." });
-          }
-          await client.query("SELECT pg_advisory_unlock(72420261213)");
-          return;
-        } finally {
-          // A session lock is also released when the dedicated connection closes.
-          client.release();
+        const [result, tokenResult] = await Promise.all([
+          pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized"),
+          pool.query("SELECT token_hash FROM installation_bootstrap WHERE id = 1 AND consumed_at IS NULL"),
+        ]);
+        const expected = tokenResult.rows[0]?.token_hash as string | undefined;
+        if (result.rows[0]?.initialized || !expected || !safeTokenMatch(tokenHash, expected)) {
+          throw new APIError("FORBIDDEN", { message: "Der einmalige Admin-Einrichtungsschlüssel ist ungültig oder wurde bereits verwendet." });
         }
+        // The INSERT trigger takes the database transaction lock and consumes
+        // the key atomically with the first user row.
+        return;
       }
 
       const result = await pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized");
@@ -183,19 +177,12 @@ export const auth = betterAuth({
                ON CONFLICT (user_id, valid_from) DO NOTHING`,
               [user.id],
             );
-            const consumed = await client.query(
-              `UPDATE installation_bootstrap
-               SET consumed_at = now(), consumed_by = $1
-               WHERE id = 1 AND consumed_at IS NULL
-                 AND token_hash = $2`,
-              [user.id, createHash("sha256").update(process.env.BOOTSTRAP_TOKEN || "").digest("hex")],
+            // The migration trigger has already atomically consumed the key
+            // and assigned the first account's admin role.
+            await client.query(
+              "UPDATE app_users SET email_verified = true WHERE id = $1 AND role = 'admin' AND NOT $2::boolean",
+              [user.id, Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD)],
             );
-            if (consumed.rowCount) {
-              await client.query(
-                "UPDATE app_users SET role = 'admin', email_verified = CASE WHEN $2::boolean THEN email_verified ELSE true END WHERE id = $1",
-                [user.id, Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD)],
-              );
-            }
             await client.query("COMMIT");
           } catch (error) {
             await client.query("ROLLBACK");
