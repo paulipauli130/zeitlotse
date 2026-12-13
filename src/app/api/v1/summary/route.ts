@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 
   try {
     const result = await pool.query(
-      `SELECT w.local_date, w.target_minutes, w.actual_minutes, w.balance_minutes, w.status,
+      `SELECT to_char(w.local_date, 'YYYY-MM-DD') AS local_date, w.target_minutes, w.actual_minutes, w.balance_minutes, w.status,
          COALESCE((SELECT SUM(l.amount_minutes)::int FROM ledger_entries l WHERE l.workday_id = w.id),0) AS ledger_minutes
        FROM workdays w WHERE w.user_id = $1 AND w.local_date BETWEEN $2::date AND $3::date
        ORDER BY w.local_date`,
