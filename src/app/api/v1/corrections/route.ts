@@ -4,10 +4,11 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
+import { calendarDateSchema } from "@/lib/date-validation";
 
 export const runtime = "nodejs";
 const schema = z.object({
-  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  localDate: calendarDateSchema,
   correctedBalanceMinutes: z.number().int().min(-100_000).max(100_000),
   reason: z.string().trim().min(5).max(500),
 });
