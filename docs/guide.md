@@ -92,6 +92,8 @@ Du kannst den Abschluss im Dashboard ausführen, wenn du nicht mehr eingestempel
 
 Die Zeitzone beeinflusst, welchem lokalen Kalendertag Zeitbuchungen zugeordnet werden und wie Uhrzeiten angezeigt werden. Stelle sie vor der ersten regulären Erfassung korrekt ein.
 
+**Wichtig:** Sobald für dein Konto der erste Arbeitstag, eine Abwesenheit oder ein Berufsschultag angelegt wurde, ist ein Wechsel der Zeitzone gesperrt. Eine nachträgliche Änderung könnte vorhandene Zeitstempel anderen Kalendertagen zuordnen und damit historische Soll-/Ist-Werte verfälschen. Prüfe die Einstellung deshalb vor dem ersten Eintrag sorgfältig.
+
 ### Arbeitszeitmodell anlegen
 
 Unter **Einstellungen → Arbeitszeitmodelle** legst du fest, wie viele Soll-Minuten pro Wochentag gelten.
@@ -115,7 +117,7 @@ Erforderlich sind:
 - Beginn und Ende mit minutengenauer Zeit
 - Eine Begründung mit mindestens fünf Zeichen
 
-Das Ende muss nach dem Beginn liegen und darf nicht in der Zukunft liegen. Arbeitszeitintervalle dürfen sich nicht überschneiden. Eine manuelle Pause muss vollständig innerhalb eines vorhandenen Arbeitszeitintervalls liegen.
+Das Ende muss nach dem Beginn liegen und darf nicht in der Zukunft liegen. Eine einzelne manuelle Buchung darf höchstens sieben Tage dauern. Arbeitszeitintervalle dürfen sich nicht überschneiden. Eine manuelle Pause muss vollständig innerhalb eines vorhandenen Arbeitszeitintervalls liegen.
 
 Manuelle Nachträge sind nur für noch offene Arbeitstage möglich. Für bereits abgeschlossene Tage gibt es stattdessen die Gleitzeitkorrektur im Journal.
 
