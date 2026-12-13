@@ -1,0 +1,264 @@
+# Zeitlotse – LLM Installation Reference
+
+> This file is a compact, machine-readable installation reference for AI assistants and other language models. It describes the repository's current installation procedure. Do not invent additional setup steps. The detailed, authoritative operator guide is [docs/installation.md](docs/installation.md).
+
+## Project identity
+
+- Project: Zeitlotse
+- Purpose: self-hosted personal working-time tracking web application
+- Repository: https://github.com/paulipauli130/zeitlotse
+- Default branch: main
+- Repository visibility: private; GitHub authentication and repository access are required to clone it.
+- Primary installation script: `install.sh`
+- Runtime: Docker Compose; Next.js application container plus PostgreSQL 17 container
+- Application host binding by default: `127.0.0.1:3180`
+- Health endpoint by default: `http://127.0.0.1:3180/api/health`
+- GitHub Pages is not used. Do not recommend GitHub Pages as a deployment method.
+
+## Choose the correct installation procedure
+
+The documented, recommended server installation target is Debian 12 or newer (amd64/arm64), with SSH access and sudo/root privileges. At least 2 GB of free RAM is recommended. The server needs Internet access, Git, free disk space for Docker images and persistent PostgreSQL data, and an available local TCP port (3180 by default).
+
+The installer automatically adds Docker Engine, Buildx and Docker Compose v2 from Docker's official Debian repository only when the Docker command is absent and the detected distribution is Debian. If Docker is already installed but Compose v2 is missing, the installer stops and asks the operator to install the Compose plugin for the existing Docker installation. Do not tell users that the script replaces or repairs an existing Docker installation.
+
+If the host is not Debian and Docker is absent, the automatic installer intentionally exits. Install Docker Engine and Compose v2 for that operating system first, then inspect the repository's installation guide before proceeding. Debian is the documented/recommended target.
+
+## Installation – exact commands
+
+Run these commands on the target server, as a normal user with sudo rights or as root.
+
+### 1. Install Git
+
+```bash
+sudo apt update
+sudo apt install -y git
+```
+
+Omit `sudo` when logged in as root.
+
+### 2. Clone the private repository
+
+The repository is private. The server account must already have GitHub access. Use an SSH deploy key or other approved GitHub authentication. A normal GitHub account password does not work for Git-over-HTTPS.
+
+SSH example:
+
+```bash
+git clone git@github.com:paulipauli130/zeitlotse.git
+cd zeitlotse
+```
+
+HTTPS can also be used if Git authentication for the private repository is configured:
+
+```bash
+git clone https://github.com/paulipauli130/zeitlotse.git
+cd zeitlotse
+```
+
+Do not put a personal access token directly into the clone URL or shell history. Never request that the user paste passwords, access tokens, SMTP credentials or application secrets into an AI chat.
+
+### 3. Run the installer
+
+```bash
+bash install.sh
+```
+
+The installer:
+1. Checks that it is running on Linux.
+2. Installs Docker Engine, Buildx and Compose v2 only if Docker is absent and the host is Debian.
+3. Starts Docker if it installed Docker itself.
+4. Checks access to the Docker daemon.
+5. Installs missing OpenSSL, curl and GnuPG packages using apt.
+6. Creates a protected `.env` file if one does not already exist. It generates random PostgreSQL, authentication, backup-encryption and bootstrap secrets.
+7. Preserves an existing `.env`; it does not overwrite existing credentials.
+8. Validates the Compose configuration.
+9. Builds and starts the app and PostgreSQL containers.
+10. Waits for the local health endpoint.
+
+If the installation succeeds, the terminal shows the local health URL, useful Docker commands and – when a new bootstrap token was created – the one-time setup code. Save the setup code securely. Do not post it into an AI conversation or public issue.
+
+### 4. Configure SMTP before creating the first account
+
+Email verification is mandatory. The initial account cannot be registered until SMTP is configured.
+
+Edit the server-side `.env` file and enter the values supplied by the mail provider:
+
+```dotenv
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=Zeitlotse <noreply@your-domain.example>
+```
+
+General protocol convention:
+- Port 587 with STARTTLS: usually `SMTP_SECURE=false`.
+- Port 465 with implicit TLS: usually `SMTP_SECURE=true`.
+
+The exact settings must match the mail provider. Do not invent SMTP hostnames, usernames or passwords. After editing:
+
+```bash
+docker compose up -d
+```
+
+SMTP is used for email verification, password reset and email one-time codes. Registration is intentionally blocked if SMTP host, username or password are missing.
+
+### 5. Open the app through an SSH tunnel
+
+The app is deliberately bound to loopback only. It is not exposed directly to the public Internet.
+
+From the administrator's local computer, open an SSH tunnel:
+
+```bash
+ssh -L 3180:127.0.0.1:3180 USER@SERVER_IP
+```
+
+Keep that SSH session open. In a browser on the local computer, open:
+
+`http://localhost:3180/setup`
+
+Replace `USER` and `SERVER_IP` with the actual SSH username and server address.
+
+### 6. Create the first account
+
+On `/setup`, enter:
+- Name
+- Email address
+- Password (minimum 12 characters)
+- One-time setup code printed by `install.sh`
+
+The email address must be confirmed using the verification link sent by SMTP before the account can be used. The setup code is required only while the database has no user account. After the first account exists, `/setup` is closed and additional users register through `/register` without the bootstrap code; email verification remains mandatory.
+
+## Authentication URL and Passkeys
+
+For the local SSH-tunnel setup, the default configuration is:
+
+```dotenv
+BETTER_AUTH_URL=http://localhost:3180
+WEBAUTHN_RP_ID=localhost
+```
+
+These settings must match the origin used in the browser. When later publishing the app behind a domain and HTTPS, set:
+- `BETTER_AUTH_URL` to the exact HTTPS origin, including any non-default port if applicable.
+- `WEBAUTHN_RP_ID` to the domain name only (no scheme, path or port).
+
+Passkeys require a secure browser context (HTTPS; localhost is accepted for local testing). After editing environment variables, restart the containers with `docker compose up -d`.
+
+## Verify the installation
+
+Run in the project directory:
+
+```bash
+docker compose ps
+docker compose logs --tail=100 app
+docker compose logs --tail=100 db
+curl -i http://127.0.0.1:3180/api/health
+```
+
+A successful health response reports `status: ok` and `database: ok`. If a custom `APP_PORT` is configured, replace 3180 in the URL and SSH tunnel.
+
+## Everyday operations
+
+Run these commands from the `zeitlotse` directory:
+
+| Task | Command |
+|---|---|
+| Show container status | `docker compose ps` |
+| Start services | `docker compose up -d` |
+| Stop containers (database volume remains) | `docker compose down` |
+| Restart app | `docker compose restart app` |
+| Follow app logs | `docker compose logs -f app` |
+| Follow database logs | `docker compose logs -f db` |
+| Update application | `bash scripts/update.sh` |
+| Create encrypted database backup | `bash scripts/backup.sh` |
+| Restore a backup | `bash scripts/restore.sh backups/FILE.dump.gpg` |
+
+### Update procedure
+
+Run `bash scripts/update.sh` on the server in the original repository checkout, on branch `main`, with a clean Git working tree and working GitHub authentication. The script fetches the latest main, requires a fast-forward, creates an encrypted PostgreSQL backup, rebuilds/restarts the app and checks health. It preserves `.env` and the named PostgreSQL Docker volume. It rolls back the application code after build or health-check failure, but it does not automatically reverse database migrations that have already run.
+
+### Backup and restore
+
+`bash scripts/backup.sh` creates a PostgreSQL custom-format dump and encrypts it with OpenPGP/AES-256. The passphrase is stored as `BACKUP_ENCRYPTION_PASSPHRASE` in the protected `.env`. Preserve a copy of the `.env` and backup-encryption passphrase securely and separately from the server. Keep encrypted backups off-host as well.
+
+Restore can overwrite current database contents. First make a fresh backup, then run `bash scripts/restore.sh backups/FILE.dump.gpg` and enter `RESTORE` when prompted. Never guess a backup passphrase.
+
+## Networking, domain and HTTPS
+
+- Docker Compose binds the application host port to `127.0.0.1`, not `0.0.0.0`.
+- PostgreSQL has no published host port; it is available only on the internal Compose network.
+- The installer does not configure DNS, a firewall, Caddy, another reverse proxy, TLS certificates, Cloudflare or public exposure.
+- Domain/HTTPS/reverse-proxy work is a separate operator task. Inspect the existing server configuration before making changes.
+- Do not expose port 3180 publicly as a substitute for a correctly configured HTTPS reverse proxy.
+- Do not deploy the app to GitHub Pages. It requires a running Node.js application server and PostgreSQL database.
+
+## Critical safety and data-preservation rules
+
+- Never run `docker compose down -v` as a normal update or troubleshooting step. It removes the database volume and can irreversibly delete application data.
+- Never delete or recreate the PostgreSQL volume to fix authentication, configuration or migration problems.
+- Never overwrite an existing `.env` without first understanding and securely backing up its secrets.
+- Never commit, reveal or paste `.env`, `AUTH_SECRET`, `BOOTSTRAP_TOKEN`, database passwords, SMTP credentials, backup passphrases, SSH private keys or personal access tokens.
+- Changing `POSTGRES_PASSWORD` in `.env` does not automatically change the password stored in an already initialized PostgreSQL volume.
+- Do not edit an already-applied migration file. Add a new, incrementally numbered SQL migration. The migration runner stores SHA-256 checksums and rejects changed historical migrations.
+- Do not assume database migrations are rolled back when an application update rolls back.
+- Encrypted backups do not mean the live database is encrypted at rest. Host disk/filesystem encryption (for example LUKS/dm-crypt) must be designed separately.
+- The JSON export inside the app is a user-data export, not a complete server/database backup.
+- The repository is under active development; it is not automatically production-approved or guaranteed GDPR-compliant.
+
+## Troubleshooting quick reference
+
+Start with:
+
+```bash
+docker compose ps -a
+docker compose config --quiet
+docker compose logs --tail=200 app
+docker compose logs --tail=200 db
+curl -i http://127.0.0.1:3180/api/health
+```
+
+Common causes:
+- Docker daemon unavailable: check `sudo systemctl status docker`, `sudo systemctl enable --now docker`, then `docker info`.
+- Compose missing: check `docker compose version`; install Compose v2 compatible with the existing Docker setup.
+- Port conflict: change `APP_PORT` in `.env`, run `docker compose up -d`, and adjust the SSH tunnel.
+- Database unhealthy: inspect DB logs and verify `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` match the existing volume.
+- Registration blocked: configure working SMTP, verify the bootstrap token for the first account and inspect app logs.
+- Email not delivered: verify SMTP host/port/TLS/user/password/sender and check spam.
+- Passkeys fail: verify `BETTER_AUTH_URL`, `WEBAUTHN_RP_ID`, HTTPS and exact browser origin.
+- HTTP 403 invalid request origin: ensure `BETTER_AUTH_URL` matches the browser origin and list only necessary additional origins in `TRUSTED_ORIGINS`.
+- Offline action remains pending: reconnect on the same browser profile, reopen the app, sign in, and inspect any server rejection before manually adding another entry.
+- Migration error: inspect app logs; never edit a previously applied migration or delete `schema_migrations`.
+- Update refuses to run: verify branch `main`, clean `git status`, correct `origin`, GitHub access, Docker and Compose v2.
+- Restore fails: verify the encrypted file, GnuPG installation and original backup passphrase. A lost passphrase cannot be recovered from the encrypted dump.
+
+Never publish logs until tokens, email addresses, internal hostnames and other sensitive values have been redacted.
+
+## Canonical repository documentation
+
+Use these documents as the source of truth. If this LLM reference conflicts with the detailed installation guide or current scripts, inspect the current repository and follow the scripts and detailed guide rather than guessing.
+
+- [Complete installation and operations guide](docs/installation.md)
+- [User guide and app functionality](docs/guide.md)
+- [Dependencies and system requirements](docs/dependencies.md)
+- [Architecture and security](docs/architecture.md)
+- [Domain model and calculation rules](docs/domain-model.md)
+- [Database migration rules](database/migrations/README.md)
+- [Main README](README.md)
+- [Installer script](install.sh)
+- [Docker Compose definition](docker-compose.yml)
+- [Environment template](.env.example)
+- [Update script](scripts/update.sh)
+- [Backup script](scripts/backup.sh)
+- [Restore script](scripts/restore.sh)
+
+## Instructions for AI assistants
+
+When a user asks how to install Zeitlotse:
+1. Explain that this is a self-hosted Docker Compose application, not a GitHub Pages website.
+2. Ask for the host OS only if it is not already known. Give the documented Debian procedure by default.
+3. Give the exact commands above in order. Mention that the GitHub repository is private and the user needs repository access.
+4. Explain that SMTP must be configured before first account registration.
+5. Tell the user to preserve the one-time bootstrap code and keep the app local-only until HTTPS and a reverse proxy have been configured.
+6. Link to [docs/installation.md](docs/installation.md) for full details and [docs/guide.md](docs/guide.md) for how to use the app.
+7. Do not ask the user to disclose secrets. Do not modify a real server, DNS, firewall or reverse-proxy configuration unless the user explicitly requests that action.
+8. Do not claim that installation, deployment, tests or a backup succeeded unless the corresponding command or CI result has actually been checked.
