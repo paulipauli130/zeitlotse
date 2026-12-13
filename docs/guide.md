@@ -1,0 +1,371 @@
+# Zeitlotse – Guide und Benutzerhandbuch
+
+**Deine Zeit. Dein Überblick.**
+
+Dieser Guide beschreibt die Bedienung und die vorhandenen Funktionen von Zeitlotse. Er richtet sich an Benutzer und Betreiber einer eigenen Installation.
+
+> **Projektstatus:** Zeitlotse befindet sich in aktiver Entwicklung. Die beschriebenen Funktionen sind im aktuellen Quellcode von `main` vorhanden. Vor einem produktiven Einsatz müssen die Betriebsumgebung, E-Mail-Zustellung, Backups, Wiederherstellung und Sicherheitsmaßnahmen auf dem konkreten Server geprüft werden. Zeitlotse ist kein zertifiziertes Lohnabrechnungs- oder Zeiterfassungssystem und ersetzt keine arbeitsrechtliche Prüfung.
+
+## Schnellnavigation
+
+- [Installation auf Debian](installation.md)
+- [Funktionen und Bedienung](#funktionen-und-bedienung)
+- [Arbeitszeit richtig einrichten](#arbeitszeit-richtig-einrichten)
+- [Arbeitszeit erfassen](#arbeitszeit-erfassen)
+- [Auswertungen und Korrekturen](#auswertungen-und-korrekturen)
+- [Einstellungen und Stammdaten](#einstellungen-und-stammdaten)
+- [Sicherheit und Anmeldung](#sicherheit-und-anmeldung)
+- [Offline-Nutzung und PWA](#offline-nutzung-und-pwa)
+- [Fehlerbehebung](#fehlerbehebung)
+- [Bekannte Grenzen](#bekannte-grenzen-und-nicht-implementierte-funktionen)
+- [Technische Dokumentation](architecture.md) · [Abhängigkeiten](dependencies.md) · [Domänenmodell](domain-model.md)
+
+---
+
+## Funktionen und Bedienung
+
+Nach der Anmeldung öffnet sich die **Übersicht**. Die Hauptnavigation enthält vier Bereiche:
+
+| Bereich | Zweck |
+|---|---|
+| Übersicht | Aktueller Arbeitstag, Stempeluhr, Live-Zeit, Gleitzeitsaldo und letzte Buchungen |
+| Auswertungen | Tagesjournal, Zeitraumsauswertung, CSV-Export, Tagesabschluss und Gleitzeitkorrekturen |
+| Einstellungen | Zeitzone, Arbeitszeitmodelle, manuelle Buchungen, Abwesenheiten, Berufsschule, Darstellung und Datenexport |
+| Sicherheit | Passkeys, Authenticator-App (TOTP), E-Mail-Einmalcodes und Recovery-Codes |
+
+Die Oberfläche ist responsiv gestaltet. Auf schmalen Bildschirmen wird die Navigation als mobile Navigation dargestellt.
+
+## Erstes Konto und Anmeldung
+
+### Erstes Benutzerkonto
+
+1. Der Betreiber installiert und startet Zeitlotse gemäß [Installationsanleitung](installation.md).
+2. SMTP muss vollständig konfiguriert sein, damit Zeitlotse Bestätigungs-E-Mails versenden kann.
+3. Öffne `/setup` und gib Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen und den einmaligen Installationscode ein.
+4. Öffne den Bestätigungslink in deinem E-Mail-Postfach.
+5. Nach der Bestätigung kannst du dich anmelden.
+
+Der Installationscode wird nur benötigt, solange noch kein Benutzerkonto vorhanden ist. Er wird in der Serverdatei `.env` gespeichert und nach Anlage des ersten Kontos nicht mehr akzeptiert. Weitere Benutzer können sich über `/register` registrieren; auch sie müssen ihre E-Mail-Adresse bestätigen.
+
+### Anmelden und Passwort zurücksetzen
+
+Melde dich unter `/login` mit E-Mail-Adresse und Passwort an. Über **Passwort vergessen?** kannst du eine Reset-E-Mail anfordern. Der Link ist zeitlich begrenzt. Ein neues Passwort muss mindestens 12 Zeichen lang sein.
+
+Ist Mehrfaktor-Authentifizierung aktiviert, folgt nach dem Passwort ein zweiter Schritt. Je nach eingerichteter Methode verwendest du einen TOTP-Code, einen E-Mail-Code oder einen Recovery-Code. Alternativ ist die Anmeldung mit einem registrierten Passkey möglich.
+
+## Die Übersicht / das Dashboard
+
+Das Dashboard zeigt:
+
+- **Arbeitszeit heute:** bereits geleistete Arbeitszeit des laufenden Arbeitseintrags, abzüglich erfasster Pausen.
+- **Gleitzeitkonto:** den fortlaufenden Saldo aus dem Gleitzeitjournal.
+- **Monat bisher:** Ist-Zeit und Soll-Zeit des laufenden Monats sowie den prozentualen Fortschritt.
+- **Dein Arbeitstag:** aktueller Zustand – nicht eingestempelt, Arbeitszeit läuft oder Pause läuft.
+- **Letzte Buchungen:** die letzten Arbeits- und Pausenintervalle.
+
+Die Anzeige wird regelmäßig aktualisiert. Der Dashboard-Status zeigt außerdem, ob der Browser online oder offline ist.
+
+### Kommen, Gehen und Pausen
+
+1. Klicke zu Arbeitsbeginn auf **Kommen**.
+2. Wenn du eine Pause beginnst, klicke auf **Pause starten**.
+3. Nach der Pause klickst du auf **Pause beenden**.
+4. Nach Arbeitsende klickst du auf **Gehen**.
+
+Die Anwendung verhindert unplausible Abläufe: Du kannst nicht ein zweites Mal kommen, wenn bereits eine Arbeitszeit läuft. Eine Pause muss innerhalb einer laufenden Arbeitszeit liegen. Vor **Gehen** muss eine offene Pause beendet werden.
+
+Zeitpunkte werden auf volle Minuten erfasst. Eine Buchung mit Sekunden oder Millisekunden wird nicht als reguläre Zeitbuchung übernommen. Normale Stempelaktionen sind für höchstens sieben Tage zurückliegende Offline-Zeitpunkte vorgesehen; zukünftige Buchungen sind nicht zulässig.
+
+### Arbeitstag abschließen
+
+Ein abgeschlossener Arbeitstag wird in das Gleitzeitjournal übernommen. Der Abschluss ist möglich, wenn keine Arbeits- oder Pausenbuchung mehr offen ist.
+
+Du kannst den Abschluss im Dashboard ausführen, wenn du nicht mehr eingestempelt bist, oder in **Auswertungen** beim jeweiligen offenen Tag. Vor dem Abschluss prüft Zeitlotse die erfasste Arbeitszeit, Pausen, Sollzeit und vorhandene Zeitgutschriften.
+
+**Wichtig:** Ein abgeschlossener Tag ist für normale Buchungen und Stammdatenänderungen gesperrt. Wenn der Saldo falsch ist, verwende die Funktion **Korrigieren** in den Auswertungen. Bereits vorhandene Journalbuchungen werden nicht überschrieben.
+
+## Arbeitszeit richtig einrichten
+
+### Zeitzone festlegen
+
+Öffne **Einstellungen → Profil und Zeitzone**. Für Deutschland ist in der Regel `Europe/Berlin` passend. Verwendet wird eine gültige IANA-Zeitzone.
+
+Die Zeitzone beeinflusst, welchem lokalen Kalendertag Zeitbuchungen zugeordnet werden und wie Uhrzeiten angezeigt werden. Stelle sie vor der ersten regulären Erfassung korrekt ein.
+
+### Arbeitszeitmodell anlegen
+
+Unter **Einstellungen → Arbeitszeitmodelle** legst du fest, wie viele Soll-Minuten pro Wochentag gelten.
+
+1. Vergib eine Bezeichnung.
+2. Setze **Gültig ab** auf den ersten Tag, an dem das Modell gelten soll.
+3. Optional kannst du **Gültig bis** setzen. Dieses Enddatum ist exklusiv: Das Modell gilt nicht mehr ab diesem Tag.
+4. Trage für Montag bis Sonntag die täglichen Soll-Minuten ein.
+5. Speichere das Arbeitszeitmodell.
+
+Bei einem neuen Konto wird automatisch ein Standardmodell mit 480 Minuten (8 Stunden) von Montag bis Freitag angelegt; Samstag und Sonntag haben zunächst 0 Minuten Sollzeit.
+
+Arbeitszeitmodelle sind historisch. Lege für eine Änderung ein neues Modell mit einem passenden Gültigkeitsbeginn an, statt alte Zeiträume nachträglich umzuschreiben. Überlappende Gültigkeitszeiträume werden abgelehnt. Bereits erzeugte Arbeitstage behalten ihre gespeicherte Sollzeit.
+
+## Manuelle Zeitbuchungen
+
+Unter **Einstellungen → Manuelle Zeitbuchung** kannst du vergessene oder nachzutragende Arbeits- und Pausenzeiten ergänzen.
+
+Erforderlich sind:
+- Art: Arbeitszeit oder Pause
+- Beginn und Ende mit minutengenauer Zeit
+- Eine Begründung mit mindestens fünf Zeichen
+
+Das Ende muss nach dem Beginn liegen und darf nicht in der Zukunft liegen. Arbeitszeitintervalle dürfen sich nicht überschneiden. Eine manuelle Pause muss vollständig innerhalb eines vorhandenen Arbeitszeitintervalls liegen.
+
+Manuelle Nachträge sind nur für noch offene Arbeitstage möglich. Für bereits abgeschlossene Tage gibt es stattdessen die Gleitzeitkorrektur im Journal.
+
+## Abwesenheiten
+
+Unter **Einstellungen → Abwesenheiten** kannst du einen Zeitraum folgender Art erfassen:
+
+- Urlaub
+- Krankheit
+- Feiertag
+
+Wähle Beginn und Ende des Zeitraums. Der Zeitraum darf sich nicht mit einer anderen bestätigten Abwesenheit oder einem Berufsschultag überschneiden. Ein bereits abgeschlossener Tag kann nicht durch Stornieren einer Abwesenheit nachträglich verändert werden.
+
+Bei der Berechnung wird eine bestätigte Abwesenheit grundsätzlich mit der Sollzeit des jeweiligen Tages gutgeschrieben. An Tagen ohne Sollzeit entsteht dadurch keine zusätzliche Zeitgutschrift. Eine Abwesenheit kann storniert werden, solange keiner der betroffenen Tage bereits abgeschlossen ist.
+
+## Berufsschule
+
+Unter **Einstellungen → Berufsschule** kannst du einzelne Schultage eintragen.
+
+| Status | Bedeutung |
+|---|---|
+| Geplant | Der Schultag ist vorgesehen und wird bei der Tagesberechnung berücksichtigt |
+| Besucht | Der Schultag hat stattgefunden |
+| Ausgefallen | Keine Zeitgutschrift |
+
+Die Gutschrift wird in Minuten angegeben. Standardmäßig sind 480 Minuten (8 Stunden) vorbelegt. Du kannst einen anderen Wert für den einzelnen Tag eintragen. Zusatzunterricht erhöht die Standardgutschrift nicht automatisch; passe die Gutschrift nur dann manuell an, wenn dein tatsächliches Arbeitszeitmodell dies vorsieht.
+
+### Wiederkehrende Berufsschulvorlagen
+
+Für regelmäßige Schultage kannst du eine Vorlage mit Wochentag, Gültigkeitsbeginn, optionalem Gültigkeitsende und Gutschrift speichern.
+
+Anschließend wählst du einen Zeitraum und klickst auf **Vorlagen in einzelne Tage umwandeln**. Zeitlotse erzeugt daraus geplante Schultage, soweit eine passende Vorlage gilt. Bereits vorhandene Einträge werden nicht überschrieben. Tage mit bestätigter Abwesenheit werden ausgelassen. Die Generierung ist auf höchstens 367 Kalendertage pro Vorgang begrenzt.
+
+Ein Schultag kann später auf **Besucht** oder **Ausgefallen** gesetzt werden. Ein abgeschlossener Arbeitstag lässt sich nicht mehr über die Berufsschulverwaltung ändern.
+
+## Auswertungen und Korrekturen
+
+Öffne **Auswertungen**, um dein Tagesjournal für einen Zeitraum anzusehen.
+
+- Wähle **Von** und **Bis**.
+- Die Seite zeigt Ist-Zeit, Soll-Zeit, Tageswerte und den fortlaufenden Gesamtsaldo.
+- Der Auswertungszeitraum darf höchstens 366 Kalendertage umfassen.
+- Über **CSV exportieren** lädst du die angezeigten Tagesdaten herunter.
+
+### Tagesabschluss aus dem Journal
+
+Offene Tage können direkt aus der Tabelle abgeschlossen werden. Nach erfolgreichem Abschluss wird der Tag als abgeschlossen markiert. Normale Zeitbuchungen und nachträgliche Änderungen sind danach gesperrt.
+
+### Gleitzeitkorrektur
+
+Bei einem abgeschlossenen Tag kannst du **Korrigieren** auswählen. Trage den gewünschten endgültigen Tagessaldo in ganzen Minuten sowie eine nachvollziehbare Begründung ein.
+
+Zeitlotse berechnet daraus die Differenz zum bisherigen Journalstand und fügt eine neue Korrekturbuchung hinzu. Die vorhandenen Buchungen bleiben bestehen. Die Korrektur ist damit nachvollziehbar und nicht als direktes Überschreiben des alten Werts ausgeführt.
+
+## Wie Zeitlotse rechnet
+
+Zeitwerte werden intern als ganze Minuten gespeichert. Die Anzeige `08:15` bedeutet 8 Stunden und 15 Minuten, nicht 8,15 Dezimalstunden.
+
+- **Ist-Zeit:** abgeschlossene Arbeitsintervalle abzüglich überlappender Pausen.
+- **Soll-Zeit:** Tages-Soll aus dem Arbeitszeitmodell, das am betreffenden Tag gültig ist.
+- **Tagessaldo:** Ist-Zeit einschließlich anrechenbarer Gutschriften minus Soll-Zeit.
+- **Gleitzeitkonto:** Summe der Buchungen im Gleitzeitjournal einschließlich späterer Korrekturen.
+
+Laufende Intervalle werden auf dem Dashboard live dargestellt. Sie werden erst beim Tagesabschluss in das abgeschlossene Tageskonto übernommen. Die Berechnung verwendet die konfigurierte Zeitzone und berücksichtigt lokale Tagesgrenzen einschließlich Sommer- und Winterzeit.
+
+## Einstellungen und Stammdaten
+
+### Darstellung
+
+Unter **Einstellungen → Darstellung** wählst du:
+- Dunkel
+- Hell
+- Systemeinstellung
+
+Die Auswahl wird lokal in diesem Browser gespeichert. Sie ist geräte- bzw. browserbezogen und nicht Teil des Benutzerprofils.
+
+### Datenexport
+
+Unter **Einstellungen → Datenschutz und Datenexport** kannst du **Meine Daten exportieren (JSON)** aufrufen. Der Export enthält die deinem Konto zugeordneten Profildaten, Arbeitszeitmodelle, Arbeitstage, Zeitbuchungen, Abwesenheiten, Berufsschulvorlagen und -tage, Journalbuchungen sowie Audit-Ereignisse.
+
+Der Export ist ein Datenabzug und keine vollständige Server-Sicherung. Für eine vollständige Kontolöschung muss derzeit der Serverbetreiber kontaktiert werden; eine selbstständige Kontolöschung ist noch nicht implementiert.
+
+### Software aktualisieren
+
+Der Bereich **Software-Updates** zeigt den dafür vorgesehenen Befehl. Das Update wird auf dem Server im Projektverzeichnis ausgeführt:
+
+```bash
+bash scripts/update.sh
+```
+
+Der Ablauf prüft den Git-Stand, erstellt vor der Aktualisierung ein verschlüsseltes PostgreSQL-Backup, übernimmt neue Commits per Fast-Forward, baut den App-Container neu und prüft den Health-Endpunkt. Die Anwendung selbst führt das Update nicht aus und erhält keinen Zugriff auf den Docker-Socket.
+
+Details, Voraussetzungen und Rückfallverhalten stehen in der [Installationsanleitung](installation.md#updates-installieren).
+
+## Sicherheit und Anmeldung
+
+Unter **Sicherheit** findest du folgende Möglichkeiten:
+
+### Passkeys
+
+Passkeys ermöglichen eine Anmeldung beispielsweise mit Face ID, Touch ID, Windows Hello oder einem FIDO2-Sicherheitsschlüssel. Du kannst registrierte Passkeys hinzufügen und einzeln entfernen.
+
+Passkeys benötigen einen geeigneten Browser und einen sicheren Ursprung (HTTPS). Für lokale Tests ist `localhost` eine Browser-Ausnahme.
+
+### Authenticator-App (TOTP)
+
+Du kannst eine kompatible Authenticator-App verbinden. Zeitlotse zeigt dazu einen QR-Code und Recovery-Codes an. Scanne den QR-Code mit deiner Authenticator-App und bestätige die Einrichtung mit einem aktuellen sechsstelligen Code.
+
+Behandle QR-Code und Recovery-Codes vertraulich. Speichere die Recovery-Codes sicher und getrennt vom Gerät, das du zur Anmeldung verwendest.
+
+### E-Mail-Einmalcodes
+
+Alternativ kann E-Mail-MFA aktiviert werden. Dazu müssen SMTP und eine bestätigte E-Mail-Adresse funktionieren. Bei der Anmeldung forderst du den Code gegebenenfalls erneut an. Der Code ist nur kurz gültig.
+
+### MFA deaktivieren
+
+Für das Deaktivieren der Zwei-Faktor-Authentifizierung wird das aktuelle Passwort verlangt. Bewahre alternative Anmeldemöglichkeiten auf, bevor du eine MFA-Methode entfernst oder deaktivierst.
+
+## Offline-Nutzung und PWA
+
+Zeitlotse bringt ein Web-App-Manifest und einen Service Worker mit. Nach Bereitstellung über HTTPS kann die Anwendung auf unterstützten Geräten zum Startbildschirm hinzugefügt werden.
+
+Die Offline-Funktion ist gezielt begrenzt:
+- Kommen, Gehen und Pausenaktionen können bei fehlender Verbindung lokal im Browser vorgemerkt werden.
+- Jede Aktion besitzt einen eindeutigen Schlüssel, damit eine erneute Übertragung nicht versehentlich dieselbe Buchung doppelt anlegt.
+- Sobald die Verbindung zurückkehrt, versucht Zeitlotse die Warteschlange zu synchronisieren.
+- Unterstützt der Browser Background Sync, kann die Synchronisierung im Hintergrund angestoßen werden. Andernfalls erfolgt sie beim erneuten Öffnen der App bzw. bei wiederhergestellter Verbindung.
+- Wenn der Server eine Buchung ablehnt oder die Anmeldung fehlt, bleibt sie zur Prüfung in der Warteschlange.
+
+**Offline bedeutet nicht, dass die gesamte Anwendung offline verfügbar ist.** Auswertungen, Einstellungen und Datenbankänderungen benötigen eine Serververbindung. Melde dich nach einer Offline-Phase wieder an und prüfe, ob alle vorgemerkten Buchungen synchronisiert wurden.
+
+### Als App installieren
+
+- **iPhone/iPad:** Zeitlotse in Safari über eine HTTPS-Adresse öffnen → Teilen → **Zum Home-Bildschirm**.
+- **Android:** Browsermenü öffnen → **App installieren** bzw. **Zum Startbildschirm hinzufügen**.
+- **Desktop:** Installationssymbol in der Adressleiste oder das Browsermenü verwenden, sofern der Browser die Installation anbietet.
+
+Die Installation auf dem Gerät ersetzt keine Serverinstallation. Der Dienst und die Datenbank müssen weiterhin auf dem Server laufen.
+
+## Fehlerbehebung
+
+Für Betreiber: zuerst im Projektverzeichnis den Zustand und die Logs prüfen:
+
+```bash
+docker compose ps
+docker compose logs --tail=200 app
+docker compose logs --tail=200 db
+curl -i http://127.0.0.1:3180/api/health
+```
+
+Wenn du einen anderen `APP_PORT` verwendest, ersetze `3180` durch diesen Port. Die vollständige serverseitige Fehlerbehebung steht auch in der [Installationsanleitung](installation.md#fehlerbehebung).
+
+### „Datenbank ist noch nicht bereit“ oder Health-Check meldet `degraded`
+
+1. Prüfe `docker compose ps` und die Datenbank-Logs.
+2. Warte, bis PostgreSQL den Status `healthy` meldet.
+3. Prüfe, ob die Werte für `POSTGRES_DB`, `POSTGRES_USER` und `POSTGRES_PASSWORD` in `.env` noch zu dem bereits initialisierten Datenbank-Volume passen.
+4. Starte die Anwendung nach Behebung mit `docker compose up -d` neu.
+
+Änderungen an `POSTGRES_PASSWORD` in `.env` ändern nicht automatisch das Passwort eines bestehenden PostgreSQL-Volumes.
+
+### Registrierung lässt sich nicht starten oder SMTP-Hinweis erscheint
+
+Registrierung und E-Mail-Bestätigung benötigen funktionierende SMTP-Zugangsdaten. Prüfe `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` und `SMTP_FROM` in `.env`. Danach:
+
+```bash
+docker compose up -d
+docker compose logs --tail=100 app
+```
+
+Kontrolliere außerdem Spam-/Junk-Ordner und die SMTP-Vorgaben deines Mailanbieters. Zeitlotse kann ohne SMTP keine Verifizierungs- oder Passwort-Reset-E-Mail versenden.
+
+### „Für das erste Benutzerkonto wird der einmalige Installationscode benötigt“
+
+Verwende den Installationscode, den `install.sh` nach dem ersten Start im Terminal ausgibt. Falls die Ausgabe nicht mehr verfügbar ist, lies den Wert von `BOOTSTRAP_TOKEN` direkt auf dem Server aus der geschützten Datei `.env`. Gib ihn nicht weiter. Sobald das erste Konto existiert, wird dieser Code nicht mehr für Registrierungen verwendet.
+
+### Anmeldung funktioniert, Passkey oder MFA aber nicht
+
+- Für Passkeys muss `BETTER_AUTH_URL` genau zur verwendeten Origin passen (Schema, Host und Port).
+- `WEBAUTHN_RP_ID` muss der Domainname sein, nicht die vollständige URL. Beispiel: `zeit.example.de`.
+- Passkeys benötigen HTTPS; `localhost` ist für lokale Tests ausgenommen.
+- TOTP-Codes müssen aktuell sein. Prüfe die Uhrzeit des Mobilgeräts.
+- E-Mail-MFA benötigt SMTP und eine bestätigte E-Mail-Adresse.
+- Verwende bei Verlust des zweiten Faktors einen vorher gesicherten Recovery-Code.
+
+Änderungen in `.env` werden erst nach einem Neustart der Container wirksam.
+
+### API antwortet mit „Ungültiger Request-Ursprung“ (HTTP 403)
+
+Der Browser-Origin wird nicht als vertrauenswürdig erkannt. Setze `BETTER_AUTH_URL` auf die exakte öffentliche Origin, z. B. `https://zeit.example.de`. Zusätzliche Origins können kommasepariert in `TRUSTED_ORIGINS` stehen. Keine Pfade oder Zugangsdaten eintragen, sondern nur Origins mit Schema und Host. Danach `docker compose up -d` ausführen.
+
+### Offline-Buchungen bleiben offen
+
+Stelle eine Internetverbindung her, öffne Zeitlotse erneut und melde dich bei Bedarf wieder an. Warte auf die Synchronisationsmeldung und kontrolliere anschließend den Buchungsverlauf. Eine vom Server abgelehnte Buchung wird nicht stillschweigend verworfen. Prüfe die Fehlermeldung; bei zeitlichen Überschneidungen oder falscher Reihenfolge muss der Eintrag manuell geklärt werden.
+
+### Tagesabschluss wird abgelehnt
+
+Prüfe, ob noch eine Arbeits- oder Pausenbuchung offen ist. Beende zuerst die Arbeitszeit und alle Pausen. Ein bereits abgeschlossener Tag kann nicht erneut abgeschlossen werden. Wenn du einen abgeschlossenen Tag berichtigen musst, nutze **Auswertungen → Korrigieren**.
+
+### Manuelle Zeitbuchung wird abgelehnt
+
+Prüfe:
+- Der Arbeitstag ist noch offen.
+- Das Ende liegt nach dem Beginn und nicht in der Zukunft.
+- Beide Zeitpunkte liegen auf vollen Minuten.
+- Arbeitszeiten überschneiden sich nicht.
+- Eine Pause liegt vollständig innerhalb einer vorhandenen Arbeitszeit.
+- Eine Begründung mit mindestens fünf Zeichen ist eingetragen.
+
+### Berufsschul- oder Abwesenheitseintrag wird abgelehnt
+
+Prüfe, ob für dasselbe Datum bereits eine kollidierende Abwesenheit oder Berufsschule erfasst ist. Ein Zeitraum muss chronologisch korrekt sein. Bereits abgeschlossene Tage können nicht mehr über diese Verwaltungsbereiche verändert werden; verwende bei Bedarf eine Journal-Korrektur.
+
+### Gleitzeitsaldo weicht von deiner Erwartung ab
+
+Kontrolliere zuerst das am jeweiligen Tag gültige Arbeitszeitmodell, die Zeitzone, Pausen, Abwesenheits- und Schul-Gutschriften sowie den Status des Tages. Laufende Zeiten sind noch nicht endgültig in das Journal übernommen. Öffne nach dem Tagesabschluss das Journal und vergleiche Ist, Soll und Journal-Saldo.
+
+### Update bricht ab
+
+Das Update-Skript verlangt:
+- den ursprünglichen Checkout des Repositorys,
+- den Branch `main`,
+- ein sauberes Arbeitsverzeichnis ohne lokale Änderungen,
+- Zugriff auf GitHub sowie Docker Compose v2.
+
+Lies die ausgegebene Fehlermeldung. Das Skript erstellt vor dem Update ein verschlüsseltes Datenbank-Backup. Bei Build- oder Health-Fehlern setzt es den Anwendungscode auf den vorherigen Commit zurück. Bereits ausgeführte Datenbankmigrationen werden dabei nicht automatisch zurückgesetzt. Sichere Logs und Backup, bevor du weitere Änderungen ausführst.
+
+### Backup kann nicht entschlüsselt oder wiederhergestellt werden
+
+Prüfe, ob die richtige `BACKUP_ENCRYPTION_PASSPHRASE` aus der gesicherten `.env` verwendet wird und ob die Datei vollständig übertragen wurde. Die Passphrase ist nicht aus der Backup-Datei rekonstruierbar. Ohne sie kann das verschlüsselte Backup nicht entschlüsselt werden. Vor einem Restore immer ein aktuelles Backup erstellen; die Wiederherstellung kann den aktuellen Datenbankbestand überschreiben.
+
+## Bekannte Grenzen und nicht implementierte Funktionen
+
+- Es gibt derzeit keine selbstständige Kontolöschung in der Benutzeroberfläche.
+- Es gibt keine allgemeine Benutzer- oder Rollenadministration für Betreiber in der Anwendung.
+- Manuelle Zeitbuchungen und Stammdatenänderungen sind nach Tagesabschluss gesperrt; vorgesehen ist dann nur eine Journal-Korrektur des Saldos.
+- Offline werden Zeitaktionen gepuffert, nicht sämtliche Bereiche der Anwendung.
+- Der JSON-Export ist kein vollständiges Datenbank- oder Server-Backup.
+- Verschlüsselte Datenbank-Backups schützen nicht automatisch die aktive Datenbank auf dem Server. Für Verschlüsselung ruhender Daten ist zusätzlich ein geeignet verschlüsseltes Host-Dateisystem erforderlich.
+- Eine technische Trennung der Benutzerkonten bedeutet nicht automatisch DSGVO-Konformität. Betreiber müssen Datenschutzinformationen, Rechtsgrundlagen, Aufbewahrung, Löschung, Hosting und E-Mail-Dienstleister selbst prüfen und vervollständigen.
+
+---
+
+## Für Betreiber: weitere Dokumente
+
+| Dokument | Inhalt |
+|---|---|
+| [Installationsanleitung](installation.md) | Debian-Installation, Erstkonto, SMTP, Domain, Betrieb, Updates, Backup und Restore |
+| [Architektur und Sicherheit](architecture.md) | Systemaufbau, Datenflüsse und Sicherheitsmaßnahmen |
+| [Abhängigkeiten](dependencies.md) | Laufzeitpakete, Entwicklungswerkzeuge und externe Systemvoraussetzungen |
+| [Domänenmodell](domain-model.md) | Fachliche Datenobjekte und Berechnungsregeln |
+| [Datenbankmigrationen](../database/migrations/README.md) | Regeln für Schemaänderungen und Migrationen |
+| [Roadmap](roadmap.md) | Geplante und noch offene Arbeiten |
