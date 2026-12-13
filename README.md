@@ -92,5 +92,5 @@ Die Anwendung bindet standardmäßig ausschließlich an `127.0.0.1:3180`. Domain
 <div align="center">
 <img src="public/favicon.svg" width="22" alt="Zeitlotse"><br>
 **Zeitlotse** · Deine Zeit. Dein Überblick.<br>
-<sub>Privates Projekt · Entwicklung auf Main</sub>
+<sub>Öffentliches Projekt · Entwicklung auf Main</sub>
 </div>
