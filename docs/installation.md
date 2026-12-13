@@ -213,7 +213,7 @@ bash scripts/backup.sh
 bash scripts/restore.sh backups/zeitlotse-JJJJMMDDTHHMMSSZ.dump.gpg
 ```
 
-Das Restore-Skript zeigt eine Warnung und verlangt die ausdrückliche Eingabe von `RESTORE`. Es verwendet `pg_restore --clean --if-exists`, um Datenbankobjekte aus dem gewählten Backup wiederherzustellen. Die Anwendung sollte währenddessen nicht aktiv verwendet werden. Nach der Wiederherstellung App-Logs, Health-Endpunkt und Datenbestand kontrollieren.
+Das Restore-Skript zeigt eine Warnung und verlangt die ausdrückliche Eingabe von `RESTORE`. Es entschlüsselt das Backup bei Bedarf temporär, prüft zuerst, ob es ein lesbares PostgreSQL-Archiv ist, und verändert die Datenbank nicht, wenn diese Prüfung fehlschlägt. Wenn der App-Container läuft, stoppt das Skript ihn vor der Wiederherstellung und startet ihn nach erfolgreichem Restore wieder. Schlägt die Wiederherstellung fehl, bleibt die App absichtlich gestoppt, damit keine Anwendung auf einem möglicherweise unvollständigen Datenbestand arbeitet. Nach dem Restore App-Logs, Health-Endpunkt und Datenbestand kontrollieren.
 
 ## 11. Domain, HTTPS und Reverse Proxy (später)
 
