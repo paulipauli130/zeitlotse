@@ -111,7 +111,7 @@ append_env_default SMTP_PORT "587"
 append_env_default SMTP_SECURE "false"
 append_env_default SMTP_USER ""
 append_env_default SMTP_PASSWORD ""
-append_env_default SMTP_FROM "Zeitlotse <noreply@paulbuettner.de>"
+append_env_default SMTP_FROM "Zeitlotse <noreply@example.invalid>"
 append_env_default ALLOW_REGISTRATION "false"
 if ! grep -q '^BACKUP_ENCRYPTION_PASSPHRASE=.' .env; then
   printf 'BACKUP_ENCRYPTION_PASSPHRASE=%s\n' "$(openssl rand -hex 32)" >> .env
