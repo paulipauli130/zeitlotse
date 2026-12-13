@@ -2,14 +2,19 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ThemeSettings } from "@/components/theme-settings";
+import { zonedDateTimeToIso } from "@/domain/time/zoned-date-time";
 
 type Profile = { name: string; email: string; timezone: string };
 type Schedule = { id: string; name: string; valid_from: string; valid_until: string | null };
 type RecordItem = { id: string; starts_on?: string; ends_on?: string; local_date?: string; valid_from?: string; valid_until?: string | null; absence_type?: string; status?: string; weekday?: number };
 
-function todayLocalDate() {
-  const now = new Date();
-  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+function todayLocalDate(timeZone = "Europe/Berlin") {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 async function send(path: string, method: string, body?: unknown) {
@@ -27,11 +32,12 @@ export function SettingsClient() {
   const [templates, setTemplates] = useState<RecordItem[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [schedule, setSchedule] = useState({ name: "Arbeitszeitmodell", validFrom: todayLocalDate(), validUntil: "", mondayMinutes: 480, tuesdayMinutes: 480, wednesdayMinutes: 480, thursdayMinutes: 480, fridayMinutes: 480, saturdayMinutes: 0, sundayMinutes: 0 });
-  const [absence, setAbsence] = useState({ absenceType: "vacation", startsOn: todayLocalDate(), endsOn: todayLocalDate() });
-  const [school, setSchool] = useState({ localDate: todayLocalDate(), status: "attended", creditMinutes: 480 });
-  const [template, setTemplate] = useState({ weekday: 1, validFrom: todayLocalDate(), creditMinutes: 480 });
-  const [generation, setGeneration] = useState({ startsOn: todayLocalDate(), endsOn: todayLocalDate() });
+  const [todayAtMount] = useState(() => todayLocalDate());
+  const [schedule, setSchedule] = useState({ name: "Arbeitszeitmodell", validFrom: todayAtMount, validUntil: "", mondayMinutes: 480, tuesdayMinutes: 480, wednesdayMinutes: 480, thursdayMinutes: 480, fridayMinutes: 480, saturdayMinutes: 0, sundayMinutes: 0 });
+  const [absence, setAbsence] = useState({ absenceType: "vacation", startsOn: todayAtMount, endsOn: todayAtMount });
+  const [school, setSchool] = useState({ localDate: todayAtMount, status: "attended", creditMinutes: 480 });
+  const [template, setTemplate] = useState({ weekday: 1, validFrom: todayAtMount, creditMinutes: 480 });
+  const [generation, setGeneration] = useState({ startsOn: todayAtMount, endsOn: todayAtMount });
   const [manual, setManual] = useState({ entryType: "work", startsAt: "", endsAt: "", reason: "" });
 
   const load = useCallback(async () => {
@@ -42,8 +48,28 @@ export function SettingsClient() {
       fetch("/api/v1/school-days").then((r) => r.json()),
       fetch("/api/v1/school-templates").then((r) => r.json()),
     ]);
-    setProfile(p as Profile); setSchedules(s as Schedule[]); setAbsences(a as RecordItem[]); setSchoolDays(sd as RecordItem[]); setTemplates(t as RecordItem[]);
-  }, []);
+    const nextProfile = p as Profile;
+    const accountToday = todayLocalDate(nextProfile?.timezone || "Europe/Berlin");
+    setProfile(nextProfile); setSchedules(s as Schedule[]); setAbsences(a as RecordItem[]); setSchoolDays(sd as RecordItem[]); setTemplates(t as RecordItem[]);
+
+    // Defaults are initialized before the profile request completes. Rebase only
+    // untouched defaults when the account timezone differs from the browser default.
+    if (accountToday !== todayAtMount) {
+      setSchedule((old) => ({ ...old, validFrom: old.validFrom === todayAtMount ? accountToday : old.validFrom }));
+      setAbsence((old) => ({
+        ...old,
+        startsOn: old.startsOn === todayAtMount ? accountToday : old.startsOn,
+        endsOn: old.endsOn === todayAtMount ? accountToday : old.endsOn,
+      }));
+      setSchool((old) => ({ ...old, localDate: old.localDate === todayAtMount ? accountToday : old.localDate }));
+      setTemplate((old) => ({ ...old, validFrom: old.validFrom === todayAtMount ? accountToday : old.validFrom }));
+      setGeneration((old) => ({
+        ...old,
+        startsOn: old.startsOn === todayAtMount ? accountToday : old.startsOn,
+        endsOn: old.endsOn === todayAtMount ? accountToday : old.endsOn,
+      }));
+    }
+  }, [todayAtMount]);
   useEffect(() => { void Promise.resolve().then(() => load()).catch((e: unknown) => setMessage(e instanceof Error ? e.message : "Laden fehlgeschlagen.")); }, [load]);
 
   async function run(task: () => Promise<unknown>) {
@@ -80,14 +106,14 @@ export function SettingsClient() {
       </section>
       <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
         <h2 className="text-lg font-bold">Manuelle Zeitbuchung</h2>
-        <p className="mt-1 text-sm text-[var(--muted)]">Für vergessene oder nachzutragende Zeiten an noch offenen Arbeitstagen. Abgeschlossene Tage bleiben unveränderlich; dort verwendest du die Gleitzeitkorrektur in den Auswertungen.</p>
+        <p className="mt-1 text-sm text-[var(--muted)]">Für vergessene oder nachzutragende Zeiten an noch offenen Arbeitstagen. Beginn und Ende werden in deiner Zeitlotse-Zeitzone ({profile?.timezone || "Europe/Berlin"}) interpretiert, unabhängig von der Zeitzone deines Geräts. Abgeschlossene Tage bleiben unveränderlich; dort verwendest du die Gleitzeitkorrektur in den Auswertungen.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="text-sm">Art<select value={manual.entryType} onChange={(e)=>setManual({...manual,entryType:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"><option value="work">Arbeitszeit</option><option value="break">Pause</option></select></label>
           <label className="text-sm">Begründung<input required minLength={5} value={manual.reason} onChange={(e)=>setManual({...manual,reason:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
-          <label className="text-sm">Beginn<input type="datetime-local" step="60" value={manual.startsAt} onChange={(e)=>setManual({...manual,startsAt:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
-          <label className="text-sm">Ende<input type="datetime-local" step="60" value={manual.endsAt} onChange={(e)=>setManual({...manual,endsAt:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
+          <label className="text-sm">Beginn ({profile?.timezone || "Europe/Berlin"})<input type="datetime-local" step="60" value={manual.startsAt} onChange={(e)=>setManual({...manual,startsAt:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
+          <label className="text-sm">Ende ({profile?.timezone || "Europe/Berlin"})<input type="datetime-local" step="60" value={manual.endsAt} onChange={(e)=>setManual({...manual,endsAt:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
         </div>
-        <button disabled={busy || !manual.startsAt || !manual.endsAt || manual.reason.trim().length<5} onClick={() => void run(() => send("/api/v1/time-entries/manual","POST",{entryType:manual.entryType,startsAt:new Date(manual.startsAt).toISOString(),endsAt:new Date(manual.endsAt).toISOString(),reason:manual.reason,idempotencyKey:crypto.randomUUID()}))} className="mt-4 rounded-xl border border-[var(--line)] px-4 py-3 font-semibold disabled:opacity-50">Manuelle Buchung speichern</button>
+        <button disabled={busy || !manual.startsAt || !manual.endsAt || manual.reason.trim().length<5} onClick={() => void run(() => send("/api/v1/time-entries/manual","POST",{entryType:manual.entryType,startsAt:zonedDateTimeToIso(manual.startsAt,profile?.timezone || "Europe/Berlin"),endsAt:zonedDateTimeToIso(manual.endsAt,profile?.timezone || "Europe/Berlin"),reason:manual.reason,idempotencyKey:crypto.randomUUID()}))} className="mt-4 rounded-xl border border-[var(--line)] px-4 py-3 font-semibold disabled:opacity-50">Manuelle Buchung speichern</button>
       </section>
       <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
         <h2 className="text-lg font-bold">Abwesenheiten</h2>
