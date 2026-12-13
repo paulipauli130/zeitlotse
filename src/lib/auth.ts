@@ -90,6 +90,9 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendVerificationEmail: async ({ user, url }) => {
+      // The first admin proves host possession with the one-time setup key.
+      // SMTP can be configured later through the admin web interface.
+      if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) return;
       await sendMail(
         user.email,
         "Zeitlotse – E-Mail-Adresse bestätigen",
@@ -129,11 +132,9 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-up/email") return;
-      if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
-        throw new APIError("BAD_REQUEST", { message: "Registrierung ist erst nach vollständiger SMTP-Konfiguration möglich, damit die E-Mail-Adresse bestätigt werden kann." });
-      }
       const supplied = ctx.headers?.get("x-zeitlotse-bootstrap") ?? null;
       const tokenHash = supplied ? createHash("sha256").update(supplied).digest("hex") : "";
+      const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
 
       if (tokenHash) {
         const client = await pool.connect();
@@ -158,6 +159,9 @@ export const auth = betterAuth({
       const result = await pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized");
       if (!result.rows[0]?.initialized) {
         throw new APIError("FORBIDDEN", { message: "Das erste Benutzerkonto muss über den einmaligen Admin-Einrichtungsschlüssel angelegt werden." });
+      }
+      if (!smtpConfigured) {
+        throw new APIError("BAD_REQUEST", { message: "Die Registrierung ist derzeit nicht verfügbar, da kein SMTP-Dienst konfiguriert ist." });
       }
       const settings = await pool.query("SELECT value FROM app_settings WHERE key = 'registration_enabled'");
       if (settings.rows[0]?.value !== "true") {
@@ -187,7 +191,10 @@ export const auth = betterAuth({
               [user.id, createHash("sha256").update(process.env.BOOTSTRAP_TOKEN || "").digest("hex")],
             );
             if (consumed.rowCount) {
-              await client.query("UPDATE app_users SET role = 'admin' WHERE id = $1", [user.id]);
+              await client.query(
+                "UPDATE app_users SET role = 'admin', email_verified = CASE WHEN $2::boolean THEN email_verified ELSE true END WHERE id = $1",
+                [user.id, Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD)],
+              );
             }
             await client.query("COMMIT");
           } catch (error) {
