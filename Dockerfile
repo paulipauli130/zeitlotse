@@ -30,4 +30,4 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 USER nextjs
 EXPOSE 3000
-CMD ["sh", "-c", "node scripts/migrate.mjs && node scripts/start.mjs"]
+CMD ["sh", "-c", "node scripts/migrate.mjs && exec node scripts/start.mjs"]
