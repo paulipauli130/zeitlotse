@@ -91,6 +91,9 @@ if ! grep -q '^BOOTSTRAP_TOKEN=.' .env; then
   ADMIN_SETUP_KEY="$(openssl rand -hex 32)"
   printf '\nBOOTSTRAP_TOKEN=%s\n' "$ADMIN_SETUP_KEY" >> .env
   ADMIN_SETUP_KEY_CREATED=1
+else
+  # Read only the hex token value; never source the .env file as shell code.
+  ADMIN_SETUP_KEY="$(awk -F= '$1 == "BOOTSTRAP_TOKEN" { print $2; exit }' .env)"
 fi
 
 append_env_default() {
@@ -140,6 +143,9 @@ INSERT INTO installation_bootstrap (id, token_hash)
 VALUES (1, '$ADMIN_SETUP_KEY_HASH')
 ON CONFLICT (id) DO NOTHING;
 SQL
+      BOOTSTRAP_STATUS="$(docker compose exec -T db sh -c 'psql -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT CASE WHEN EXISTS (SELECT 1 FROM app_users) THEN '\''complete'\'' WHEN EXISTS (SELECT 1 FROM installation_bootstrap WHERE id = 1 AND consumed_at IS NULL) THEN '\''ready'\'' ELSE '\''complete'\'' END"')"
+    else
+      BOOTSTRAP_STATUS="complete"
     fi
     printf 'Lokaler Status: http://127.0.0.1:%s/api/health\n' "$APP_PORT_VALUE"
     printf 'App-Port: %s (nur an localhost gebunden)\n' "$APP_PORT_VALUE"
@@ -147,16 +153,17 @@ SQL
     printf 'Updates: bash scripts/update.sh\n'
     printf 'Status: docker compose ps\n'
     printf 'Stoppen: docker compose down (Datenbank-Volume bleibt erhalten)\n'
-    if [[ "$ADMIN_SETUP_KEY_CREATED" -eq 1 ]]; then
+    if [[ "$BOOTSTRAP_STATUS" == "ready" ]]; then
       printf '\n============================================================\n'
       printf ' EINMALIGER ADMIN-EINRICHTUNGSSCHLÜSSEL\n'
       printf ' Kopiere ihn jetzt und bewahre ihn sicher auf.\n'
-      printf ' Er wird nur beim ersten Konto akzeptiert und danach\n'
-      printf ' automatisch ungültig. Eine erneute Anzeige ist nicht möglich.\n'
+      printf ' Er kann genau einmal für das erste Admin-Konto\n'
+      printf ' verwendet werden. Vor der Einlösung wird er erneut angezeigt.\n'
       printf '\n %s\n' "$ADMIN_SETUP_KEY"
       printf '============================================================\n'
+      printf 'Ersteinrichtung: http://127.0.0.1:%s/setup\n' "$APP_PORT_VALUE"
     else
-      printf '\nHinweis: Ein vorhandener Bootstrap-Schlüssel wird aus Sicherheitsgründen nicht erneut angezeigt.\n'
+      printf '\nDie Ersteinrichtung ist bereits abgeschlossen; es wird kein Setup-Schlüssel ausgegeben.\n'
     fi
     if ! grep -q '^SMTP_HOST=.' .env || ! grep -q '^SMTP_USER=.' .env || ! grep -q '^SMTP_PASSWORD=.' .env; then
       printf 'Hinweis: SMTP ist noch nicht konfiguriert. Trage SMTP_HOST, SMTP_USER und SMTP_PASSWORD in .env ein und starte mit docker compose up -d neu.\n'
