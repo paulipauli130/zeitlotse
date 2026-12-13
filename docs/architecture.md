@@ -5,13 +5,13 @@ Modularer Next.js-Monolith mit klar getrennten Schichten:
 1. Presentation: responsive React-Oberfläche, mobile-first, installierbare PWA.
 2. Application: Use Cases für Kommen, Gehen, Pause, Tagesabschluss, Korrektur und Abwesenheit.
 3. Domain: reine TypeScript-Fachlogik ohne Framework- oder Datenbankabhängigkeiten.
-4. Infrastructure: PostgreSQL/Drizzle, Auth.js, Benachrichtigungen und Synchronisation.
+4. Infrastructure: PostgreSQL mit Drizzle und gezielten `pg`-Abfragen, Better Auth, SMTP und Offline-Synchronisation.
 
 UI und API duplizieren keine Berechnungsregeln. Zeitberechnungen laufen über dieselben Domain-Services.
 
 ## Vorgesehener Stack
 - Next.js, TypeScript und React
-- Tailwind CSS und shadcn/ui
+- Tailwind CSS und projektspezifische React-Komponenten
 - PostgreSQL und Drizzle ORM
 - Better Auth für Authentifizierung, Sessions, E-Mail-OTP, TOTP und Passkeys/WebAuthn
 - Zod für Eingabevalidierung
@@ -44,14 +44,15 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 ## Sicherheit
 - Argon2id für lokale Passwort-Hashes (64 MiB Speicher, drei Iterationen, vier Lanes).
 - Mehrfaktor-Authentifizierung (MFA) mit einzeln verwaltbaren Faktoren: E-Mail-OTP, Passkeys/WebAuthn und TOTP-Authenticator-Apps (RFC 6238, kompatibel mit Google Authenticator).
-- E-Mail-OTP: verifizierte E-Mail-Adresse, kurze Ablaufzeit, Einmalverwendung, Hashing, Zweckbindung, begrenzte Fehlversuche, Rate-Limits und sichere SMTP-Zustellung.
+- E-Mail-OTP: verifizierte E-Mail-Adresse, kurze Ablaufzeit, Einmalverwendung, verschlüsselte Speicherung des Codes, begrenzte Fehlversuche, Account-Lockout und Rate-Limits.
 - SMTP-Konfiguration ausschließlich über Secrets/Umgebungsvariablen; Absenderadresse `noreply@paulbuettner.de`. Die Mailbox-Adresse allein ist keine SMTP-Konfiguration.
 - Passkeys: serverseitig validierte WebAuthn-Challenges mit Origin-/RP-ID-Prüfung, User Verification und Einmalverwendung; nur Credential Public Key und Metadaten speichern.
-- TOTP-Secrets nach Enrollment-Verifikation verschlüsselt speichern; Verschlüsselungsschlüssel außerhalb der Datenbank über Deployment-Secret.
-- Gehashte, einmalig verwendbare Recovery-Codes; Faktoränderungen und MFA-Deaktivierung nur nach Re-Authentifizierung.
-- MFA-Events auditieren; keine MFA-Bypass- oder Recovery-Schwachstelle.
+- TOTP-Secrets nach Enrollment-Verifikation verschlüsselt speichern; Better Auth verwendet dafür das Auth-Secret.
+- E-Mail-OTP-Codes und Recovery-Codes werden mit dem Auth-Secret verschlüsselt in PostgreSQL abgelegt. Verifikationskennungen (u. a. Passwort-Reset- und MFA-Challenge-IDs) werden vor der Speicherung gehasht.
+- Einmalig verwendbare Recovery-Codes; Better Auth speichert diese verschlüsselt, nicht als Passwort-Hashes. Änderungen und Deaktivierung von MFA verlangen bei Konten mit Passwort eine erneute Passwortprüfung.
+- Die Anwendung besitzt Audit-Ereignisse für fachliche Datenänderungen. Eine vollständige Auditierung sämtlicher Better-Auth-MFA-Faktoränderungen ist derzeit noch nicht durchgängig implementiert und bleibt eine offene Härtungsaufgabe.
 - Sichere HttpOnly-, Secure- und SameSite-Cookies für Sessions.
-- CSRF-Schutz für cookie-authentifizierte schreibende Requests.
+- CSRF-Schutz für cookie-authentifizierte schreibende Requests über Origin-Prüfung; Anfragen ohne Origin werden nur bei explizitem `Sec-Fetch-Site: same-origin` akzeptiert.
 - Rate-Limits und Brute-Force-Schutz für Login und sensible Endpunkte.
 - Serverseitige Zod-Validierung; Clientdaten gelten nie als vertrauenswürdig.
 - Audit Events für relevante Änderungen.
@@ -61,7 +62,7 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Regelmäßige PostgreSQL-Backups und überprüfte Restore-Tests.
 
 ## PWA und Offline
-- Offline-Erfassung wird lokal als ausstehende Operation gespeichert.
+- Offline-Erfassung wird lokal als ausstehende Operation gespeichert und an die angemeldete Benutzer-ID gebunden. Der Service Worker überträgt nur Einträge dieses Kontos; ältere Einträge ohne Kontozuordnung werden nicht automatisch synchronisiert.
 - Jede Operation besitzt eine stabile UUID/Idempotency Key.
 - Synchronisation ist wiederholbar und serverseitig idempotent.
 - Konflikte werden sichtbar gemacht und nicht stillschweigend überschrieben.
