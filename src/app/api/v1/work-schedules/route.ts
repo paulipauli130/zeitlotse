@@ -22,7 +22,7 @@ export async function GET() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
   const result = await pool.query("SELECT * FROM work_schedules WHERE user_id = $1 ORDER BY valid_from DESC", [session.user.id]);
-  return NextResponse.json(result.rows, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(result.rows, { headers: { "Cache-Control": "no-store, private" } });
 }
 
 export async function POST(request: Request) {
