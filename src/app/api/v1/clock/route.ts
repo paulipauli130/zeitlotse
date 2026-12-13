@@ -4,6 +4,7 @@ import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth } from "@/lib/auth";
 import { applyClockAction, getClockSnapshot } from "@/server/clock";
+import { recordServerDiagnostic } from "@/server/diagnostics";
 
 export const runtime = "nodejs";
 const bodySchema = z.object({
@@ -45,6 +46,16 @@ export async function POST(request: Request) {
       EVENT_OUT_OF_ORDER: "Offline-Buchungen müssen in zeitlicher Reihenfolge synchronisiert werden.",
       INVALID_INTERVAL_ORDER: "Der Buchungszeitpunkt muss nach dem Beginn des laufenden Intervalls liegen.",
     };
-    return NextResponse.json({ error: messages[code] || "Buchung fehlgeschlagen." }, { status: code === "IDEMPOTENCY_CONFLICT" || code === "DAY_CLOSED" ? 409 : 400 });
+    if (messages[code]) {
+      return NextResponse.json(
+        { error: messages[code] },
+        { status: code === "IDEMPOTENCY_CONFLICT" || code === "DAY_CLOSED" ? 409 : 400 },
+      );
+    }
+    const requestId = recordServerDiagnostic(session.user.id, request, error);
+    return NextResponse.json(
+      { error: "Buchung konnte aufgrund eines Serverfehlers nicht verarbeitet werden.", requestId },
+      { status: 500, headers: { "Cache-Control": "no-store, private", "X-Request-ID": requestId } },
+    );
   }
 }
