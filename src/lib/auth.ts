@@ -6,7 +6,7 @@ import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { timingSafeEqual } from "node:crypto";
-import { PostgresDialect } from "kysely";
+import { CamelCasePlugin, Kysely, PostgresDialect } from "kysely";
 import { pool } from "@/lib/db-pool";
 import { getRuntimeSmtpConfig } from "@/server/admin-settings";
 
@@ -17,6 +17,11 @@ if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 32) {
 }
 
 export { pool };
+
+const kysely = new Kysely({
+  dialect: new PostgresDialect({ pool }),
+  plugins: [new CamelCasePlugin()],
+});
 
 async function sendMail(to: string, subject: string, text: string, html: string) {
   const smtp = await getRuntimeSmtpConfig();
@@ -48,7 +53,7 @@ export const auth = betterAuth({
   secret: process.env.AUTH_SECRET,
   trustedOrigins,
   database: {
-    dialect: new PostgresDialect({ pool }),
+    db: kysely,
     type: "postgres",
     casing: "snake",
   },
