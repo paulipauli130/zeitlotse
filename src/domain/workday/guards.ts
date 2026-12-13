@@ -15,8 +15,9 @@ export function assertWorkdayHasCloseEvidence(
   localDate: string,
   today: string,
   hasEvidence: boolean,
+  targetMinutes: number,
 ): void {
-  if (localDate === today && !hasEvidence) {
+  if (localDate === today && targetMinutes > 0 && !hasEvidence) {
     throw new Error("DAY_NOT_STARTED");
   }
 }
