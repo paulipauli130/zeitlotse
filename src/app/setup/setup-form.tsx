@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
 
 export function SetupForm() {
   const router = useRouter();
@@ -27,15 +26,27 @@ export function SetupForm() {
     event.preventDefault();
     setBusy(true);
     setMessage("");
-    const result = await authClient.signUp.email(
-      { name, email, password, fetchOptions: { headers: { "x-zeitlotse-bootstrap": token } } },
-    );
-    setBusy(false);
-    if (result.error) {
-      setMessage(result.error.message || "Konto konnte nicht angelegt werden.");
+    let response: Response;
+    try {
+      response = await fetch("/api/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password, setupKey: token }),
+      });
+    } catch {
+      setBusy(false);
+      setMessage("Verbindung fehlgeschlagen. Bitte versuche es erneut.");
       return;
     }
-    setMessage("Konto angelegt. Bitte bestätige deine E-Mail-Adresse über den Link in deinem Postfach.");
+    const result = await response.json() as { error?: string; message?: string };
+    setBusy(false);
+    if (!response.ok) {
+      setMessage(result.error || "Admin-Konto konnte nicht angelegt werden.");
+      return;
+    }
+    setMessage(result.message || "Admin-Konto angelegt. Du kannst dich jetzt anmelden.");
+    setToken("");
+    if (!response.ok) return;
   }
 
   return (
