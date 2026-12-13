@@ -85,7 +85,7 @@ jobs:
           docker exec zeitlotse-migration-runner psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/001_initial_schema.sql
           DATABASE_URL=postgresql://postgres:ci-placeholder@localhost:55432/zeitlotse npm run db:migrate
           DATABASE_URL=postgresql://postgres:ci-placeholder@localhost:55432/zeitlotse npm run db:migrate
-          docker exec zeitlotse-migration-runner psql -At -U postgres -d zeitlotse -c "SELECT COUNT(*) = 4 FROM schema_migrations" | grep -qx t
+          docker exec zeitlotse-migration-runner psql -At -U postgres -d zeitlotse -c "SELECT COUNT(*) = 5 FROM schema_migrations" | grep -qx t
       - name: Lint
         run: npm run lint
       - name: Type check
