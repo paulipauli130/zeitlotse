@@ -46,11 +46,8 @@ export function zonedDateTimeToIso(value: string, timeZone: string): string {
     throw new RangeError("Ungültige IANA-Zeitzone.");
   }
 
-  // Fixed-point offset correction. Ambiguous fall-back times deterministically
-  // select the earlier occurrence; nonexistent spring-forward times fail closed.
-  let candidate = targetMilliseconds;
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    const parts = formatter.formatToParts(new Date(candidate));
+  const wallClockAt = (timestamp: number) => {
+    const parts = formatter.formatToParts(new Date(timestamp));
     const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
     const representedWallClock = new Date(0);
     representedWallClock.setUTCFullYear(
@@ -64,10 +61,21 @@ export function zonedDateTimeToIso(value: string, timeZone: string): string {
       Number(values.second),
       0,
     );
-    const difference = targetMilliseconds - representedWallClock.getTime();
-    if (difference === 0) return new Date(candidate).toISOString();
-    candidate += difference;
+    return representedWallClock.getTime();
+  };
+
+  // Probe offsets on both sides of daylight-saving transitions. If a wall
+  // time occurs twice, choose the earlier instant; if it never occurs, fail.
+  const candidates = new Set<number>();
+  for (const hours of [-36, -24, -12, 0, 12, 24, 36]) {
+    const probe = targetMilliseconds + hours * 60 * 60 * 1000;
+    const offset = wallClockAt(probe) - probe;
+    const candidate = targetMilliseconds - offset;
+    if (wallClockAt(candidate) === targetMilliseconds) candidates.add(candidate);
   }
 
+  if (candidates.size > 0) {
+    return new Date(Math.min(...candidates)).toISOString();
+  }
   throw new RangeError("Diese lokale Uhrzeit existiert wegen einer Zeitumstellung nicht in der gewählten Zeitzone.");
 }
