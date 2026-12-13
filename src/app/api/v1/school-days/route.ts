@@ -4,10 +4,11 @@ import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
 import { ensureWorkday } from "@/server/workdays";
+import { calendarDateSchema } from "@/lib/date-validation";
 
 export const runtime = "nodejs";
 const schema = z.object({
-  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  localDate: calendarDateSchema,
   status: z.enum(["scheduled", "attended", "cancelled"]),
   creditMinutes: z.number().int().min(0).max(1440).optional(),
   idempotencyKey: z.string().uuid(),
