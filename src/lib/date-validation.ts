@@ -1,0 +1,10 @@
+import { z } from "zod";
+
+/** Validate both the ISO date shape and that the date exists on the Gregorian calendar. */
+export const calendarDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const date = new Date(value + "T00:00:00.000Z");
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }, "Ungültiges Kalenderdatum.");
