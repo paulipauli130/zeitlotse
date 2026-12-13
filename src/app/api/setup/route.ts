@@ -64,8 +64,8 @@ export async function POST(request: Request) {
 
     await client.query(
       `INSERT INTO "account" (id, account_id, provider_id, user_id, password)
-       VALUES ($1, $2, 'credential', $1, $3)`,
-      [userId, userId, passwordHash],
+       VALUES ($1, $2, 'credential', $3, $4)`,
+      [userId, userId, userId, passwordHash],
     );
 
     await client.query(
