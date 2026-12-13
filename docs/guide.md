@@ -283,14 +283,9 @@ Wenn du einen anderen `APP_PORT` verwendest, ersetze `3180` durch diesen Port. D
 
 ### Registrierung lässt sich nicht starten oder SMTP-Hinweis erscheint
 
-Registrierung und E-Mail-Bestätigung benötigen funktionierende SMTP-Zugangsdaten. Prüfe `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` und `SMTP_FROM` in `.env`. Danach:
+Die erste Admin-Ersteinrichtung benötigt kein SMTP. Für zusätzliche Benutzerkonten muss die Registrierung zuerst in `/admin` freigeschaltet und ein funktionierender SMTP-Dienst eingerichtet werden. Hinterlege Host, Port, TLS-Modus, Benutzername, Absender und Passwort in der Administration. Das Passwort wird verschlüsselt gespeichert; beim nächsten App-Neustart übernimmt der Startprozess die gespeicherten Einstellungen. Alternativ kannst du die Werte in `.env` konfigurieren.
 
-```bash
-docker compose up -d
-docker compose logs --tail=100 app
-```
-
-Kontrolliere außerdem Spam-/Junk-Ordner und die SMTP-Vorgaben deines Mailanbieters. Zeitlotse kann ohne SMTP keine Verifizierungs- oder Passwort-Reset-E-Mail versenden.
+Kontrolliere bei Versandproblemen die SMTP-Vorgaben deines Mailanbieters und Spam-/Junk-Ordner. Zeitlotse kann ohne SMTP keine Verifizierungs-, Passwort-Reset- oder E-Mail-MFA-Nachrichten versenden.
 
 ### „Für das erste Benutzerkonto wird der einmalige Installationscode benötigt“
 
