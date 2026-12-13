@@ -4,7 +4,7 @@
  * the browser's own timezone when the account uses a different timezone.
  */
 export function zonedDateTimeToIso(value: string, timeZone: string): string {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) throw new RangeError("Datum und Uhrzeit müssen im Format YYYY-MM-DDTHH:mm angegeben werden.");
 
   const [, yearText, monthText, dayText, hourText, minuteText] = match;
