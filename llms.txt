@@ -47,7 +47,7 @@ git clone git@github.com:paulipauli130/zeitlotse.git
 cd zeitlotse
 ```
 
-HTTPS can also be used if Git authentication for the private repository is configured:
+HTTPS can be used directly because the repository is public:
 
 ```bash
 git clone https://github.com/paulipauli130/zeitlotse.git
@@ -218,7 +218,8 @@ Common causes:
 - Compose missing: check `docker compose version`; install Compose v2 compatible with the existing Docker setup.
 - Port conflict: change `APP_PORT` in `.env`, run `docker compose up -d`, and adjust the SSH tunnel.
 - Database unhealthy: inspect DB logs and verify `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` match the existing volume.
-- Registration blocked: configure working SMTP, verify the bootstrap token for the first account and inspect app logs.
+- First admin setup blocked: verify that `install.sh` completed, the database migration `005_admin_setup.sql` ran, and the one-time setup key was copied correctly. SMTP is not required for the first account.
+- Additional registration blocked: verify that the administrator enabled registration in `/admin` and that SMTP settings are valid.
 - Email not delivered: verify SMTP host/port/TLS/user/password/sender and check spam.
 - Passkeys fail: verify `BETTER_AUTH_URL`, `WEBAUTHN_RP_ID`, HTTPS and exact browser origin.
 - HTTP 403 invalid request origin: ensure `BETTER_AUTH_URL` matches the browser origin and list only necessary additional origins in `TRUSTED_ORIGINS`.
