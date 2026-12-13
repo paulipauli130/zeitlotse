@@ -41,6 +41,7 @@ export function recordClientDiagnostic(event: Omit<ClientDiagnosticEvent, "times
     timestamp: new Date().toISOString(),
     message: sanitizeDiagnosticText(event.message),
     ...(event.path ? { path: safePath(event.path) } : {}),
+    ...(event.errorName ? { errorName: sanitizeDiagnosticText(event.errorName).slice(0, 100) } : {}),
     ...(event.stack ? { stack: sanitizeDiagnosticText(event.stack) } : {}),
     ...(event.requestId ? { requestId: event.requestId.slice(0, 100) } : {}),
   };
