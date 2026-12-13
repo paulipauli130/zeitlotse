@@ -31,6 +31,10 @@ if ! grep -q '^BACKUP_ENCRYPTION_PASSPHRASE=.' .env; then
   log "Schlüssel für verschlüsselte Backups wurde in .env erzeugt. Sichere ihn zusätzlich außerhalb des Servers."
 fi
 
+# .env is the persistent source of truth; do not rely on shell exports.
+BACKUP_ENCRYPTION_PASSPHRASE="$(sed -n 's/^BACKUP_ENCRYPTION_PASSPHRASE=//p' .env | tail -n 1)"
+[[ -n "$BACKUP_ENCRYPTION_PASSPHRASE" ]] || fail "BACKUP_ENCRYPTION_PASSPHRASE fehlt oder ist leer in .env."
+
 BRANCH="$(git branch --show-current)"
 [[ "$BRANCH" == "main" ]] || fail "Update nur auf dem Branch main möglich (aktuell: $BRANCH)."
 REMOTE_URL="$(git remote get-url origin 2>/dev/null || true)"
