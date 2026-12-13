@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
-import { assertWorkdayNotFuture } from "@/domain/workday/guards";
+import { assertWorkdayHasCloseEvidence, assertWorkdayNotFuture } from "@/domain/workday/guards";
 
 export const runtime = "nodejs";
 const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
@@ -29,7 +29,30 @@ export async function POST(request: Request) {
     );
     const timezone = user.rows[0]?.timezone as string | undefined;
     if (!timezone) throw new Error("USER_NOT_FOUND");
-    assertWorkdayNotFuture(localDate, String(user.rows[0].local_today));
+    const localToday = String(user.rows[0].local_today);
+    assertWorkdayNotFuture(localDate, localToday);
+
+    const closeEvidence = await client.query(
+      `SELECT (
+        EXISTS (
+          SELECT 1 FROM time_entries e
+          WHERE e.user_id = $1 AND e.entry_type = 'work' AND e.ends_at IS NOT NULL
+            AND e.starts_at < (($2::date + 1)::timestamp AT TIME ZONE $3)
+            AND e.ends_at > ($2::date::timestamp AT TIME ZONE $3)
+        )
+        OR EXISTS (
+          SELECT 1 FROM school_days s
+          WHERE s.user_id = $1 AND s.local_date = $2::date AND s.status <> 'cancelled'
+        )
+        OR EXISTS (
+          SELECT 1 FROM absences a
+          WHERE a.user_id = $1 AND a.status = 'confirmed'
+            AND a.starts_on <= $2::date AND a.ends_on >= $2::date
+        )
+      ) AS has_evidence`,
+      [session.user.id, localDate, timezone],
+    );
+    assertWorkdayHasCloseEvidence(localDate, localToday, Boolean(closeEvidence.rows[0]?.has_evidence));
 
     await client.query(
       `INSERT INTO workdays (user_id, local_date, target_minutes, schedule_id)
@@ -121,6 +144,7 @@ export async function POST(request: Request) {
       WORKDAY_NOT_FOUND: "Für diesen Tag existiert noch kein Arbeitstag.",
       ALREADY_CLOSED: "Dieser Arbeitstag wurde bereits abgeschlossen.",
       FUTURE_WORKDAY: "Ein zukünftiger Arbeitstag kann noch nicht abgeschlossen werden.",
+      DAY_NOT_STARTED: "Für heute gibt es noch keine abgeschlossene Arbeitszeit oder Zeitgutschrift. Erfasse zuerst Arbeitszeit, Berufsschule oder Abwesenheit.",
       OPEN_INTERVAL: "Es gibt noch eine offene Arbeits- oder Pausenbuchung.",
     };
     return NextResponse.json({ error: messages[code] || "Tagesabschluss fehlgeschlagen." }, { status: code === "FUTURE_WORKDAY" ? 400 : 409 });
