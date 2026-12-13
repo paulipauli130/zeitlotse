@@ -55,7 +55,21 @@ const child = spawn(process.execPath, ["server.js"], {
   env: process.env,
 });
 
+child.on("error", (error) => {
+  console.error("[Zeitlotse] Next.js-Server konnte nicht gestartet werden:", error);
+  process.exit(1);
+});
+
+process.on("SIGTERM", () => {
+  if (!child.killed) child.kill("SIGTERM");
+});
+
+process.on("SIGINT", () => {
+  if (!child.killed) child.kill("SIGINT");
+});
+
 child.on("exit", (code, signal) => {
-  if (signal) process.kill(process.pid, signal);
-  else process.exitCode = code ?? 1;
+  if (signal === "SIGTERM") process.exit(143);
+  if (signal === "SIGINT") process.exit(130);
+  process.exit(code ?? 1);
 });
