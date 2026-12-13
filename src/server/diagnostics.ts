@@ -69,5 +69,15 @@ export function getServerDiagnostics(userId: string, limit = 50): ServerDiagnost
     .filter((event) => event.userId === userId)
     .slice(-Math.max(1, Math.min(limit, 100)))
     .reverse()
-    .map(({ userId: _userId, ...event }) => event);
+    .map((event) => ({
+      timestamp: event.timestamp,
+      requestId: event.requestId,
+      method: event.method,
+      path: event.path,
+      status: event.status,
+      errorName: event.errorName,
+      errorCode: event.errorCode,
+      message: event.message,
+      stack: event.stack,
+    }));
 }
