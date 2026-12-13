@@ -131,7 +131,7 @@ The email address must be confirmed using the verification link sent by SMTP bef
 
 ## Timezone and workday closure
 
-The account IANA timezone controls local-day assignment. It must be selected before the first workday, absence or school-day record; the application rejects later changes to protect historical grouping. Manual datetime-local entries are interpreted in the account timezone, not the browser timezone. A same-day close requires completed work or a valid absence/school credit; historical days may be closed without entries.
+The account IANA timezone controls local-day assignment. It must be selected before the first workday, absence or school-day record; the application rejects later changes to protect historical grouping. Manual datetime-local entries are interpreted in the account timezone, not the browser timezone. A same-day close requires completed work or a valid absence/school credit when the day's target is positive. A zero-target day may be closed without entries; historical days may also be closed without entries.
 
 ## Authentication URL and Passkeys
 
