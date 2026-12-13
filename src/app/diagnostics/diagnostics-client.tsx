@@ -37,6 +37,9 @@ export function DiagnosticsClient() {
   const refresh = useCallback(async () => {
     setLoading(true);
     setServerError("");
+    let nextServerInfo: ServerInfo | null = null;
+    let nextHealth: HealthInfo | null = null;
+    let nextServerError = "";
     const [diagnosticsResult, healthResult] = await Promise.allSettled([
       fetch("/api/v1/diagnostics", { cache: "no-store" }),
       fetch("/api/health", { cache: "no-store" }),
@@ -46,28 +49,35 @@ export function DiagnosticsClient() {
       try {
         const body = await diagnosticsResult.value.json() as ServerInfo & { error?: string; requestId?: string };
         if (!diagnosticsResult.value.ok) throw new Error(body.error || "Serverdiagnose nicht verfügbar.");
+        nextServerInfo = body;
         setServerInfo(body);
       } catch (error) {
+        nextServerError = error instanceof Error ? error.message : "Serverdiagnose nicht verfügbar.";
         setServerInfo(null);
-        setServerError(error instanceof Error ? error.message : "Serverdiagnose nicht verfügbar.");
+        setServerError(nextServerError);
       }
     } else {
+      nextServerError = diagnosticsResult.reason instanceof Error ? diagnosticsResult.reason.message : "Serverdiagnose nicht erreichbar.";
       setServerInfo(null);
-      setServerError(diagnosticsResult.reason instanceof Error ? diagnosticsResult.reason.message : "Serverdiagnose nicht erreichbar.");
+      setServerError(nextServerError);
     }
 
     if (healthResult.status === "fulfilled") {
       try {
-        setHealth(await healthResult.value.json() as HealthInfo);
+        nextHealth = await healthResult.value.json() as HealthInfo;
+        setHealth(nextHealth);
       } catch {
-        setHealth({ status: "unbekannt" });
+        nextHealth = { status: "unbekannt" };
+        setHealth(nextHealth);
       }
     } else {
-      setHealth({ status: "nicht erreichbar" });
+      nextHealth = { status: "nicht erreichbar" };
+      setHealth(nextHealth);
     }
 
     setClientEvents(readClientDiagnostics());
     setLoading(false);
+    return { serverInfo: nextServerInfo, health: nextHealth, serverError: nextServerError };
   }, []);
 
   useEffect(() => {
@@ -76,7 +86,7 @@ export function DiagnosticsClient() {
 
   async function exportReport() {
     setExporting(true);
-    await refresh();
+    const refreshed = await refresh();
     const report = {
       format: "zeitlotse-diagnostic-report",
       formatVersion: 1,
@@ -95,13 +105,13 @@ export function DiagnosticsClient() {
         viewport: { width: window.innerWidth, height: window.innerHeight, devicePixelRatio: window.devicePixelRatio },
         screen: { width: window.screen.width, height: window.screen.height },
       },
-      app: serverInfo?.app ?? { name: "Zeitlotse", version: "unbekannt" },
-      server: serverInfo?.server ?? null,
-      database: serverInfo?.database ?? { status: "Diagnose nicht verfügbar" },
-      health,
-      serverDiagnosticEvents: serverInfo?.recentErrors ?? [],
+      app: refreshed.serverInfo?.app ?? { name: "Zeitlotse", version: "unbekannt" },
+      server: refreshed.serverInfo?.server ?? null,
+      database: refreshed.serverInfo?.database ?? { status: "Diagnose nicht verfügbar" },
+      health: refreshed.health,
+      serverDiagnosticEvents: refreshed.serverInfo?.recentErrors ?? [],
       clientDiagnosticEvents: readClientDiagnostics(),
-      serverDiagnosticError: serverError || null,
+      serverDiagnosticError: refreshed.serverError || null,
     };
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json;charset=utf-8" });
     const objectUrl = URL.createObjectURL(blob);
