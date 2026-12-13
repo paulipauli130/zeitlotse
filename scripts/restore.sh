@@ -26,6 +26,34 @@ if [[ "$BACKUP_FILE" == *.gpg ]]; then
   [[ -s "$TMP_FILE" ]] || { echo "Entschlüsseltes Backup ist leer." >&2; exit 1; }
   RESTORE_FILE="$TMP_FILE"
 fi
+echo "Prüfe zuerst, ob das Backup ein lesbares PostgreSQL-Archiv ist ..."
+if ! docker compose exec -T db pg_restore --list < "$RESTORE_FILE" >/dev/null; then
+  echo "Backup ist kein lesbares PostgreSQL-Custom-Format-Archiv. Die Datenbank wurde nicht verändert." >&2
+  exit 1
+fi
+
+APP_WAS_RUNNING=0
+if docker compose ps --status running --services app | grep -Fxq "app"; then
+  APP_WAS_RUNNING=1
+fi
+
+if [[ "$APP_WAS_RUNNING" -eq 1 ]]; then
+  echo "Stoppe die Anwendung, damit während der Wiederherstellung keine neuen Daten geschrieben werden ..."
+  docker compose stop app
+fi
+
 echo "Stelle Datenbank wieder her ..."
-docker compose exec -T db sh -c 'pg_restore --clean --if-exists --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$RESTORE_FILE"
-echo "Wiederherstellung abgeschlossen. App-Logs und Daten bitte prüfen: docker compose logs --tail=100 app"
+if ! docker compose exec -T db sh -c 'pg_restore --clean --if-exists --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$RESTORE_FILE"; then
+  echo "Wiederherstellung fehlgeschlagen. Die Anwendung bleibt aus Sicherheitsgründen gestoppt."
+  echo "Datenbankzustand prüfen und bei Bedarf das vorherige Backup wiederherstellen."
+  exit 1
+fi
+
+if [[ "$APP_WAS_RUNNING" -eq 1 ]]; then
+  echo "Starte die Anwendung wieder ..."
+  docker compose start app
+fi
+
+echo "Wiederherstellung abgeschlossen. App-Logs und Health-Endpunkt bitte prüfen:"
+echo "docker compose logs --tail=100 app"
+echo "curl -i http://127.0.0.1:${APP_PORT:-3180}/api/health"
