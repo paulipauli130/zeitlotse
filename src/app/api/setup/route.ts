@@ -31,7 +31,6 @@ export async function POST(request: Request) {
   }
 
   const { name, email, password, setupKey } = parsed.data;
-  const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
   const normalizedEmail = email.trim().toLowerCase();
   const client = await pool.connect();
 
@@ -60,7 +59,7 @@ export async function POST(request: Request) {
       `INSERT INTO app_users (id, name, email, password_hash, email_verified, role)
        VALUES ($1, $2, $3, $4, $5, 'admin')
        RETURNING id, name, email, role, email_verified`,
-      [userId, name, normalizedEmail, passwordHash, !smtpConfigured],
+      [userId, name, normalizedEmail, passwordHash, true],
     );
 
     await client.query(
@@ -86,10 +85,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       admin: inserted.rows[0],
-      emailVerificationRequired: smtpConfigured,
-      message: smtpConfigured
-        ? "Admin-Konto erstellt. Bestätige jetzt die E-Mail-Adresse über den Link in deinem Postfach."
-        : "Admin-Konto erstellt und direkt bestätigt. Melde dich an und richte SMTP in der Administration ein.",
+      emailVerificationRequired: false,
+      message: "Admin-Konto erstellt und über den einmaligen Installationsschlüssel bestätigt. Melde dich an und richte SMTP in der Administration ein.",
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
