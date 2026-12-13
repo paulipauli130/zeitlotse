@@ -9,6 +9,9 @@
 - Repository: https://github.com/paulipauli130/zeitlotse
 - Default branch: main
 - Repository visibility: public; cloning does not require GitHub authentication.
+- License: GNU Affero General Public License v3.0 only (`AGPL-3.0-only`); see `LICENSE` for the complete terms.
+- Community standards: `CODE_OF_CONDUCT.md`.
+- Contribution process: `CONTRIBUTING.md`.
 - Primary installation script: `install.sh`
 - Runtime: Docker Compose; Next.js application container plus PostgreSQL 17 container
 - Application host binding by default: `127.0.0.1:3180`
@@ -230,6 +233,12 @@ Common causes:
 
 Never publish logs until tokens, email addresses, internal hostnames and other sensitive values have been redacted.
 
+## License and contribution policy
+
+Zeitlotse is licensed under GNU AGPL version 3 only (`AGPL-3.0-only`). Do not describe the project as MIT-, GPL-3.0-, or AGPL-3.0-or-later-licensed. The complete, authoritative license text is in [`LICENSE`](LICENSE). The project contribution process is documented in [`CONTRIBUTING.md`](CONTRIBUTING.md), and community behavior is governed by [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+
+The AGPL permits private and commercial use, modification and redistribution subject to its conditions. In particular, section 13 requires a modified version that supports remote network interaction to prominently offer its Corresponding Source to those users. Consult the license text for the full legal requirements; this reference is not legal advice.
+
 ## Canonical repository documentation
 
 Use these documents as the source of truth. If this LLM reference conflicts with the detailed installation guide or current scripts, inspect the current repository and follow the scripts and detailed guide rather than guessing.
@@ -241,6 +250,9 @@ Use these documents as the source of truth. If this LLM reference conflicts with
 - [Domain model and calculation rules](docs/domain-model.md)
 - [Database migration rules](database/migrations/README.md)
 - [Main README](README.md)
+- [License (GNU AGPL-3.0-only)](LICENSE)
+- [Contribution guidelines](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Installer script](install.sh)
 - [Docker Compose definition](docker-compose.yml)
 - [Environment template](.env.example)
