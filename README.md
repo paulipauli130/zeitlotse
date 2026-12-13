@@ -10,7 +10,7 @@
 
 <p><a href="docs/guide.md"><strong>📘 GUIDE ÖFFNEN · BENUTZERHANDBUCH</strong></a></p>
 
-[Funktionsübersicht](#funktionen) · [Dokumentation](#dokumentation) · [Installation](docs/installation.md) · [Roadmap](docs/roadmap.md)
+[Funktionsübersicht](#funktionen) · [Dokumentation](#dokumentation) · [Installation](docs/installation.md) · [Roadmap](docs/roadmap.md) · [Mitwirken](CONTRIBUTING.md) · [Verhaltenskodex](CODE_OF_CONDUCT.md) · [Lizenz](LICENSE)
 
 </div>
 
@@ -86,6 +86,14 @@ Die Anwendung bindet standardmäßig ausschließlich an `127.0.0.1:3180`. Domain
 - [Abhängigkeiten und Systemvoraussetzungen](docs/dependencies.md)
 - [Fachliches Domänenmodell](docs/domain-model.md)
 - [Roadmap](docs/roadmap.md)
+
+## Community und Lizenz
+
+- [Mitwirken / Contribution Guidelines](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Lizenz: GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE)
+
+Zeitlotse ist freie Software unter AGPL-3.0-only. Die Lizenz erlaubt Nutzung, Veränderung und Weitergabe unter ihren Bedingungen. Wenn eine veränderte Version als Netzwerkdienst angeboten wird, gelten insbesondere die Quellcode-Angebotspflichten aus Abschnitt 13 der AGPL. Details stehen in der [Lizenzdatei](LICENSE).
 
 ---
 
