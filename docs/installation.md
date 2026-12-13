@@ -40,7 +40,7 @@ git clone https://github.com/paulipauli130/zeitlotse.git
 cd zeitlotse
 ```
 
-Das Repository ist privat. Falls GitHub beim Klonen nach Zugangsdaten fragt, verwende eine von GitHub unterstützte Authentifizierung (beispielsweise SSH-Key oder einen dafür eingerichteten GitHub-Token). Ein GitHub-Passwort funktioniert für Git-HTTPS nicht.
+Das Repository ist öffentlich. Du kannst es ohne GitHub-Anmeldung klonen. Für spätere Updates ist ebenfalls kein persönlicher GitHub-Token erforderlich, solange das Repository öffentlich bleibt.
 
 ## 4. Installation starten
 
@@ -62,9 +62,9 @@ Das Skript führt die Einrichtung aus:
 
 Die erzeugte Datei `.env` enthält Zugangsdaten und darf nicht veröffentlicht oder in Git eingecheckt werden. Ihre Dateirechte sind auf den Eigentümer beschränkt. Sichere sie bei Backups mit entsprechendem Schutz.
 
-### Erstes Benutzerkonto
+### Erstes Administratorkonto
 
-Wenn das Installationsskript erfolgreich startet, gibt es den einmaligen Ersteinrichtungscode im Terminal aus. Kopiere ihn sofort und bewahre ihn sicher auf. Der Code wird in der Datei .env gespeichert und nur akzeptiert, solange noch kein Benutzerkonto existiert. Die erste Registrierung benötigt den Installationscode. Danach können weitere Benutzer über `/register` eigene Konten anlegen. Jede Registrierung muss die E-Mail-Adresse bestätigen. Die Daten aller Benutzer werden anhand ihrer Konto-ID getrennt.
+Wenn das Installationsskript erfolgreich startet, zeigt es den einmaligen Admin-Einrichtungsschlüssel im Terminal an. Kopiere ihn sofort und bewahre ihn sicher auf. Der Schlüssel wird nur als SHA-256-Hash in PostgreSQL gespeichert und kann genau einmal verwendet werden. Bei einem erneuten Installationslauf wird er erneut angezeigt, solange noch kein Konto erstellt wurde.
 
 Öffne anschließend über einen SSH-Tunnel die Anwendung:
 
@@ -72,9 +72,11 @@ Wenn das Installationsskript erfolgreich startet, gibt es den einmaligen Erstein
 ssh -L 3180:127.0.0.1:3180 BENUTZER@SERVER-IP
 ```
 
-Im Browser http://localhost:3180/setup aufrufen und Name, E-Mail, ein Passwort mit mindestens 12 Zeichen sowie den Ersteinrichtungscode eingeben. Die Registrierung wird erst nach Bestätigung der E-Mail-Adresse abgeschlossen. Weitere Benutzer registrieren sich anschließend unter http://localhost:3180/register; für sie ist kein Bootstrap-Code erforderlich.
+Rufe im Browser `http://localhost:3180/setup` auf und gib Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen sowie den einmaligen Einrichtungsschlüssel ein. Das erste Konto erhält Administratorrechte und wird durch den Schlüssel bestätigt. Dafür ist noch kein SMTP erforderlich.
 
-### SMTP für E-Mail-Bestätigung und E-Mail-MFA
+Melde dich anschließend unter `http://localhost:3180/login` an. Öffne `/admin`, trage dort die SMTP-Zugangsdaten ein und speichere die Konfiguration. SMTP-Passwörter werden verschlüsselt in der Datenbank gespeichert. Danach können Passwort-Reset und E-Mail-MFA verwendet werden. Weitere Konten bleiben zunächst gesperrt; der Administrator kann die Registrierung in `/admin` ausdrücklich freischalten. Für neue Konten ist ein funktionierender SMTP-Versand erforderlich.
+
+### SMTP für Passwort-Reset, Registrierung und E-Mail-MFA
 
 Die Absenderadresse ist standardmäßig noreply@paulbuettner.de. Eine E-Mail-Adresse allein reicht nicht zum Versenden. Du benötigst die SMTP-Zugangsdaten deines Mailanbieters. Trage sie in .env ein:
 
@@ -93,7 +95,7 @@ Setze SMTP_SECURE=true, wenn dein Anbieter direkte TLS-Verbindungen auf Port 465
 docker compose up -d
 ```
 
-Ohne SMTP-Konfiguration funktionieren weder E-Mail-Bestätigung noch E-Mail-Zweitfaktor. Die Anwendung zeigt in diesem Fall einen Fehler und behauptet nicht, eine Nachricht versendet zu haben.
+Die erste Admin-Einrichtung benötigt kein SMTP. SMTP kann anschließend in `/admin` hinterlegt werden. Alternativ kann es vor dem Start in `.env` gesetzt werden. Die Datenbank-Konfiguration aus `/admin` wird für ausgehende E-Mails verwendet. Änderungen an Authentifizierungs-URL, Passkey-RP-ID und Trusted Origins sind dagegen Startkonfiguration und erfordern einen Neustart mit passenden Umgebungsvariablen.
 
 ### Authentifizierungs-URL und Passkeys
 
@@ -374,11 +376,10 @@ Jede bereits angewendete Migration ist über ihren Dateinamen und SHA-256-Prüfs
 
 Die erste Kontoerstellung erfordert:
 - eine erreichbare und initialisierte Datenbank,
-- vollständige SMTP-Konfiguration,
-- den korrekten einmaligen `BOOTSTRAP_TOKEN` aus `.env`,
+- den einmaligen Admin-Einrichtungsschlüssel aus der Ausgabe von `install.sh`,
 - ein Passwort mit mindestens 12 Zeichen.
 
-Wenn auf `/setup` der SMTP-Hinweis erscheint, prüfe `SMTP_HOST`, `SMTP_USER` und `SMTP_PASSWORD`. Ohne SMTP wird die Registrierung blockiert, weil die E-Mail-Adresse bestätigt werden muss. Ist bereits ein Konto vorhanden, ist `/setup` geschlossen; weitere Konten werden über `/register` angelegt und brauchen keinen Bootstrap-Code.
+SMTP ist für das erste Admin-Konto nicht erforderlich. Der Schlüssel wird in der Datenbank nur als Hash gespeichert und nach erfolgreicher Kontoerstellung verbraucht. Ist bereits ein Konto vorhanden, ist `/setup` geschlossen. Weitere Konten können nur angelegt werden, wenn der Administrator die Registrierung in `/admin` freischaltet und SMTP korrekt konfiguriert ist.
 
 ### Bestätigungs-, Reset- oder MFA-E-Mail kommt nicht an
 
