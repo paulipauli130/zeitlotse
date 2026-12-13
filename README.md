@@ -4,7 +4,12 @@
 
 # Zeitlotse
 
-### Deine Zeit. Dein Überblick.
+### Weitere Dokumentation
+
+- [Verwaltung von Arbeitszeitmodellen, Berufsschule und Feiertagen](docs/settings-management.md)
+- [Fehlerdiagnose](docs/diagnostics.md)
+
+## Deine Zeit. Dein Überblick.
 
 **Persönliche Arbeitszeitverwaltung. Klar erfasst. Nachvollziehbar ausgewertet.**
 
