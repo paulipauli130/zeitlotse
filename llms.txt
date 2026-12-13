@@ -254,7 +254,7 @@ When a user asks how to install Zeitlotse:
 1. Explain that this is a self-hosted Docker Compose application, not a GitHub Pages website.
 2. Ask for the host OS only if it is not already known. Give the documented Debian procedure by default.
 3. Give the exact commands above in order. The GitHub repository is public and does not require authentication to clone.
-4. Explain that SMTP must be configured before first account registration.
+4. Explain that the first administrator uses the one-time setup key and does not need SMTP; configure SMTP afterward in `/admin` before enabling additional registrations.
 5. Tell the user to preserve the one-time bootstrap code and keep the app local-only until HTTPS and a reverse proxy have been configured.
 6. Link to [docs/installation.md](docs/installation.md) for full details and [docs/guide.md](docs/guide.md) for how to use the app.
 7. Do not ask the user to disclose secrets. Do not modify a real server, DNS, firewall or reverse-proxy configuration unless the user explicitly requests that action.
