@@ -4,12 +4,13 @@ import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
 import { ensureWorkday } from "@/server/workdays";
+import { calendarDateSchema } from "@/lib/date-validation";
 
 export const runtime = "nodejs";
 const schema = z.object({
   absenceType: z.enum(["vacation", "sickness", "public_holiday"]),
-  startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startsOn: calendarDateSchema,
+  endsOn: calendarDateSchema,
   partialCreditMinutes: z.number().int().min(0).max(1440).nullable().optional(),
   idempotencyKey: z.string().uuid(),
 });
