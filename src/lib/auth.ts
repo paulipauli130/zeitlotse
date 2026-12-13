@@ -132,24 +132,31 @@ export const auth = betterAuth({
       if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
         throw new APIError("BAD_REQUEST", { message: "Registrierung ist erst nach vollständiger SMTP-Konfiguration möglich, damit die E-Mail-Adresse bestätigt werden kann." });
       }
-      const settings = await pool.query(
-        "SELECT key, value FROM app_settings WHERE key IN ('registration_enabled')",
-      );
-      const registrationEnabled = settings.rows.find((row) => row.key === "registration_enabled")?.value === "true";
-      const result = await pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized");
-      if (!result.rows[0]?.initialized) {
-        const supplied = ctx.headers?.get("x-zeitlotse-bootstrap") ?? null;
-        const tokenResult = await pool.query(
-          "SELECT token_hash FROM installation_bootstrap WHERE id = 1 AND consumed_at IS NULL",
-        );
-        const tokenHash = supplied ? createHash("sha256").update(supplied).digest("hex") : "";
+      const supplied = ctx.headers?.get("x-zeitlotse-bootstrap") ?? null;
+      const tokenHash = supplied ? createHash("sha256").update(supplied).digest("hex") : "";
+
+      if (tokenHash) {
+        // The lock is transaction-scoped by the authentication adapter's signup transaction.
+        await pool.query("SELECT pg_advisory_lock(72420261213)");
+        const [result, tokenResult] = await Promise.all([
+          pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized"),
+          pool.query("SELECT token_hash FROM installation_bootstrap WHERE id = 1 AND consumed_at IS NULL"),
+        ]);
         const expected = tokenResult.rows[0]?.token_hash as string | undefined;
-        if (!expected || !safeTokenMatch(tokenHash, expected)) {
+        if (result.rows[0]?.initialized || !expected || !safeTokenMatch(tokenHash, expected)) {
+          await pool.query("SELECT pg_advisory_unlock(72420261213)");
           throw new APIError("FORBIDDEN", { message: "Der einmalige Admin-Einrichtungsschlüssel ist ungültig oder wurde bereits verwendet." });
         }
-        // Serialize first-account creation. Only a single concurrent request can win.
-        await pool.query("SELECT pg_advisory_xact_lock(72420261213)");
-      } else if (!registrationEnabled) {
+        await pool.query("SELECT pg_advisory_unlock(72420261213)");
+        return;
+      }
+
+      const result = await pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized");
+      if (!result.rows[0]?.initialized) {
+        throw new APIError("FORBIDDEN", { message: "Das erste Benutzerkonto muss über den einmaligen Admin-Einrichtungsschlüssel angelegt werden." });
+      }
+      const settings = await pool.query("SELECT value FROM app_settings WHERE key = 'registration_enabled'");
+      if (settings.rows[0]?.value !== "true") {
         throw new APIError("FORBIDDEN", { message: "Die Registrierung ist durch den Administrator deaktiviert." });
       }
     }),
