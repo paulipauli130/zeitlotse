@@ -5,7 +5,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { timingSafeEqual } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { CamelCasePlugin, Kysely, PostgresDialect } from "kysely";
 import { pool } from "@/lib/db-pool";
 import { getRuntimeSmtpConfig } from "@/server/admin-settings";
@@ -59,7 +59,7 @@ export const auth = betterAuth({
   },
   advanced: {
     database: {
-      generateId: "uuid",
+      generateId: () => randomUUID(),
     },
     useSecureCookies: baseURL.startsWith("https://"),
   },
