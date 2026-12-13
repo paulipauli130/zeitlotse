@@ -259,7 +259,7 @@ html[data-theme="dark"] .zeit-settings-page [role="status"] { background: #172f4
 html[data-theme="dark"] .zeit-login-card { background: #101f32; border-color: #2a3c52; }
 html[data-theme="dark"] .zeit-login-card h1 { color: #e6edf6; }
 html[data-theme="dark"] .zeit-login-card .bg-red-50 { background: #3a2028; color: #ffc2c7; }
-html[data-theme="dark"] .zeit-settings-page .hover\\:bg-slate-50:hover { background: #1a2b40; }
+html[data-theme="dark"] .zeit-settings-page .hover\:bg-slate-50:hover { background: #1a2b40; }
 html[data-theme="dark"] .zeit-theme-option { background: #0b192a; border-color: #30445c; color: #c7d5e5; }
 html[data-theme="dark"] .zeit-theme-option:hover { background: #172b42; }
 html[data-theme="dark"] .zeit-theme-option.is-selected { border-color: #55a9f5; background: #173653; color: #e5f3ff; box-shadow: 0 0 0 1px #55a9f5 inset; }
