@@ -34,8 +34,8 @@ export function ThemeProvider({ children }: Readonly<{ children: React.ReactNode
 
   useEffect(() => {
     const stored = readPreference();
-    setPreferenceState(stored);
     applyTheme(stored);
+    queueMicrotask(() => setPreferenceState(stored));
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const handleSystemChange = () => {
