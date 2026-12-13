@@ -86,6 +86,7 @@ Die Anwendung bindet standardmäßig ausschließlich an `127.0.0.1:3180`. Domain
 - [Abhängigkeiten und Systemvoraussetzungen](docs/dependencies.md)
 - [Fachliches Domänenmodell](docs/domain-model.md)
 - [Roadmap](docs/roadmap.md)
+- [Fehlerdiagnose und Supportbericht](docs/diagnostics.md)
 
 ## Community und Lizenz
 
