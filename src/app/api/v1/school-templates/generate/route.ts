@@ -33,6 +33,10 @@ export async function POST(request: Request) {
          SELECT 1 FROM absences a WHERE a.user_id = $1 AND a.status = 'confirmed'
            AND a.starts_on <= days.day::date AND a.ends_on >= days.day::date
        )
+       AND NOT EXISTS (
+         SELECT 1 FROM workdays w WHERE w.user_id = $1
+           AND w.local_date = days.day::date AND w.status = 'closed'
+       )
        ON CONFLICT (user_id, local_date) DO NOTHING
        RETURNING id, local_date`,
       [session.user.id, parsed.data.startsOn, parsed.data.endsOn],
