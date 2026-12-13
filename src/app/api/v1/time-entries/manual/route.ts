@@ -4,12 +4,13 @@ import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
 import { ensureWorkday } from "@/server/workdays";
+import { offsetDateTimeSchema } from "@/lib/date-validation";
 
 export const runtime = "nodejs";
 const schema = z.object({
   entryType: z.enum(["work", "break"]),
-  startsAt: z.string().datetime({ offset: true }),
-  endsAt: z.string().datetime({ offset: true }),
+  startsAt: offsetDateTimeSchema,
+  endsAt: offsetDateTimeSchema,
   reason: z.string().trim().min(5).max(500),
   idempotencyKey: z.string().uuid(),
 });
