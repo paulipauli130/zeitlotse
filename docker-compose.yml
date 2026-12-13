@@ -18,7 +18,7 @@ services:
       SMTP_SECURE: ${SMTP_SECURE:-false}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      SMTP_FROM: ${SMTP_FROM:-Zeitlotse <noreply@paulbuettner.de>}
+      SMTP_FROM: ${SMTP_FROM:-Zeitlotse <noreply@example.invalid>}
       APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Berlin}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
     ports:
