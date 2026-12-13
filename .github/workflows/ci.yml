@@ -56,7 +56,11 @@ jobs:
           docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/003_school_idempotency_and_corrections.sql
           docker cp database/migrations/004_multi_user.sql zeitlotse-schema-check:/tmp/004_multi_user.sql
           docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/004_multi_user.sql
-          docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -c "INSERT INTO app_users (email, name) VALUES ('first@example.test','First'), ('second@example.test','Second'); SELECT COUNT(*) = 2 AS multiple_users_supported FROM app_users" | grep -q t
+          docker cp database/migrations/005_admin_setup.sql zeitlotse-schema-check:/tmp/005_admin_setup.sql
+          docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/005_admin_setup.sql
+          docker exec zeitlotse-schema-check psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -c "INSERT INTO app_users (email, name) VALUES ('first@example.test','First'), ('second@example.test','Second')"
+          docker exec zeitlotse-schema-check psql -At -U postgres -d zeitlotse -c "SELECT COUNT(*) = 2 FROM app_users" | grep -qx t
+          docker exec zeitlotse-schema-check psql -At -U postgres -d zeitlotse -c "SELECT COUNT(*) = 2 FROM app_settings WHERE key IN ('registration_enabled','app_timezone')" | grep -qx t
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -81,7 +85,7 @@ jobs:
           docker exec zeitlotse-migration-runner psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -f /tmp/001_initial_schema.sql
           DATABASE_URL=postgresql://postgres:ci-placeholder@localhost:55432/zeitlotse npm run db:migrate
           DATABASE_URL=postgresql://postgres:ci-placeholder@localhost:55432/zeitlotse npm run db:migrate
-          docker exec zeitlotse-migration-runner psql -v ON_ERROR_STOP=1 -U postgres -d zeitlotse -c "SELECT COUNT(*) = 3 AS all_migrations_applied FROM schema_migrations" | grep -q t
+          docker exec zeitlotse-migration-runner psql -At -U postgres -d zeitlotse -c "SELECT COUNT(*) = 4 FROM schema_migrations" | grep -qx t
       - name: Lint
         run: npm run lint
       - name: Type check
