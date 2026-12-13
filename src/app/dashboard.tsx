@@ -55,7 +55,7 @@ function formatTime(value: string, timezone?: string) {
   return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: timezone || "Europe/Berlin" }).format(new Date(value));
 }
 
-export function Dashboard({ userId }: { userId: string }) {
+export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolean }) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -194,6 +194,7 @@ export function Dashboard({ userId }: { userId: string }) {
             <Link href="/reports" className="zeit-nav-link"><Icon name="chart" /> <span>Auswertungen</span></Link>
             <Link href="/settings" className="zeit-nav-link"><Icon name="settings" /> <span>Einstellungen</span></Link>
             <Link href="/security" className="zeit-nav-link"><Icon name="shield" /> <span>Sicherheit</span></Link>
+            {isAdmin && <Link href="/admin" className="zeit-nav-link"><Icon name="settings" /> <span>Administration</span></Link>}
           </nav>
           <div className="zeit-sidebar-bottom">
             <div className="zeit-sidebar-note"><span className="zeit-status-dot" /> Alles an einem Ort. Jede Minute im Blick.</div>
