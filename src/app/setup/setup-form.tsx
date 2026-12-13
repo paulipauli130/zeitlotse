@@ -46,7 +46,7 @@ export function SetupForm() {
     }
     setMessage(result.message || "Admin-Konto angelegt. Du kannst dich jetzt anmelden.");
     setToken("");
-    if (!response.ok) return;
+    setAvailable(false);
   }
 
   return (
