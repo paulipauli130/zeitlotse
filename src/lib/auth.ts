@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Pool } from "pg";
 import nodemailer from "nodemailer";
 import { betterAuth } from "better-auth";
@@ -132,14 +132,25 @@ export const auth = betterAuth({
       if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
         throw new APIError("BAD_REQUEST", { message: "Registrierung ist erst nach vollständiger SMTP-Konfiguration möglich, damit die E-Mail-Adresse bestätigt werden kann." });
       }
-      // The one-time bootstrap secret is required only for the first account.
-      // Subsequent accounts are allowed, but must complete email verification.
+      const settings = await pool.query(
+        "SELECT key, value FROM app_settings WHERE key IN ('registration_enabled')",
+      );
+      const registrationEnabled = settings.rows.find((row) => row.key === "registration_enabled")?.value === "true";
       const result = await pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized");
       if (!result.rows[0]?.initialized) {
         const supplied = ctx.headers?.get("x-zeitlotse-bootstrap") ?? null;
-        if (!safeTokenMatch(supplied, process.env.BOOTSTRAP_TOKEN)) {
-          throw new APIError("FORBIDDEN", { message: "Für das erste Benutzerkonto wird der einmalige Installationscode benötigt." });
+        const tokenResult = await pool.query(
+          "SELECT token_hash FROM installation_bootstrap WHERE id = 1 AND consumed_at IS NULL",
+        );
+        const tokenHash = supplied ? createHash("sha256").update(supplied).digest("hex") : "";
+        const expected = tokenResult.rows[0]?.token_hash as string | undefined;
+        if (!expected || !safeTokenMatch(tokenHash, expected)) {
+          throw new APIError("FORBIDDEN", { message: "Der einmalige Admin-Einrichtungsschlüssel ist ungültig oder wurde bereits verwendet." });
         }
+        // Serialize first-account creation. Only a single concurrent request can win.
+        await pool.query("SELECT pg_advisory_xact_lock(72420261213)");
+      } else if (!registrationEnabled) {
+        throw new APIError("FORBIDDEN", { message: "Die Registrierung ist durch den Administrator deaktiviert." });
       }
     }),
   },
