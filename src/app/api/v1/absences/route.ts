@@ -99,6 +99,12 @@ export async function POST(request: Request) {
       await client.query("COMMIT");
       return NextResponse.json(row);
     }
+    const closedDay = await client.query(
+      "SELECT local_date FROM workdays WHERE user_id = $1 AND status = 'closed' AND local_date BETWEEN $2::date AND $3::date ORDER BY local_date LIMIT 1 FOR UPDATE",
+      [session.user.id, value.startsOn, value.endsOn],
+    );
+    if (closedDay.rowCount) throw new Error("DAY_CLOSED");
+
     const overlap = await client.query(
       "SELECT 1 FROM absences WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= $3::date AND ends_on >= $2::date UNION ALL SELECT 1 FROM school_days WHERE user_id = $1 AND status <> 'cancelled' AND local_date BETWEEN $2::date AND $3::date LIMIT 1",
       [session.user.id, value.startsOn, value.endsOn],
@@ -123,6 +129,6 @@ export async function POST(request: Request) {
   } catch (error) {
     await client.query("ROLLBACK");
     const code = error instanceof Error ? error.message : "";
-    return NextResponse.json({ error: code === "DATE_CONFLICT" ? "Der Zeitraum überschneidet sich mit einer bestehenden Abwesenheit oder Berufsschule." : "Abwesenheit konnte nicht gespeichert werden." }, { status: code === "DATE_CONFLICT" || code === "IDEMPOTENCY_CONFLICT" ? 409 : 400 });
+    return NextResponse.json({ error: code === "DAY_CLOSED" ? "Der Zeitraum enthält mindestens einen bereits abgeschlossenen Arbeitstag." : code === "DATE_CONFLICT" ? "Der Zeitraum überschneidet sich mit einer bestehenden Abwesenheit oder Berufsschule." : "Abwesenheit konnte nicht gespeichert werden." }, { status: code === "DATE_CONFLICT" || code === "IDEMPOTENCY_CONFLICT" || code === "DAY_CLOSED" ? 409 : 400 });
   } finally { client.release(); }
 }
