@@ -83,6 +83,11 @@ export const auth = betterAuth({
       await sendMail(user.email, "Zeitlotse – Passwort zurücksetzen", "Setze dein Passwort zurück: " + url, '<p>Setze dein Passwort zurück:</p><p><a href="' + url + '">Passwort zurücksetzen</a></p>');
     },
   },
+  verification: {
+    // Store only a one-way hash of reset tokens, OTP challenge identifiers and
+    // other short-lived verification identifiers in PostgreSQL.
+    storeIdentifier: "hashed",
+  },
   emailVerification: {
     sendVerificationEmail: async ({ user, url }) => {
       await sendMail(
