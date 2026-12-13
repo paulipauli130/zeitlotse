@@ -145,7 +145,19 @@ export const auth = betterAuth({
         if (result.rows[0]?.initialized || !expected || !safeTokenMatch(tokenHash, expected)) {
           throw new APIError("FORBIDDEN", { message: "Der einmalige Admin-Einrichtungsschlüssel ist ungültig oder wurde bereits verwendet." });
         }
-        await pool.query("SELECT set_config('zeitlotse.bootstrap_hash', $1, false)", [tokenHash]);
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query("SELECT set_config('zeitlotse.bootstrap_hash', $1, true)", [tokenHash]);
+          // Keep the transaction local to the same backend only for this
+          // validation. The database INSERT trigger serializes actual claims.
+          await client.query("COMMIT");
+        } catch (error) {
+          await client.query("ROLLBACK");
+          throw error;
+        } finally {
+          client.release();
+        }
         return;
       }
 
