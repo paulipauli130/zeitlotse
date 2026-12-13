@@ -20,11 +20,15 @@ describe("workday lifecycle guards", () => {
 
 describe("same-day close evidence", () => {
   it("requires completed work or a credit before closing today", () => {
-    expect(() => assertWorkdayHasCloseEvidence("2026-12-13", "2026-12-13", true)).not.toThrow();
-    expect(() => assertWorkdayHasCloseEvidence("2026-12-13", "2026-12-13", false)).toThrow("DAY_NOT_STARTED");
+    expect(() => assertWorkdayHasCloseEvidence("2026-12-13", "2026-12-13", true, 480)).not.toThrow();
+    expect(() => assertWorkdayHasCloseEvidence("2026-12-13", "2026-12-13", false, 480)).toThrow("DAY_NOT_STARTED");
+  });
+
+  it("allows today's zero-target days to be closed without entries", () => {
+    expect(() => assertWorkdayHasCloseEvidence("2026-12-13", "2026-12-13", false, 0)).not.toThrow();
   });
 
   it("still allows a past day without entries to be closed", () => {
-    expect(() => assertWorkdayHasCloseEvidence("2026-12-12", "2026-12-13", false)).not.toThrow();
+    expect(() => assertWorkdayHasCloseEvidence("2026-12-12", "2026-12-13", false, 480)).not.toThrow();
   });
 });
