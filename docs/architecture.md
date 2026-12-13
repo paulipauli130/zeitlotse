@@ -7,7 +7,7 @@ Modularer Next.js-Monolith mit klar getrennten Schichten:
 3. Domain: reine TypeScript-Fachlogik ohne Framework- oder Datenbankabhängigkeiten.
 4. Infrastructure: PostgreSQL mit Drizzle und gezielten `pg`-Abfragen, Better Auth, SMTP und Offline-Synchronisation.
 
-UI und API duplizieren keine Berechnungsregeln. Zeitberechnungen laufen über dieselben Domain-Services.
+Reine Zeit- und Intervallregeln sind in Domain-Modulen gekapselt und isoliert testbar. Die persistente Tagesabschlussaggregation läuft derzeit transaktional in SQL; sie muss deshalb zusätzlich durch Datenbank-/API-Integrationstests gegen die Domain-Regeln abgesichert werden.
 
 ## Vorgesehener Stack
 - Next.js, TypeScript und React
@@ -58,7 +58,6 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Audit Events für relevante Änderungen.
 - Secrets ausschließlich über Umgebungsvariablen oder Secret Stores.
 - HTTPS im produktiven Betrieb.
-- Änderungen an MFA-Faktoren lösen eine Sicherheitsbenachrichtigung aus; Zugangswiederherstellung muss unabhängig getestet werden.
 - Regelmäßige PostgreSQL-Backups und überprüfte Restore-Tests.
 
 ## PWA und Offline
@@ -70,10 +69,11 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 
 ## Datenschutz und Verschlüsselung
 - Passwörter werden mit Argon2id gehasht, nicht reversibel gespeichert.
-- Sitzungen verwenden sichere Cookies und sensible API-Antworten `Cache-Control: no-store`.
+- Sitzungen verwenden sichere Cookies und sensible API-Antworten `Cache-Control: no-store`. Better Auth speichert Session-Bearer-Tokens in der PostgreSQL-Session-Tabelle; ein unbefugter Datenbankzugriff kann daher aktive Sitzungen gefährden.
 - PostgreSQL wird nicht auf einen Host-Port veröffentlicht.
 - Datenbank-Backups werden mit OpenPGP/AES-256 verschlüsselt; Schlüsselmaterial liegt außerhalb der Backup-Dateien.
-- Verschlüsselung der Live-Datenbank im Ruhezustand erfordert ein LUKS/dm-crypt-verschlüsseltes Host-Dateisystem. Docker-Volume und Dateirechte allein sind keine Verschlüsselung.
+- Verschlüsselung der Live-Datenbank im Ruhezustand erfordert ein LUKS/dm-crypt-verschlüsseltes Host-Dateisystem. Docker-Volume und Dateirechte allein sind keine Verschlüsselung. Bis diese Host-Verschlüsselung eingerichtet ist, ist physischer Datenträgerzugriff bzw. ein unbefugter Zugriff auf das Datenbank-Volume ein relevantes Restrisiko.
+- Die lokale PWA-Offline-Warteschlange enthält ausstehende Aktionen im Browser-IndexedDB-Speicher. Gerätesperre und vollständige Geräteverschlüsselung sind deshalb wichtig.
 - Keine Behauptung automatischer DSGVO-Konformität: Betreiberangaben, Rechtsgrundlagen, Löschfristen, AV-Verträge und Betroffenenrechte sind deployment-spezifisch.
 
 ## Deployment-Leitplanken
