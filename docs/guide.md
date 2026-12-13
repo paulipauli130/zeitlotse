@@ -80,7 +80,7 @@ Zeitpunkte werden auf volle Minuten erfasst. Eine Buchung mit Sekunden oder Mill
 
 Ein abgeschlossener Arbeitstag wird in das Gleitzeitjournal übernommen. Der Abschluss ist möglich, wenn keine Arbeits- oder Pausenbuchung mehr offen ist.
 
-Für den laufenden Tag muss zusätzlich mindestens eine abgeschlossene Arbeitszeit oder eine gültige Abwesenheits-/Berufsschulgutschrift vorhanden sein. So kann der heutige Tag nicht versehentlich schon morgens ohne Erfassung mit dem kompletten Soll als Minusstunden abgeschlossen werden. Vergangene Tage können auch ohne Buchungen abgeschlossen werden.
+Für den laufenden Tag mit positiver Sollzeit muss zusätzlich mindestens eine abgeschlossene Arbeitszeit oder eine gültige Abwesenheits-/Berufsschulgutschrift vorhanden sein. So kann ein Arbeitstag nicht versehentlich schon morgens ohne Erfassung mit dem kompletten Soll als Minusstunden abgeschlossen werden. Tage mit 0 Minuten Sollzeit (z. B. ein arbeitsfreier Samstag) sowie vergangene Tage können auch ohne Buchungen abgeschlossen werden.
 
 Du kannst den Abschluss im Dashboard ausführen, wenn du nicht mehr eingestempelt bist, oder in **Auswertungen** beim jeweiligen offenen Tag. Vor dem Abschluss prüft Zeitlotse die erfasste Arbeitszeit, Pausen, Sollzeit und vorhandene Zeitgutschriften.
 
