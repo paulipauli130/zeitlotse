@@ -39,7 +39,7 @@ export function recordServerDiagnostic(userId: string, request: Request, error: 
     method: request.method,
     path: url.pathname,
     status,
-    errorName: errorName.slice(0, 100),
+    errorName: sanitizeDiagnosticText(errorName).slice(0, 100),
     errorCode,
     message,
     stack,
