@@ -160,3 +160,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: code === "PARTIAL_CREDIT_TOO_HIGH" ? "Die Teilgutschrift darf die tägliche Sollzeit nicht überschreiten." : code === "DAY_CLOSED" ? "Der Zeitraum enthält mindestens einen bereits abgeschlossenen Arbeitstag." : code === "DATE_CONFLICT" ? "Der Zeitraum überschneidet sich mit einer bestehenden Abwesenheit oder Berufsschule." : "Abwesenheit konnte nicht gespeichert werden." }, { status: code === "DATE_CONFLICT" || code === "IDEMPOTENCY_CONFLICT" || code === "DAY_CLOSED" ? 409 : 400 });
   } finally { client.release(); }
 }
+
+// DELETE keeps an audit trail by cancelling the absence instead of physically removing history.
+export async function DELETE(request: Request) {
+  return PATCH(request);
+}
