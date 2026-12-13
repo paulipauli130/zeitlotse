@@ -55,7 +55,7 @@ function formatTime(value: string, timezone?: string) {
   return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: timezone || "Europe/Berlin" }).format(new Date(value));
 }
 
-export function Dashboard() {
+export function Dashboard({ userId }: { userId: string }) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -86,9 +86,10 @@ export function Dashboard() {
 
   useEffect(() => {
     const synchronize = async () => {
-      const result = await syncPendingClockActions();
+      const result = await syncPendingClockActions(userId);
       if (result.synced > 0) { setMessage(result.synced + " Offline-Buchung(en) synchronisiert."); await refresh(); }
       if (result.error) setMessage(result.error);
+      if (result.unassigned > 0) setMessage(result.unassigned + " ältere Offline-Buchung(en) ohne Benutzerzuordnung wurden aus Sicherheitsgründen nicht automatisch übertragen. Bitte prüfe sie manuell.");
     };
     void Promise.resolve().then(async () => { await refresh(); await synchronize(); });
     const onServiceWorkerMessage = (event: MessageEvent<{ type?: string; synced?: number }>) => {
@@ -107,7 +108,7 @@ export function Dashboard() {
       window.removeEventListener("online", synchronize);
       navigator.serviceWorker?.removeEventListener("message", onServiceWorkerMessage);
     };
-  }, [refresh]);
+  }, [refresh, userId]);
 
   async function act(action: "clock_in" | "clock_out" | "break_start" | "break_end") {
     setBusy(true);
@@ -119,7 +120,7 @@ export function Dashboard() {
     };
     try {
       if (!navigator.onLine) {
-        await enqueueClockAction(event);
+        await enqueueClockAction(event, userId);
         setMessage("Offline gespeichert. Die Buchung wird bei bestehender Verbindung synchronisiert.");
         return;
       }
