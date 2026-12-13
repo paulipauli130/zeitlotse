@@ -32,28 +32,6 @@ export async function POST(request: Request) {
     const localToday = String(user.rows[0].local_today);
     assertWorkdayNotFuture(localDate, localToday);
 
-    const closeEvidence = await client.query(
-      `SELECT (
-        EXISTS (
-          SELECT 1 FROM time_entries e
-          WHERE e.user_id = $1 AND e.entry_type = 'work' AND e.ends_at IS NOT NULL
-            AND e.starts_at < (($2::date + 1)::timestamp AT TIME ZONE $3)
-            AND e.ends_at > ($2::date::timestamp AT TIME ZONE $3)
-        )
-        OR EXISTS (
-          SELECT 1 FROM school_days s
-          WHERE s.user_id = $1 AND s.local_date = $2::date AND s.status <> 'cancelled'
-        )
-        OR EXISTS (
-          SELECT 1 FROM absences a
-          WHERE a.user_id = $1 AND a.status = 'confirmed'
-            AND a.starts_on <= $2::date AND a.ends_on >= $2::date
-        )
-      ) AS has_evidence`,
-      [session.user.id, localDate, timezone],
-    );
-    assertWorkdayHasCloseEvidence(localDate, localToday, Boolean(closeEvidence.rows[0]?.has_evidence));
-
     await client.query(
       `INSERT INTO workdays (user_id, local_date, target_minutes, schedule_id)
        SELECT $1, d.local_date,
@@ -80,6 +58,35 @@ export async function POST(request: Request) {
       [session.user.id, timezone, localDate],
     );
     if (open.rowCount) throw new Error("OPEN_INTERVAL");
+
+    if (Number(day.rows[0].target_minutes) > 0) {
+      const closeEvidence = await client.query(
+        `SELECT (
+          EXISTS (
+            SELECT 1 FROM time_entries e
+            WHERE e.user_id = $1 AND e.entry_type = 'work' AND e.ends_at IS NOT NULL
+              AND e.starts_at < (($2::date + 1)::timestamp AT TIME ZONE $3)
+              AND e.ends_at > ($2::date::timestamp AT TIME ZONE $3)
+          )
+          OR EXISTS (
+            SELECT 1 FROM school_days s
+            WHERE s.user_id = $1 AND s.local_date = $2::date AND s.status <> 'cancelled'
+          )
+          OR EXISTS (
+            SELECT 1 FROM absences a
+            WHERE a.user_id = $1 AND a.status = 'confirmed'
+              AND a.starts_on <= $2::date AND a.ends_on >= $2::date
+          )
+        ) AS has_evidence`,
+        [session.user.id, localDate, timezone],
+      );
+      assertWorkdayHasCloseEvidence(
+        localDate,
+        localToday,
+        Boolean(closeEvidence.rows[0]?.has_evidence),
+        Number(day.rows[0].target_minutes),
+      );
+    }
 
     const work = await client.query(
       `WITH work_segments AS (
