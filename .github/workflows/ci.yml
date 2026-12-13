@@ -119,17 +119,36 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          trap 'docker compose -p zeitlotse-smoke down -v --remove-orphans >/dev/null 2>&1 || true' EXIT
+          cleanup_smoke() {
+            status=$?
+            if [[ "$status" -ne 0 ]]; then
+              echo "::group::Docker Compose status after smoke-test failure"
+              docker compose -p zeitlotse-smoke ps -a || true
+              echo "::endgroup::"
+              echo "::group::Zeitlotse app logs after smoke-test failure"
+              docker compose -p zeitlotse-smoke logs --no-color --tail=200 app || true
+              echo "::endgroup::"
+              echo "::group::PostgreSQL logs after smoke-test failure"
+              docker compose -p zeitlotse-smoke logs --no-color --tail=100 db || true
+              echo "::endgroup::"
+            fi
+            docker compose -p zeitlotse-smoke down -v --remove-orphans >/dev/null 2>&1 || true
+            return "$status"
+          }
+          trap cleanup_smoke EXIT
           docker compose -p zeitlotse-smoke up -d --build
           ready=0
-          for attempt in $(seq 1 90); do
-            if curl --fail --silent http://127.0.0.1:3199/api/health >/tmp/zeitlotse-health.json; then
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent --show-error --max-time 3 http://127.0.0.1:3199/api/health >/tmp/zeitlotse-health.json; then
               ready=1
               break
             fi
             sleep 2
           done
-          [[ "$ready" -eq 1 ]]
+          if [[ "$ready" -ne 1 ]]; then
+            echo "Zeitlotse health endpoint did not become ready within 90 seconds."
+            exit 1
+          fi
           grep -q '"status":"ok"' /tmp/zeitlotse-health.json
 
           token_hash="$(printf '%s' "$BOOTSTRAP_TOKEN" | openssl dgst -sha256 | awk '{print $NF}')"
