@@ -1,0 +1,35 @@
+name: Refresh security dependencies
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Upgrade patched framework and React packages
+        run: |
+          npm install --save-exact next@16.5.1 react@19.2.9 react-dom@19.2.9
+          npm install --save-dev --save-exact eslint-config-next@16.5.1
+      - name: Verify dependency tree
+        run: |
+          npm ls next react react-dom eslint-config-next
+          npm audit --omit=dev
+      - name: Commit refreshed lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git diff --cached --quiet && exit 0
+          git commit -m "fix(security): upgrade Next.js and React to patched releases"
+          git push
