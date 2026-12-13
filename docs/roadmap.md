@@ -16,14 +16,17 @@
 - [x] Kommen-/Gehen-/Pausen-Zustandsautomat und Live-Berechnung offener Intervalle.
 - [x] Abwesenheits- und Berufsschulgutschriften (inkl. Standard 480 Minuten und Ausfall ohne Gutschrift).
 - [x] Tagesabschluss und append-only Gleitzeit-Ledger mit unveränderlichen Korrekturbuchungen.
-- [ ] Vollständige Mitternachtszuordnung, Idempotenz-Use-Cases und erweiterte Grenzfalltests.
+- [ ] Vollständige API-/PostgreSQL-Integrationstests für Mitternachtszuordnung, Idempotenz, Tagesabschluss und Ledger-Aggregation.
+- [x] Manuelle Zeitintervalle prüfen den vollständigen lokalen Datumsbereich mit halboffener Intervallgrenze (Ende exklusiv).
+- [x] Strikte Kalenderdatum-Validierung für Datums- und manuelle ISO-Zeitstempel.
 
 ## Phase 2 – Anwendung
 - [x] Passwortanmeldung, E-Mail-Verifizierung, Ersteinrichtung mit einmaligem Installationscode und geschützte Session.
 - [x] Argon2id-Passworthashes und Passwort-Reset per E-Mail.
 - [x] MFA-Grundfunktionen: E-Mail-OTP, TOTP/Authenticator-App und WebAuthn-Passkeys.
-- [ ] Vollständige Sicherheitsprüfung, Faktor-/Geräteverwaltung und Recovery-Tests.
-- [ ] MFA: E-Mail-OTP, Passkeys/WebAuthn und TOTP-Authenticator-Apps inkl. Recovery-Codes.
+- [ ] Externe Sicherheitsprüfung sowie vollständige Auth-/MFA-Integrations- und Recovery-Tests.
+- [x] MFA-Grundfunktionen und Faktorverwaltung: E-Mail-OTP, Passkeys/WebAuthn, TOTP und Recovery-Codes.
+- [x] OTP-/Recovery-Code-Verschlüsselung und Hashing kurzlebiger Verifikationskennungen.
 - [x] Dashboard mit persistenten Kommen-/Gehen-/Pausen-Aktionen.
 - [x] Eigenständiges responsives Dashboard-Design mit Desktop-Navigation, mobiler Navigation, Live-Uhr und Verbindungsstatus.
 - [x] CSV-Export der Tagesauswertung mit deutschem Excel-kompatiblem Trennzeichen.
@@ -38,11 +41,14 @@
 - [ ] Installationsprüfung und iPhone-optimierte Bedienung.
 - [x] Mobile Bedienoberfläche für Dashboard, Auswertungen, Einstellungen und Sicherheitsverwaltung.
 - [x] Offline-Warteschlange für Zeitaktionen mit stabilen Idempotency Keys und serverseitiger Wiederholung.
+- [x] Offline-Aktionen an Benutzerkonten binden; Background Sync überträgt ausschließlich Aktionen der aktiven Sitzung.
+- [x] Zeitzonenfeste manuelle Zeitbuchungen mit DST-Prüfung; historische Profilzeitzone nach vorhandenen Zeitdaten gesperrt.
+- [x] Tagesabschluss verhindert zukünftige Tage und verfrühte Abschlüsse von Tagen mit positiver Sollzeit.
 - [x] Background Sync API für unterstützte Browser; Online-Event als Fallback.
 - [ ] Interaktive Konfliktauflösung für abgelehnte Offline-Buchungen.
 - [ ] Konfliktbehandlung und Statusanzeige.
 - [x] Playwright-Smoke-Tests für Login, Passwort-Reset und SMTP-geschützte Ersteinrichtung.
-- [ ] Vollständige Auth-/MFA-Integrationstests und Zeiterfassungs-End-to-End-Tests.
+- [ ] Vollständige Auth-/MFA-Integrationstests und authentifizierte Zeiterfassungs-End-to-End-Tests (die vorhandenen Playwright-Tests sind UI-Smoke-Tests für öffentliche Auth-Seiten).
 - [ ] Accessibility- und Responsive-Tests.
 
 ## Phase 4 – Betrieb
