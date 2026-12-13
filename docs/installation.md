@@ -241,39 +241,247 @@ Zeitbuchungen können bei fehlender Verbindung lokal in IndexedDB vorgemerkt und
 
 ## 13. Fehlerbehebung
 
-**Docker-Befehl nicht gefunden**
+Alle folgenden Befehle im Verzeichnis `zeitlotse` ausführen. Bei Problemen zuerst den Ist-Zustand prüfen:
+
+```bash
+docker compose ps -a
+docker compose config --quiet
+docker compose logs --tail=200 app
+docker compose logs --tail=200 db
+curl -i http://127.0.0.1:3180/api/health
+```
+
+Wenn in `.env` ein anderer `APP_PORT` gesetzt ist, ersetze `3180` in der Health-URL durch diesen Port. Poste Logs niemals ungeprüft öffentlich: Sie können interne Hostnamen, E-Mail-Adressen oder andere Betriebsinformationen enthalten. Zugangsdaten und Secrets dürfen nicht weitergegeben werden.
+
+### Installationsskript bricht ab oder Docker fehlt
+
+Das Skript kann Docker automatisch nur auf Debian installieren, wenn der Docker-Befehl noch nicht vorhanden ist. Auf anderen Distributionen musst du Docker Engine und Compose v2 vorher passend zur Distribution installieren.
+
+Prüfe bei Debian:
+
+```bash
+cat /etc/os-release
+command -v docker
+sudo systemctl status docker
+```
+
+Wenn Docker installiert, aber gestoppt ist:
+
+```bash
+sudo systemctl enable --now docker
+docker info
+docker compose version
+```
+
+Danach `bash install.sh` erneut ausführen. Das Skript überschreibt eine vorhandene Docker-Installation nicht.
+
+### „Permission denied“ beim Zugriff auf den Docker-Daemon
+
+Prüfe, ob der Dienst läuft und ob der aktuelle Benutzer Zugriff hat:
 
 ```bash
 sudo systemctl status docker
-sudo systemctl enable --now docker
+sudo docker info
 ```
 
-**Docker Compose v2 fehlt**
+Wenn `sudo docker info` funktioniert, der Aufruf ohne `sudo` aber nicht, fehlen dem Benutzer die Docker-Berechtigungen. Führe die Installation mit Root-Rechten bzw. über `sudo` aus. Die Mitgliedschaft in der Gruppe `docker` ist weitreichend und praktisch mit Root-Rechten gleichzusetzen; füge Benutzer daher nicht unüberlegt hinzu.
 
-Installiere das Compose-Plugin passend zu deiner vorhandenen Docker-Installation. Das Installationsskript ersetzt eine vorhandene Docker-Installation absichtlich nicht.
+### „Docker Compose v2 fehlt“
 
-**Port 3180 ist belegt**
-
-Setze einen anderen Wert für `APP_PORT` in `.env` und starte mit `docker compose up -d` neu.
-
-**Anwendung startet nicht**
+Zeitlotse benötigt das Compose-v2-Unterkommando:
 
 ```bash
-docker compose ps
+docker compose version
+```
+
+Es muss eine Ausgabe mit einer Compose-Version erscheinen. Wenn Docker bereits installiert ist, aber dieses Plugin fehlt, installiert das Zeitlotse-Skript es absichtlich nicht automatisch nach. Installiere das Compose-Plugin passend zu deiner bestehenden Docker-Installation und starte den Installationsvorgang danach erneut.
+
+### Repository kann nicht geklont werden
+
+Das Repository ist privat. Prüfe, ob dein GitHub-Konto Zugriff hat und ob der Server mit einem geeigneten SSH-Key oder einem dafür eingerichteten GitHub-Token authentifiziert ist. Ein normales GitHub-Kontopasswort funktioniert nicht für Git-HTTPS.
+
+```bash
+git ls-remote https://github.com/paulipauli130/zeitlotse.git
+```
+
+Bei SSH-Zugriff stattdessen die konfigurierte SSH-Remote verwenden und den SSH-Key testen. Zugangstoken niemals in die Remote-URL eintragen, in Shell-Verläufen speichern oder in Support-Ausgaben veröffentlichen.
+
+### Port 3180 ist belegt oder die Seite ist nicht erreichbar
+
+Prüfe, welcher Prozess den Port belegt:
+
+```bash
+sudo ss -ltnp 'sport = :3180'
+```
+
+Ändere bei Bedarf in `.env` beispielsweise auf:
+
+```dotenv
+APP_PORT=3181
+```
+
+Dann:
+
+```bash
+docker compose up -d
+curl -i http://127.0.0.1:3181/api/health
+```
+
+Zeitlotse veröffentlicht den Port ausschließlich auf `127.0.0.1`. Für den Zugriff vom eigenen Rechner brauchst du den SSH-Tunnel mit demselben Port, zum Beispiel `ssh -L 3181:127.0.0.1:3181 BENUTZER@SERVER-IP`. PostgreSQL hat absichtlich keinen veröffentlichten Host-Port.
+
+### App-Container startet nicht oder liefert HTTP-Fehler
+
+Prüfe Konfiguration, Status und App-Logs:
+
+```bash
+docker compose config
+docker compose ps -a
+docker compose logs --tail=200 app
+```
+
+Wenn du gerade den Quellcode aktualisiert hast, prüfe zusätzlich den Build. Ein erneuter Build kann so gestartet werden:
+
+```bash
+docker compose up -d --build
+```
+
+Wenn das Problem bleibt, notiere die erste konkrete Fehlermeldung aus den App-Logs sowie den Zeitpunkt des Fehlers. Nicht wiederholt Container oder Volumes löschen – das behebt keine fehlerhafte Konfiguration und kann Daten gefährden.
+
+### Health-Endpunkt meldet `degraded` oder Datenbank ist nicht erreichbar
+
+Der Health-Endpunkt prüft auch die Datenbankverbindung. Bei `503` oder `database: unavailable`:
+
+```bash
+docker compose ps -a
+docker compose logs --tail=200 db
+docker compose exec db sh -lc 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Prüfe, ob der Datenbankcontainer `healthy` ist und ob `POSTGRES_DB`, `POSTGRES_USER` und `POSTGRES_PASSWORD` in `.env` noch zu dem bestehenden Datenbank-Volume passen. Das Ändern der Variablen in `.env` ändert nicht automatisch Benutzername oder Passwort innerhalb einer bereits initialisierten PostgreSQL-Datenbank. Setze das Datenbank-Volume nicht zurück, um einen Verbindungsfehler zu umgehen.
+
+### Datenbankmigration schlägt fehl
+
+Die App führt beim Start die versionierten SQL-Migrationen aus. Prüfe:
+
+```bash
 docker compose logs --tail=200 app
 docker compose logs --tail=200 db
-docker compose config
 ```
 
-**Datenbank ist nicht erreichbar**
+Jede bereits angewendete Migration ist über ihren Dateinamen und SHA-256-Prüfsumme registriert. Wurde eine bereits angewendete SQL-Datei nachträglich geändert, stoppt der Migrationsprozess absichtlich. Bearbeite diese Datei nicht zurück und lösche nicht die Tabelle `schema_migrations`. Lege stattdessen eine neue, aufsteigend nummerierte Migration an. Vor Schemaänderungen und jedem Produktivupdate ist ein Backup anzulegen.
 
-Prüfe, ob der Datenbankcontainer gesund ist und ob `.env` unverändert die gleichen Zugangsdaten enthält, mit denen das Datenbank-Volume initialisiert wurde:
+### Ersteinrichtung oder Registrierung ist nicht möglich
+
+Die erste Kontoerstellung erfordert:
+- eine erreichbare und initialisierte Datenbank,
+- vollständige SMTP-Konfiguration,
+- den korrekten einmaligen `BOOTSTRAP_TOKEN` aus `.env`,
+- ein Passwort mit mindestens 12 Zeichen.
+
+Wenn auf `/setup` der SMTP-Hinweis erscheint, prüfe `SMTP_HOST`, `SMTP_USER` und `SMTP_PASSWORD`. Ohne SMTP wird die Registrierung blockiert, weil die E-Mail-Adresse bestätigt werden muss. Ist bereits ein Konto vorhanden, ist `/setup` geschlossen; weitere Konten werden über `/register` angelegt und brauchen keinen Bootstrap-Code.
+
+### Bestätigungs-, Reset- oder MFA-E-Mail kommt nicht an
+
+Prüfe die SMTP-Werte in `.env` und die Logs:
 
 ```bash
-docker compose exec db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+docker compose logs --tail=200 app
 ```
 
-Wenn du Zugangsdaten in `.env` änderst, werden die Zugangsdaten eines bestehenden PostgreSQL-Volumes dadurch nicht automatisch geändert.
+- Port 587 mit STARTTLS verwendet üblicherweise `SMTP_SECURE=false`.
+- Port 465 mit direktem TLS verwendet üblicherweise `SMTP_SECURE=true`.
+- Host, Port, Benutzername und Passwort müssen exakt zu deinem Mailanbieter passen.
+- `SMTP_FROM` muss eine vom Mailanbieter erlaubte Absenderadresse sein.
+- Spam-/Junk-Ordner und eventuelle Versandbeschränkungen des Anbieters prüfen.
+
+Nach Änderungen an `.env`:
+
+```bash
+docker compose up -d
+```
+
+Ein vorhandenes Postfach oder eine Absenderadresse allein stellt noch keine SMTP-Verbindung her.
+
+### Anmeldung, Cookies oder Passkeys funktionieren nach Domainwechsel nicht
+
+Prüfe die zusammengehörigen Werte in `.env`:
+
+```dotenv
+BETTER_AUTH_URL=https://zeit.example.de
+WEBAUTHN_RP_ID=zeit.example.de
+TRUSTED_ORIGINS=
+```
+
+`BETTER_AUTH_URL` muss der exakten Origin entsprechen, die im Browser verwendet wird (Schema, Host und gegebenenfalls Port). `WEBAUTHN_RP_ID` ist nur der Hostname, nicht die vollständige URL. Passkeys benötigen HTTPS; `localhost` ist für lokale Tests ausgenommen. Alte Passkeys können nach einem Wechsel der Domain nicht automatisch für eine andere RP-ID verwendet werden.
+
+Nach Änderungen an den Werten die Container neu starten. Öffne anschließend die Anwendung über genau die konfigurierte Domain und prüfe, ob Proxy und HTTPS korrekt funktionieren.
+
+### API meldet „Ungültiger Request-Ursprung“ (HTTP 403)
+
+Die Origin des Browser-Requests ist nicht in der erlaubten Liste. Setze `BETTER_AUTH_URL` auf die öffentliche Origin und ergänze weitere tatsächlich verwendete Origins bei Bedarf kommasepariert in `TRUSTED_ORIGINS`, zum Beispiel:
+
+```dotenv
+BETTER_AUTH_URL=https://zeit.example.de
+TRUSTED_ORIGINS=https://zeit.example.de
+```
+
+Verwende nur Origins mit Schema und Host, keine Pfade. Starte die Container neu. Trage keine fremden oder nicht benötigten Domains ein.
+
+### Offline-Buchungen werden nicht synchronisiert
+
+Die Offline-Warteschlange liegt lokal im Browserprofil des Geräts, auf dem die Buchungen erstellt wurden. Stelle auf diesem Gerät die Verbindung wieder her, öffne Zeitlotse erneut und melde dich bei Bedarf wieder an. Kontrolliere die angezeigte Synchronisationsmeldung und danach den Buchungsverlauf.
+
+Wenn eine Buchung vom Server abgelehnt wird, bleibt sie zur Prüfung in der Warteschlange. Mögliche Gründe sind eine Zeitüberschneidung, falsche zeitliche Reihenfolge, ein bereits abgeschlossener Arbeitstag oder ein fehlender Login. Prüfe die Meldung, bevor du Buchungen erneut manuell einträgst, damit keine Doppelbuchung entsteht. Browserdaten/Website-Speicher nicht löschen, solange dort noch ungesendete Aktionen liegen.
+
+### Tagesabschluss oder manuelle Buchung wird abgelehnt
+
+Beim Tagesabschluss darf kein Arbeits- oder Pausenintervall mehr offen sein. Beende zuerst die Arbeitszeit und eine eventuell laufende Pause. Ein bereits abgeschlossener Tag kann nicht erneut abgeschlossen werden.
+
+Für manuelle Buchungen müssen Beginn und Ende auf volle Minuten fallen, das Ende nach dem Beginn und in der Vergangenheit liegen. Eine Pause muss vollständig innerhalb einer bereits erfassten Arbeitszeit liegen. Überschneidungen sind nicht zulässig. Manuelle Nachträge können nur an noch offenen Tagen gespeichert werden. Für abgeschlossene Tage gibt es stattdessen die Gleitzeitkorrektur in den Auswertungen.
+
+### Abwesenheit oder Berufsschultag lässt sich nicht speichern oder ändern
+
+Prüfe, ob am Datum bereits eine andere bestätigte Abwesenheit oder ein Berufsschuleintrag existiert. Abwesenheitszeiträume müssen chronologisch stimmen. Wiederkehrende Berufsschulvorlagen dürfen sich für denselben Wochentag nicht überschneiden.
+
+Ein abgeschlossener Tag ist für Änderungen über die Verwaltungsbereiche gesperrt. Korrigiere in diesem Fall bei Bedarf den Journal-Saldo über **Auswertungen → Korrigieren**. Die Korrektur benötigt eine Begründung.
+
+### Gleitzeitsaldo weicht von deiner Erwartung ab
+
+Kontrolliere in dieser Reihenfolge:
+1. Zeitzone im Profil.
+2. Arbeitszeitmodell und dessen Gültigkeitszeitraum für den betreffenden Tag.
+3. Arbeits- und Pausenintervalle sowie manuelle Nachträge.
+4. Abwesenheits- oder Berufsschulgutschriften.
+5. Ob der Tag bereits abgeschlossen wurde.
+
+Laufende Arbeitszeit wird live angezeigt, ist aber noch nicht endgültig in das Journal übernommen. Die Auswertung zeigt Zeiten in Stunden und Minuten (`hh:mm`), nicht als Dezimalstunden.
+
+### Update-Skript bricht ab
+
+Das Update muss im ursprünglichen Projektverzeichnis, auf `main` und mit einem sauberen Git-Arbeitsverzeichnis laufen. Es benötigt GitHub-Zugriff, Docker und Compose v2. Prüfe die konkrete Fehlermeldung sowie:
+
+```bash
+git status --short --branch
+git remote -v
+docker compose ps
+docker compose logs --tail=200 app
+```
+
+Das Skript erstellt vor dem Update ein verschlüsseltes PostgreSQL-Backup. Bei Build- oder Health-Fehlern setzt es den Anwendungscode auf den vorherigen Commit zurück. Bereits ausgeführte Datenbankmigrationen werden dabei nicht automatisch rückgängig gemacht. Sichere das Backup und die Logs, bevor du weitere Versuche unternimmst.
+
+### Backup kann nicht entschlüsselt oder wiederhergestellt werden
+
+Prüfe:
+- Ist es die richtige Datei mit der Endung `.dump.gpg`?
+- Ist die Datei vollständig übertragen worden?
+- Ist die ursprüngliche `BACKUP_ENCRYPTION_PASSPHRASE` aus der gesicherten `.env` verfügbar?
+- Ist GnuPG installiert?
+
+Die Passphrase lässt sich nicht aus der Backup-Datei rekonstruieren. Ohne sie kann das Backup nicht entschlüsselt werden. Ein Restore kann aktuelle Datenbankobjekte und Daten überschreiben; sichere deshalb vor jeder Wiederherstellung den aktuellen Stand. Das Restore-Skript verlangt zur Bestätigung die Eingabe `RESTORE`.
+
+### Problem bleibt bestehen
+
+Sammle für eine gezielte Analyse die Ausgabe von `docker compose ps -a`, den relevanten Ausschnitt aus `docker compose logs --tail=200 app` und – falls Datenbankprobleme vorliegen – die entsprechenden DB-Logs. Entferne vorher Passwörter, Tokens, private E-Mail-Adressen und andere vertrauliche Werte. Führe keine destruktiven Befehle wie `docker compose down -v` aus, solange kein geprüftes und extern gesichertes Backup existiert.
 
 ## 14. Deinstallation
 
