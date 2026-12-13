@@ -1,5 +1,4 @@
 
-import { Pool } from "pg";
 import nodemailer from "nodemailer";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -7,6 +6,8 @@ import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { timingSafeEqual } from "node:crypto";
+import { pool } from "@/lib/db-pool";
+import { getRuntimeSmtpConfig } from "@/server/admin-settings";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL ist nicht konfiguriert.");
@@ -14,31 +15,19 @@ if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 32) {
   throw new Error("AUTH_SECRET muss mindestens 32 Zeichen lang sein.");
 }
 
-export const pool = new Pool({
-  connectionString,
-  max: 10,
-  idleTimeoutMillis: 20_000,
-  connectionTimeoutMillis: 10_000,
-});
-
-const mailTransport = () => {
-  const host = process.env.SMTP_HOST;
-  const user = process.env.SMTP_USER;
-  const password = process.env.SMTP_PASSWORD;
-  if (!host || !user || !password) {
-    throw new Error("SMTP ist nicht konfiguriert. SMTP_HOST, SMTP_USER und SMTP_PASSWORD fehlen.");
-  }
-  return nodemailer.createTransport({
-    host,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === "true",
-    auth: { user, pass: password },
-  });
-};
+export { pool };
 
 async function sendMail(to: string, subject: string, text: string, html: string) {
-  await mailTransport().sendMail({
-    from: process.env.SMTP_FROM || "Zeitlotse <noreply@paulbuettner.de>",
+  const smtp = await getRuntimeSmtpConfig();
+  if (!smtp) throw new Error("SMTP ist nicht konfiguriert. Hinterlege die Zugangsdaten in der Administration.");
+  const transport = nodemailer.createTransport({
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.secure,
+    auth: { user: smtp.user, pass: smtp.password },
+  });
+  await transport.sendMail({
+    from: smtp.from,
     to,
     subject,
     text,
@@ -86,7 +75,7 @@ export const auth = betterAuth({
     sendVerificationEmail: async ({ user, url }) => {
       // The first admin proves host possession with the one-time setup key.
       // SMTP can be configured later through the admin web interface.
-      if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) return;
+      if (!(await getRuntimeSmtpConfig())) return;
       await sendMail(
         user.email,
         "Zeitlotse – E-Mail-Adresse bestätigen",
@@ -126,7 +115,7 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-up/email") return;
-      if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+      if (!(await getRuntimeSmtpConfig())) {
         throw new APIError("BAD_REQUEST", { message: "Die Registrierung ist derzeit nicht verfügbar, da kein SMTP-Dienst konfiguriert ist." });
       }
       const result = await pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized");
