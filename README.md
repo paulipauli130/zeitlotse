@@ -80,6 +80,7 @@ Die Anwendung bindet standardmäßig ausschließlich an `127.0.0.1:3180`. Domain
 
 - [Installations- und Betriebsanleitung](docs/installation.md)
 - [Architektur und Sicherheit](docs/architecture.md)
+- [Abhängigkeiten und Systemvoraussetzungen](docs/dependencies.md)
 - [Fachliches Domänenmodell](docs/domain-model.md)
 - [Roadmap](docs/roadmap.md)
 
