@@ -32,4 +32,12 @@ describe("trusted origin validation", () => {
   it("rejects cross-site requests without an Origin header", () => {
     expect(isTrustedRequestOrigin(new Request("https://zeit.example/api/v1/clock", { method: "POST", headers: { "sec-fetch-site": "cross-site" } }))).toBe(false);
   });
+
+  it("rejects requests that omit both Origin and Fetch Metadata", () => {
+    expect(isTrustedRequestOrigin(new Request("https://zeit.example/api/v1/clock", { method: "POST" }))).toBe(false);
+  });
+
+  it("allows an explicitly same-origin request when Origin is omitted", () => {
+    expect(isTrustedRequestOrigin(new Request("https://zeit.example/api/v1/clock", { method: "POST", headers: { "sec-fetch-site": "same-origin" } }))).toBe(true);
+  });
 });
