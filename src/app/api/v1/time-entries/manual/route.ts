@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     const timezoneResult = await client.query("SELECT timezone FROM app_users WHERE id = $1", [session.user.id]);
     const timezone = timezoneResult.rows[0]?.timezone as string;
     const localDateResult = await client.query(
-      "SELECT ($1::timestamptz AT TIME ZONE $3)::date AS local_date, ($2::timestamptz AT TIME ZONE $3)::date AS end_local_date",
+      "SELECT ($1::timestamptz AT TIME ZONE $3)::date AS local_date, (($2::timestamptz - interval '1 microsecond') AT TIME ZONE $3)::date AS end_local_date",
       [startsAt, endsAt, timezone],
     );
     const localDate = localDateResult.rows[0].local_date as string;
