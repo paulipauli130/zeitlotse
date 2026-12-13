@@ -136,19 +136,23 @@ export const auth = betterAuth({
       const tokenHash = supplied ? createHash("sha256").update(supplied).digest("hex") : "";
 
       if (tokenHash) {
-        // The lock is transaction-scoped by the authentication adapter's signup transaction.
-        await pool.query("SELECT pg_advisory_lock(72420261213)");
-        const [result, tokenResult] = await Promise.all([
-          pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized"),
-          pool.query("SELECT token_hash FROM installation_bootstrap WHERE id = 1 AND consumed_at IS NULL"),
-        ]);
-        const expected = tokenResult.rows[0]?.token_hash as string | undefined;
-        if (result.rows[0]?.initialized || !expected || !safeTokenMatch(tokenHash, expected)) {
-          await pool.query("SELECT pg_advisory_unlock(72420261213)");
-          throw new APIError("FORBIDDEN", { message: "Der einmalige Admin-Einrichtungsschlüssel ist ungültig oder wurde bereits verwendet." });
+        const client = await pool.connect();
+        try {
+          await client.query("SELECT pg_advisory_lock(72420261213)");
+          const [result, tokenResult] = await Promise.all([
+            client.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized"),
+            client.query("SELECT token_hash FROM installation_bootstrap WHERE id = 1 AND consumed_at IS NULL"),
+          ]);
+          const expected = tokenResult.rows[0]?.token_hash as string | undefined;
+          if (result.rows[0]?.initialized || !expected || !safeTokenMatch(tokenHash, expected)) {
+            throw new APIError("FORBIDDEN", { message: "Der einmalige Admin-Einrichtungsschlüssel ist ungültig oder wurde bereits verwendet." });
+          }
+          await client.query("SELECT pg_advisory_unlock(72420261213)");
+          return;
+        } finally {
+          // A session lock is also released when the dedicated connection closes.
+          client.release();
         }
-        await pool.query("SELECT pg_advisory_unlock(72420261213)");
-        return;
       }
 
       const result = await pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized");
@@ -165,13 +169,33 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          await pool.query(
-            `INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes)
-             SELECT $1, 'Standard – 40 Stunden', (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
-             FROM app_users WHERE id = $1
-             ON CONFLICT (user_id, valid_from) DO NOTHING`,
-            [user.id],
-          );
+          const client = await pool.connect();
+          try {
+            await client.query("BEGIN");
+            await client.query(
+              `INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes)
+               SELECT $1, 'Standard – 40 Stunden', (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
+               FROM app_users WHERE id = $1
+               ON CONFLICT (user_id, valid_from) DO NOTHING`,
+              [user.id],
+            );
+            const consumed = await client.query(
+              `UPDATE installation_bootstrap
+               SET consumed_at = now(), consumed_by = $1
+               WHERE id = 1 AND consumed_at IS NULL
+                 AND token_hash = $2`,
+              [user.id, createHash("sha256").update(process.env.BOOTSTRAP_TOKEN || "").digest("hex")],
+            );
+            if (consumed.rowCount) {
+              await client.query("UPDATE app_users SET role = 'admin' WHERE id = $1", [user.id]);
+            }
+            await client.query("COMMIT");
+          } catch (error) {
+            await client.query("ROLLBACK");
+            throw error;
+          } finally {
+            client.release();
+          }
         },
       },
     },
