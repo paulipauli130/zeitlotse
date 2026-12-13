@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ServiceWorkerRegister } from "./service-worker-register";
+import { DiagnosticsCapture } from "@/components/diagnostics-capture";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
@@ -36,7 +37,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="de" data-theme="dark" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /></head>
-      <body><ThemeProvider>{children}</ThemeProvider><ServiceWorkerRegister /></body>
+      <body><ThemeProvider>{children}</ThemeProvider><ServiceWorkerRegister /><DiagnosticsCapture /></body>
     </html>
   );
 }
