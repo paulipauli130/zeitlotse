@@ -148,7 +148,10 @@ export const auth = betterAuth({
       create: {
         after: async (user) => {
           await pool.query(
-            "INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes) VALUES ($1, 'Standard – 40 Stunden', CURRENT_DATE, 480, 480, 480, 480, 480) ON CONFLICT (user_id, valid_from) DO NOTHING",
+            `INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes)
+             SELECT $1, 'Standard – 40 Stunden', (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
+             FROM app_users WHERE id = $1
+             ON CONFLICT (user_id, valid_from) DO NOTHING`,
             [user.id],
           );
         },
