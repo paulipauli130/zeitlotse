@@ -79,7 +79,7 @@ SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=
 SMTP_PASSWORD=
-SMTP_FROM=Zeitlotse <noreply@paulbuettner.de>
+SMTP_FROM=Zeitlotse <noreply@example.invalid>
 EOF
   chmod 600 .env
   if [[ -n "${SUDO_UID:-}" && -n "${SUDO_GID:-}" ]]; then
@@ -131,6 +131,16 @@ APP_PORT_VALUE="${APP_PORT_VALUE:-3180}"
 for attempt in $(seq 1 60); do
   if curl --fail --silent --output /dev/null "http://127.0.0.1:${APP_PORT_VALUE}/api/health"; then
     log "Zeitlotse wurde gestartet."
+    # The migration runner executes before the health endpoint becomes available.
+    # Persist only a SHA-256 digest; the raw one-time key is never stored in PostgreSQL.
+    if [[ -n "${ADMIN_SETUP_KEY:-}" ]]; then
+      ADMIN_SETUP_KEY_HASH="$(printf '%s' "$ADMIN_SETUP_KEY" | openssl dgst -sha256 | awk '{print $NF}')"
+      docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
+INSERT INTO installation_bootstrap (id, token_hash)
+VALUES (1, '$ADMIN_SETUP_KEY_HASH')
+ON CONFLICT (id) DO NOTHING;
+SQL
+    fi
     printf 'Lokaler Status: http://127.0.0.1:%s/api/health\n' "$APP_PORT_VALUE"
     printf 'App-Port: %s (nur an localhost gebunden)\n' "$APP_PORT_VALUE"
     printf 'Logs: docker compose logs -f app\n'
@@ -145,7 +155,7 @@ for attempt in $(seq 1 60); do
       printf ' automatisch ungültig. Eine erneute Anzeige ist nicht möglich.\n'
       printf '\n %s\n' "$ADMIN_SETUP_KEY"
       printf '============================================================\n'
-    elif ! grep -q '^installation_bootstrap' /dev/null; then
+    else
       printf '\nHinweis: Ein vorhandener Bootstrap-Schlüssel wird aus Sicherheitsgründen nicht erneut angezeigt.\n'
     fi
     if ! grep -q '^SMTP_HOST=.' .env || ! grep -q '^SMTP_USER=.' .env || ! grep -q '^SMTP_PASSWORD=.' .env; then
