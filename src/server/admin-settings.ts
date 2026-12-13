@@ -1,6 +1,5 @@
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { pool } from "@/lib/auth";
-
-const SECRET_KEYS = new Set(["smtp_password"]);
 
 export type AdminSettings = {
   smtpHost: string;
@@ -49,6 +48,22 @@ export async function getAdminSettings(): Promise<AdminSettings> {
   };
 }
 
+function encryptAdminSecret(value: string): string {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || secret.length < 32) throw new Error("AUTH_SECRET ist nicht ausreichend konfiguriert.");
+  const key = createHash("sha256").update(secret).digest();
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return [
+    "enc",
+    "v1",
+    iv.toString("base64"),
+    cipher.getAuthTag().toString("base64"),
+    encrypted.toString("base64"),
+  ].join(":");
+}
+
 export async function saveAdminSettings(
   values: Record<string, string>,
   updatedBy: string,
@@ -58,12 +73,13 @@ export async function saveAdminSettings(
     await client.query("BEGIN");
     for (const [key, value] of Object.entries(values)) {
       if (!/^[a-z_]+$/.test(key) || key === "smtp_password" && !value) continue;
+      const storedValue = key === "smtp_password" ? encryptAdminSecret(value) : value;
       await client.query(
         `INSERT INTO app_settings (key, value, updated_at, updated_by)
          VALUES ($1, $2, now(), $3)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value,
            updated_at = now(), updated_by = EXCLUDED.updated_by`,
-        [key, value, updatedBy],
+        [key, storedValue, updatedBy],
       );
     }
     await client.query("COMMIT");
