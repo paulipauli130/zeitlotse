@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+
 import { Pool } from "pg";
 import nodemailer from "nodemailer";
 import { betterAuth } from "better-auth";
@@ -132,41 +132,12 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-up/email") return;
-      const supplied = ctx.headers?.get("x-zeitlotse-bootstrap") ?? null;
-      const tokenHash = supplied ? createHash("sha256").update(supplied).digest("hex") : "";
-      const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
-
-      if (tokenHash) {
-        const [result, tokenResult] = await Promise.all([
-          pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized"),
-          pool.query("SELECT token_hash FROM installation_bootstrap WHERE id = 1 AND consumed_at IS NULL"),
-        ]);
-        const expected = tokenResult.rows[0]?.token_hash as string | undefined;
-        if (result.rows[0]?.initialized || !expected || !safeTokenMatch(tokenHash, expected)) {
-          throw new APIError("FORBIDDEN", { message: "Der einmalige Admin-Einrichtungsschlüssel ist ungültig oder wurde bereits verwendet." });
-        }
-        const client = await pool.connect();
-        try {
-          await client.query("BEGIN");
-          await client.query("SELECT set_config('zeitlotse.bootstrap_hash', $1, true)", [tokenHash]);
-          // Keep the transaction local to the same backend only for this
-          // validation. The database INSERT trigger serializes actual claims.
-          await client.query("COMMIT");
-        } catch (error) {
-          await client.query("ROLLBACK");
-          throw error;
-        } finally {
-          client.release();
-        }
-        return;
+      if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+        throw new APIError("BAD_REQUEST", { message: "Die Registrierung ist derzeit nicht verfügbar, da kein SMTP-Dienst konfiguriert ist." });
       }
-
       const result = await pool.query("SELECT EXISTS (SELECT 1 FROM app_users) AS initialized");
       if (!result.rows[0]?.initialized) {
-        throw new APIError("FORBIDDEN", { message: "Das erste Benutzerkonto muss über den einmaligen Admin-Einrichtungsschlüssel angelegt werden." });
-      }
-      if (!smtpConfigured) {
-        throw new APIError("BAD_REQUEST", { message: "Die Registrierung ist derzeit nicht verfügbar, da kein SMTP-Dienst konfiguriert ist." });
+        throw new APIError("FORBIDDEN", { message: "Das erste Administratorkonto muss über die geschützte Ersteinrichtung angelegt werden." });
       }
       const settings = await pool.query("SELECT value FROM app_settings WHERE key = 'registration_enabled'");
       if (settings.rows[0]?.value !== "true") {
@@ -178,29 +149,13 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          const client = await pool.connect();
-          try {
-            await client.query("BEGIN");
-            await client.query(
-              `INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes)
-               SELECT $1, 'Standard – 40 Stunden', (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
-               FROM app_users WHERE id = $1
-               ON CONFLICT (user_id, valid_from) DO NOTHING`,
-              [user.id],
-            );
-            // The migration trigger has already atomically consumed the key
-            // and assigned the first account's admin role.
-            await client.query(
-              "UPDATE app_users SET email_verified = true WHERE id = $1 AND role = 'admin' AND NOT $2::boolean",
-              [user.id, Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD)],
-            );
-            await client.query("COMMIT");
-          } catch (error) {
-            await client.query("ROLLBACK");
-            throw error;
-          } finally {
-            client.release();
-          }
+          await pool.query(
+            `INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes)
+             SELECT $1, 'Standard – 40 Stunden', (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
+             FROM app_users WHERE id = $1
+             ON CONFLICT (user_id, valid_from) DO NOTHING`,
+            [user.id],
+          );
         },
       },
     },
