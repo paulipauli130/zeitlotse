@@ -6,6 +6,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { timingSafeEqual } from "node:crypto";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL ist nicht konfiguriert.");
@@ -43,13 +44,6 @@ async function sendMail(to: string, subject: string, text: string, html: string)
     text,
     html,
   });
-}
-
-function safeTokenMatch(candidate: string | null, expected: string | undefined) {
-  if (!candidate || !expected) return false;
-  const a = Buffer.from(candidate);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 const baseURL = process.env.BETTER_AUTH_URL || "http://localhost:3000";
