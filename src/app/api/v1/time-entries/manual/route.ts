@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
+import { ensureWorkday } from "@/server/workdays";
 
 export const runtime = "nodejs";
 const schema = z.object({
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Beginn und Ende müssen auf volle Minuten fallen; das Ende muss nach dem Beginn liegen." }, { status: 400 });
   }
   if (endsAt.getTime() > Date.now()) return NextResponse.json({ error: "Manuelle Zeitbuchungen dürfen nicht in der Zukunft enden." }, { status: 400 });
+  if (endsAt.getTime() - startsAt.getTime() > 7 * 24 * 60 * 60 * 1000) return NextResponse.json({ error: "Eine manuelle Zeitbuchung darf höchstens sieben Tage umfassen." }, { status: 400 });
 
   const client = await pool.connect();
   try {
@@ -41,25 +43,22 @@ export async function POST(request: Request) {
 
     const timezoneResult = await client.query("SELECT timezone FROM app_users WHERE id = $1", [session.user.id]);
     const timezone = timezoneResult.rows[0]?.timezone as string;
-    const localDateResult = await client.query("SELECT ($1::timestamptz AT TIME ZONE $2)::date AS local_date", [startsAt, timezone]);
-    const localDate = localDateResult.rows[0].local_date;
-    await client.query(
-      `INSERT INTO workdays (user_id, local_date, target_minutes, schedule_id)
-       SELECT $1, d.local_date,
-         COALESCE(CASE EXTRACT(ISODOW FROM d.local_date)
-           WHEN 1 THEN s.monday_minutes WHEN 2 THEN s.tuesday_minutes
-           WHEN 3 THEN s.wednesday_minutes WHEN 4 THEN s.thursday_minutes
-           WHEN 5 THEN s.friday_minutes WHEN 6 THEN s.saturday_minutes WHEN 7 THEN s.sunday_minutes
-         END, 0), s.id
-       FROM (SELECT $2::date AS local_date) d
-       LEFT JOIN LATERAL (
-         SELECT * FROM work_schedules WHERE user_id = $1 AND valid_from <= d.local_date
-           AND (valid_until IS NULL OR valid_until > d.local_date)
-         ORDER BY valid_from DESC LIMIT 1
-       ) s ON true
-       ON CONFLICT (user_id, local_date) DO NOTHING`,
-      [session.user.id, localDate],
+    const localDateResult = await client.query(
+      "SELECT ($1::timestamptz AT TIME ZONE $3)::date AS local_date, ($2::timestamptz AT TIME ZONE $3)::date AS end_local_date",
+      [startsAt, endsAt, timezone],
     );
+    const localDate = localDateResult.rows[0].local_date as string;
+    const endLocalDate = localDateResult.rows[0].end_local_date as string;
+    const closedDays = await client.query(
+      "SELECT local_date FROM workdays WHERE user_id = $1 AND status = 'closed' AND local_date BETWEEN $2::date AND $3::date ORDER BY local_date LIMIT 1 FOR UPDATE",
+      [session.user.id, localDate, endLocalDate],
+    );
+    if (closedDays.rowCount) throw new Error("DAY_CLOSED");
+    const affectedDates = await client.query(
+      "SELECT day::date AS local_date FROM generate_series($1::date, $2::date, interval '1 day') AS days(day)",
+      [localDate, endLocalDate],
+    );
+    for (const day of affectedDates.rows) await ensureWorkday(client, session.user.id, day.local_date);
     const workday = await client.query("SELECT id, status FROM workdays WHERE user_id = $1 AND local_date = $2 FOR UPDATE", [session.user.id, localDate]);
     if (!workday.rowCount || workday.rows[0].status !== "open") throw new Error("DAY_CLOSED");
 
