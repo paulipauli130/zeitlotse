@@ -100,7 +100,11 @@ export const auth = betterAuth({
       issuer: "Zeitlotse",
       twoFactorTable: "two_factor",
       allowPasswordless: true,
+      backupCodeOptions: {
+        storeBackupCodes: "encrypted",
+      },
       otpOptions: {
+        storeOTP: "encrypted",
         async sendOTP({ user, otp }) {
           await sendMail(
             user.email,
