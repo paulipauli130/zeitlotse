@@ -145,8 +145,7 @@ export const auth = betterAuth({
         if (result.rows[0]?.initialized || !expected || !safeTokenMatch(tokenHash, expected)) {
           throw new APIError("FORBIDDEN", { message: "Der einmalige Admin-Einrichtungsschlüssel ist ungültig oder wurde bereits verwendet." });
         }
-        // The INSERT trigger takes the database transaction lock and consumes
-        // the key atomically with the first user row.
+        await pool.query("SELECT set_config('zeitlotse.bootstrap_hash', $1, false)", [tokenHash]);
         return;
       }
 
