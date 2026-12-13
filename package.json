@@ -25,7 +25,8 @@
     "qrcode": "^1.5.4",
     "react": "19.2.9",
     "react-dom": "19.2.9",
-    "zod": "^4.1.0"
+    "zod": "^4.1.0",
+    "kysely": "^0.29.9"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",

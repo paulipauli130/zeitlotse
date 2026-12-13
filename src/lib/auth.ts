@@ -6,6 +6,7 @@ import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { timingSafeEqual } from "node:crypto";
+import { PostgresDialect } from "kysely";
 import { pool } from "@/lib/db-pool";
 import { getRuntimeSmtpConfig } from "@/server/admin-settings";
 
@@ -46,11 +47,14 @@ export const auth = betterAuth({
   baseURL,
   secret: process.env.AUTH_SECRET,
   trustedOrigins,
-  database: pool,
+  database: {
+    dialect: new PostgresDialect({ pool }),
+    type: "postgres",
+    casing: "snake",
+  },
   advanced: {
     database: {
       generateId: "uuid",
-      casing: "snake_case",
     },
     useSecureCookies: baseURL.startsWith("https://"),
   },
