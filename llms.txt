@@ -204,6 +204,12 @@ Restore can overwrite current database contents. First make a fresh backup, then
 - The JSON export inside the app is a user-data export, not a complete server/database backup.
 - The repository is under active development; it is not automatically production-approved or guaranteed GDPR-compliant.
 
+## Diagnostic report
+
+Zeitlotse provides an authenticated diagnostics page at `/diagnostics`. After reproducing a problem, users can export a JSON support report containing sanitized browser runtime errors, failed same-origin API calls (method, path, HTTP status, duration and response request ID), browser/runtime metadata, app/database health, and recent in-memory server errors belonging to the authenticated user. Browser events are stored locally in browser localStorage and are not automatically uploaded. Server diagnostics are held only in the current Node.js process memory and are lost on app restart. They contain no request bodies, cookies, credentials, work-time entries or database rows. Error text and stack traces are sanitized for common email and credential patterns, but users must review the export before sharing.
+
+For additional server-side logs, operators can run `docker compose logs --no-color --since=2h app > zeitlotse-app-logs.txt` and, if needed, `docker compose logs --no-color --since=2h db > zeitlotse-db-logs.txt` from the project directory. Review and redact sensitive values before sharing. Never attach `.env`, database dumps or backup files. See [docs/diagnostics.md](docs/diagnostics.md).
+
 ## Troubleshooting quick reference
 
 Start with:
@@ -250,6 +256,7 @@ Use these documents as the source of truth. If this LLM reference conflicts with
 - [Domain model and calculation rules](docs/domain-model.md)
 - [Database migration rules](database/migrations/README.md)
 - [Main README](README.md)
+- [Diagnostic report and log collection](docs/diagnostics.md)
 - [License (GNU AGPL-3.0-only)](LICENSE)
 - [Contribution guidelines](CONTRIBUTING.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)
