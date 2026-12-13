@@ -51,7 +51,7 @@ if ! command -v openssl >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || 
   as_root apt-get install -y openssl curl gnupg
 fi
 
-BOOTSTRAP_TOKEN_CREATED=0
+ADMIN_SETUP_KEY_CREATED=0
 if [[ -e .env ]]; then
   log "Vorhandene .env erkannt – bestehende Zugangsdaten werden nicht überschrieben."
 else
@@ -60,8 +60,8 @@ else
   POSTGRES_PASSWORD="$(openssl rand -hex 32)"
   AUTH_SECRET="$(openssl rand -hex 48)"
   BACKUP_ENCRYPTION_PASSPHRASE="$(openssl rand -hex 32)"
-  BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
-  BOOTSTRAP_TOKEN_CREATED=1
+  ADMIN_SETUP_KEY="$(openssl rand -hex 32)"
+  ADMIN_SETUP_KEY_CREATED=1
   cat > .env <<EOF
 APP_PORT=3180
 APP_TIMEZONE=Europe/Berlin
@@ -70,7 +70,7 @@ POSTGRES_USER=zeitlotse
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 AUTH_SECRET=$AUTH_SECRET
 BACKUP_ENCRYPTION_PASSPHRASE=$BACKUP_ENCRYPTION_PASSPHRASE
-BOOTSTRAP_TOKEN=$BOOTSTRAP_TOKEN
+BOOTSTRAP_TOKEN=$ADMIN_SETUP_KEY
 BETTER_AUTH_URL=http://localhost:3180
 WEBAUTHN_RP_ID=localhost
 TRUSTED_ORIGINS=
@@ -88,9 +88,9 @@ EOF
 fi
 
 if ! grep -q '^BOOTSTRAP_TOKEN=.' .env; then
-  BOOTSTRAP_TOKEN_VALUE="$(openssl rand -hex 32)"
-  printf '\nBOOTSTRAP_TOKEN=%s\n' "$BOOTSTRAP_TOKEN_VALUE" >> .env
-  BOOTSTRAP_TOKEN_CREATED=1
+  ADMIN_SETUP_KEY="$(openssl rand -hex 32)"
+  printf '\nBOOTSTRAP_TOKEN=%s\n' "$ADMIN_SETUP_KEY" >> .env
+  ADMIN_SETUP_KEY_CREATED=1
 fi
 
 append_env_default() {
@@ -109,6 +109,7 @@ append_env_default SMTP_SECURE "false"
 append_env_default SMTP_USER ""
 append_env_default SMTP_PASSWORD ""
 append_env_default SMTP_FROM "Zeitlotse <noreply@paulbuettner.de>"
+append_env_default ALLOW_REGISTRATION "false"
 if ! grep -q '^BACKUP_ENCRYPTION_PASSPHRASE=.' .env; then
   printf 'BACKUP_ENCRYPTION_PASSPHRASE=%s\n' "$(openssl rand -hex 32)" >> .env
 fi
@@ -136,8 +137,16 @@ for attempt in $(seq 1 60); do
     printf 'Updates: bash scripts/update.sh\n'
     printf 'Status: docker compose ps\n'
     printf 'Stoppen: docker compose down (Datenbank-Volume bleibt erhalten)\n'
-    if [[ "$BOOTSTRAP_TOKEN_CREATED" -eq 1 ]]; then
-      printf '\nERSTEINRICHTUNGSCODE (jetzt sicher kopieren): %s\n' "$(awk -F= '$1 == \"BOOTSTRAP_TOKEN\" {print $2}' .env | tail -n1)"
+    if [[ "$ADMIN_SETUP_KEY_CREATED" -eq 1 ]]; then
+      printf '\n============================================================\n'
+      printf ' EINMALIGER ADMIN-EINRICHTUNGSSCHLÜSSEL\n'
+      printf ' Kopiere ihn jetzt und bewahre ihn sicher auf.\n'
+      printf ' Er wird nur beim ersten Konto akzeptiert und danach\n'
+      printf ' automatisch ungültig. Eine erneute Anzeige ist nicht möglich.\n'
+      printf '\n %s\n' "$ADMIN_SETUP_KEY"
+      printf '============================================================\n'
+    elif ! grep -q '^installation_bootstrap' /dev/null; then
+      printf '\nHinweis: Ein vorhandener Bootstrap-Schlüssel wird aus Sicherheitsgründen nicht erneut angezeigt.\n'
     fi
     if ! grep -q '^SMTP_HOST=.' .env || ! grep -q '^SMTP_USER=.' .env || ! grep -q '^SMTP_PASSWORD=.' .env; then
       printf 'Hinweis: SMTP ist noch nicht konfiguriert. Trage SMTP_HOST, SMTP_USER und SMTP_PASSWORD in .env ein und starte mit docker compose up -d neu.\n'
