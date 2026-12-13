@@ -1,6 +1,6 @@
 export function isTrustedRequestOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) return request.headers.get("sec-fetch-site") !== "cross-site";
+  if (!origin) return request.headers.get("sec-fetch-site") === "same-origin";
   if (origin === "null") return false;
 
   const configured = [
