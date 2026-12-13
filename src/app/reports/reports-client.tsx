@@ -131,7 +131,7 @@ export function ReportsClient() {
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-9">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-5">
           <div><Link href="/" className="text-xs font-semibold text-[var(--brand-dark)] hover:underline">← Zur Übersicht</Link><p className="mt-4 text-[10px] font-extrabold tracking-[.18em] text-slate-400">ZEITLOTSE / JOURNAL</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--foreground)]">Auswertungen</h1><p className="mt-1 text-sm text-[var(--muted)]">Deine Arbeitszeit, nachvollziehbar bis auf die Minute.</p></div>
-          <button onClick={exportCsv} disabled={!data || data.days.length === 0} className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-40">CSV exportieren ↓</button>
+          <div className="flex flex-wrap gap-2"><Link href="/diagnostics" className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700">Fehlerbericht</Link><button onClick={exportCsv} disabled={!data || data.days.length === 0} className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-40">CSV exportieren ↓</button></div>
         </header>
 
         <section className="mt-6 rounded-xl border border-[var(--line)] bg-white p-4 shadow-sm sm:p-5">
