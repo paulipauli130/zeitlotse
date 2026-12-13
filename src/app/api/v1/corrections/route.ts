@@ -28,8 +28,8 @@ export async function POST(request: Request) {
     if (delta !== 0) {
       const correctionId = randomUUID();
       await client.query(
-        "INSERT INTO ledger_entries (user_id, workday_id, entry_type, amount_minutes, source_key, reason) VALUES ($1,$2,'manual_adjustment',$3,$4,$5)",
-        [session.user.id, day.rows[0].id, delta, "correction:" + correctionId, parsed.data.reason],
+        "INSERT INTO ledger_entries (user_id, workday_id, entry_type, amount_minutes, source_key) VALUES ($1,$2,'manual_adjustment',$3,$4)",
+        [session.user.id, day.rows[0].id, delta, "correction:" + correctionId],
       );
       await client.query(
         "INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, entity_id, reason, details) VALUES ($1,$1,'workday.corrected','workday',$2,$3,$4::jsonb)",
