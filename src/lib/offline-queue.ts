@@ -3,10 +3,22 @@ export type PendingClockAction = {
   idempotencyKey: string;
   action: ClockAction;
   occurredAt: string;
+  /** Missing only on legacy entries created before user-scoped queues were introduced. */
+  ownerUserId?: string;
 };
 
 const DATABASE = "zeitlotse-offline";
 const STORE = "pending-clock-actions";
+
+export function partitionPendingClockActions(actions: PendingClockAction[], ownerUserId: string) {
+  const owned: PendingClockAction[] = [];
+  let unassigned = 0;
+  for (const action of actions) {
+    if (!action.ownerUserId) unassigned += 1;
+    else if (action.ownerUserId === ownerUserId) owned.push(action);
+  }
+  return { owned, unassigned };
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -22,11 +34,12 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export async function enqueueClockAction(action: PendingClockAction): Promise<void> {
+export async function enqueueClockAction(action: Omit<PendingClockAction, "ownerUserId">, ownerUserId: string): Promise<void> {
+  if (!ownerUserId) throw new Error("Offline-Buchung kann keinem Benutzerkonto zugeordnet werden.");
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
     const transaction = db.transaction(STORE, "readwrite");
-    transaction.objectStore(STORE).put(action);
+    transaction.objectStore(STORE).put({ ...action, ownerUserId });
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error || new Error("Offline-Buchung konnte nicht gespeichert werden."));
     transaction.onabort = () => reject(transaction.error || new Error("Offline-Buchung wurde abgebrochen."));
@@ -61,8 +74,8 @@ async function removePending(idempotencyKey: string): Promise<void> {
   db.close();
 }
 
-export async function syncPendingClockActions(): Promise<{ synced: number; remaining: number; error?: string }> {
-  const pending = await listPending();
+export async function syncPendingClockActions(ownerUserId: string): Promise<{ synced: number; remaining: number; unassigned: number; error?: string }> {
+  const { owned: pending, unassigned } = partitionPendingClockActions(await listPending(), ownerUserId);
   let synced = 0;
   for (const action of pending) {
     let response: Response;
@@ -71,18 +84,22 @@ export async function syncPendingClockActions(): Promise<{ synced: number; remai
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(action),
+        body: JSON.stringify({
+          action: action.action,
+          idempotencyKey: action.idempotencyKey,
+          occurredAt: action.occurredAt,
+        }),
       });
     } catch {
-      return { synced, remaining: pending.length - synced, error: "Keine Verbindung. Buchungen bleiben lokal gespeichert." };
+      return { synced, remaining: pending.length - synced, unassigned, error: "Keine Verbindung. Buchungen bleiben lokal gespeichert." };
     }
-    if (response.status === 401) return { synced, remaining: pending.length - synced, error: "Bitte erneut anmelden, um Offline-Buchungen zu synchronisieren." };
+    if (response.status === 401) return { synced, remaining: pending.length - synced, unassigned, error: "Bitte erneut anmelden, um Offline-Buchungen zu synchronisieren." };
     if (!response.ok) {
       const body = await response.json().catch(() => ({})) as { error?: string };
-      return { synced, remaining: pending.length - synced, error: body.error || "Eine Offline-Buchung benötigt eine manuelle Prüfung." };
+      return { synced, remaining: pending.length - synced, unassigned, error: body.error || "Eine Offline-Buchung benötigt eine manuelle Prüfung." };
     }
     await removePending(action.idempotencyKey);
     synced += 1;
   }
-  return { synced, remaining: 0 };
+  return { synced, remaining: 0, unassigned };
 }
