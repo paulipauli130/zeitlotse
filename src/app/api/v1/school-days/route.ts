@@ -92,6 +92,12 @@ export async function POST(request: Request) {
       await client.query("COMMIT");
       return NextResponse.json(row);
     }
+    const workday = await client.query(
+      "SELECT status FROM workdays WHERE user_id = $1 AND local_date = $2 FOR UPDATE",
+      [session.user.id, value.localDate],
+    );
+    if (workday.rows[0]?.status === "closed") throw new Error("DAY_CLOSED");
+
     const conflict = await client.query(
       "SELECT 1 FROM absences WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= $2::date AND ends_on >= $2::date LIMIT 1",
       [session.user.id, value.localDate],
@@ -110,9 +116,10 @@ export async function POST(request: Request) {
     const code = error instanceof Error ? error.message : "";
     const messages: Record<string, string> = {
       DATE_CONFLICT: "Für diesen Tag ist bereits eine Abwesenheit hinterlegt.",
+      DAY_CLOSED: "Dieser Arbeitstag ist bereits abgeschlossen und kann nicht mehr geändert werden.",
       DATE_EXISTS: "Für diesen Tag existiert bereits ein Berufsschuleintrag.",
       IDEMPOTENCY_CONFLICT: "Der Buchungsschlüssel wurde bereits für einen anderen Berufsschultag verwendet.",
     };
-    return NextResponse.json({ error: messages[code] || "Berufsschultag konnte nicht gespeichert werden." }, { status: code === "DATE_CONFLICT" || code === "DATE_EXISTS" || code === "IDEMPOTENCY_CONFLICT" ? 409 : 400 });
+    return NextResponse.json({ error: messages[code] || "Berufsschultag konnte nicht gespeichert werden." }, { status: code === "DATE_CONFLICT" || code === "DATE_EXISTS" || code === "IDEMPOTENCY_CONFLICT" || code === "DAY_CLOSED" ? 409 : 400 });
   } finally { client.release(); }
 }
