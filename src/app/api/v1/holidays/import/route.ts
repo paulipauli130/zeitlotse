@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
 import { auth, pool } from "@/lib/auth";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { ensureWorkday } from "@/server/workdays";
@@ -47,13 +48,13 @@ export async function POST(request: Request) {
       const date = calendarDateSchema.safeParse(holiday.date);
       if (!date.success) continue;
       const conflict = await client.query(
-        "SELECT 1 FROM absences WHERE user_id=$1 AND status='confirmed' AND starts_on <= $2::date AND ends_on >= $2::date UNION ALL SELECT 1 FROM school_days WHERE user_id=$1 AND local_date=$2::date LIMIT 1",
+        "SELECT 1 FROM absences WHERE user_id=$1 AND status='confirmed' AND starts_on <= $2::date AND ends_on >= $2::date UNION ALL SELECT 1 FROM school_days WHERE user_id=$1 AND local_date=$2::date UNION ALL SELECT 1 FROM workdays WHERE user_id=$1 AND local_date=$2::date AND status='closed' LIMIT 1",
         [session.user.id, holiday.date],
       );
       if (conflict.rowCount) { skipped++; continue; }
       const inserted = await client.query(
         "INSERT INTO absences(user_id,absence_type,starts_on,ends_on,description,status,idempotency_key) VALUES($1,'public_holiday',$2,$2,$3,'confirmed',$4) ON CONFLICT(user_id,idempotency_key) DO NOTHING RETURNING starts_on",
-        [session.user.id, holiday.date, holiday.localName || holiday.name || "Gesetzlicher Feiertag", crypto.randomUUID()],
+        [session.user.id, holiday.date, holiday.localName || holiday.name || "Gesetzlicher Feiertag", randomUUID()],
       );
       if (inserted.rowCount) {
         created.push(holiday.date);
