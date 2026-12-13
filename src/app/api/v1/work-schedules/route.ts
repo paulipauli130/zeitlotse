@@ -40,8 +40,15 @@ export async function POST(request: Request) {
   try {
     await client.query("BEGIN");
     await client.query("SELECT id FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
-    const conflict = await client.query("SELECT id FROM work_schedules WHERE user_id=$1 AND valid_from < COALESCE($3::date,'infinity'::date) AND COALESCE(valid_until,'infinity'::date) > $2::date LIMIT 1", [session.user.id, value.validFrom, value.validUntil || null]);
-    if (conflict.rowCount) throw new Error("SCHEDULE_OVERLAP");
+    const futureConflict = await client.query(
+      "SELECT id FROM work_schedules WHERE user_id=$1 AND valid_from >= $2::date AND valid_from < COALESCE($3::date,'infinity'::date) LIMIT 1",
+      [session.user.id, value.validFrom, value.validUntil || null],
+    );
+    if (futureConflict.rowCount) throw new Error("SCHEDULE_OVERLAP");
+    await client.query(
+      "UPDATE work_schedules SET valid_until=$2 WHERE user_id=$1 AND valid_from < $2::date AND (valid_until IS NULL OR valid_until > $2::date)",
+      [session.user.id, value.validFrom],
+    );
     const result = await client.query(
       `INSERT INTO work_schedules (user_id,name,valid_from,valid_until,monday_minutes,tuesday_minutes,wednesday_minutes,thursday_minutes,friday_minutes,saturday_minutes,sunday_minutes)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
