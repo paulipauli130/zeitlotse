@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { calendarDateSchema } from "@/lib/date-validation";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
 
 export const runtime = "nodejs";
 const schema = z.object({
   name: z.string().trim().min(2).max(100),
-  validFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  validFrom: calendarDateSchema,
+  validUntil: calendarDateSchema.nullable().optional(),
   mondayMinutes: z.number().int().min(0).max(1440),
   tuesdayMinutes: z.number().int().min(0).max(1440),
   wednesdayMinutes: z.number().int().min(0).max(1440),
