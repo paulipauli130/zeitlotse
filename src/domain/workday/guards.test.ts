@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertWorkdayNotFuture, assertWorkdaysOpen } from "./guards";
+import { assertWorkdayHasCloseEvidence, assertWorkdayNotFuture, assertWorkdaysOpen } from "./guards";
 
 describe("workday lifecycle guards", () => {
   it("allows mutations when every affected day is open", () => {
@@ -15,5 +15,16 @@ describe("workday lifecycle guards", () => {
     expect(() => assertWorkdayNotFuture("2026-12-13", "2026-12-13")).not.toThrow();
     expect(() => assertWorkdayNotFuture("2026-12-12", "2026-12-13")).not.toThrow();
     expect(() => assertWorkdayNotFuture("2026-12-14", "2026-12-13")).toThrow("FUTURE_WORKDAY");
+  });
+});
+
+describe("same-day close evidence", () => {
+  it("requires completed work or a credit before closing today", () => {
+    expect(() => assertWorkdayHasCloseEvidence("2026-12-13", "2026-12-13", true)).not.toThrow();
+    expect(() => assertWorkdayHasCloseEvidence("2026-12-13", "2026-12-13", false)).toThrow("DAY_NOT_STARTED");
+  });
+
+  it("still allows a past day without entries to be closed", () => {
+    expect(() => assertWorkdayHasCloseEvidence("2026-12-12", "2026-12-13", false)).not.toThrow();
   });
 });
