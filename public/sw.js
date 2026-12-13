@@ -1,4 +1,4 @@
-const CACHE_NAME = "zeitlotse-shell-v1";
+const CACHE_NAME = "zeitlotse-shell-v2";
 const OFFLINE_URL = "/offline.html";
 const DB_NAME = "zeitlotse-offline";
 const STORE_NAME = "pending-clock-actions";
@@ -79,15 +79,39 @@ async function deletePendingAction(idempotencyKey) {
   db.close();
 }
 
+async function getSignedInUserId() {
+  try {
+    const response = await fetch("/api/v1/profile", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    const profile = await response.json();
+    return typeof profile?.id === "string" ? profile.id : null;
+  } catch {
+    return null;
+  }
+}
+
 async function syncClockQueue() {
-  const actions = await getPendingActions();
+  // Never replay a queue item unless it is explicitly bound to this session's user.
+  const ownerUserId = await getSignedInUserId();
+  if (!ownerUserId) return;
+
+  const storedActions = await getPendingActions();
+  const actions = storedActions.filter((action) => action.ownerUserId === ownerUserId);
   let synced = 0;
   for (const action of actions) {
     const response = await fetch("/api/v1/clock", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(action),
+      body: JSON.stringify({
+        action: action.action,
+        idempotencyKey: action.idempotencyKey,
+        occurredAt: action.occurredAt,
+      }),
     });
     if (response.status === 401 || !response.ok) break;
     await deletePendingAction(action.idempotencyKey);
