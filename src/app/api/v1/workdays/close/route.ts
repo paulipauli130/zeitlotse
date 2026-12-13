@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { auth, pool } from "@/lib/auth";
+import { assertWorkdayNotFuture } from "@/domain/workday/guards";
 
 export const runtime = "nodejs";
 const bodySchema = z.object({ localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
@@ -18,9 +19,13 @@ export async function POST(request: Request) {
   try {
     await client.query("BEGIN");
     const localDate = parsed.data.localDate;
-    const user = await client.query("SELECT timezone FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
+    const user = await client.query(
+      "SELECT timezone, (now() AT TIME ZONE timezone)::date::text AS local_today FROM app_users WHERE id = $1 FOR UPDATE",
+      [session.user.id],
+    );
     const timezone = user.rows[0]?.timezone as string | undefined;
     if (!timezone) throw new Error("USER_NOT_FOUND");
+    assertWorkdayNotFuture(localDate, String(user.rows[0].local_today));
 
     await client.query(
       `INSERT INTO workdays (user_id, local_date, target_minutes, schedule_id)
@@ -111,9 +116,10 @@ export async function POST(request: Request) {
       USER_NOT_FOUND: "Benutzerkonto nicht gefunden.",
       WORKDAY_NOT_FOUND: "Für diesen Tag existiert noch kein Arbeitstag.",
       ALREADY_CLOSED: "Dieser Arbeitstag wurde bereits abgeschlossen.",
+      FUTURE_WORKDAY: "Ein zukünftiger Arbeitstag kann noch nicht abgeschlossen werden.",
       OPEN_INTERVAL: "Es gibt noch eine offene Arbeits- oder Pausenbuchung.",
     };
-    return NextResponse.json({ error: messages[code] || "Tagesabschluss fehlgeschlagen." }, { status: 409 });
+    return NextResponse.json({ error: messages[code] || "Tagesabschluss fehlgeschlagen." }, { status: code === "FUTURE_WORKDAY" ? 400 : 409 });
   } finally {
     client.release();
   }
