@@ -1,4 +1,5 @@
 import { pool } from "@/lib/auth";
+import { assertWorkdaysOpen } from "@/domain/workday/guards";
 
 export type ClockAction = "clock_in" | "clock_out" | "break_start" | "break_end";
 
@@ -61,9 +62,21 @@ export async function applyClockAction(userId: string, action: ClockAction, idem
       [userId],
     );
     const openBreak = await client.query(
-      "SELECT id, starts_at FROM time_entries WHERE user_id = $1 AND entry_type = 'break' AND ends_at IS NULL FOR UPDATE",
+      "SELECT id, starts_at, workday_id FROM time_entries WHERE user_id = $1 AND entry_type = 'break' AND ends_at IS NULL FOR UPDATE",
       [userId],
     );
+
+    const affectedWorkdayIds = [...new Set([
+      currentWorkdayId,
+      openWork.rows[0]?.workday_id as string | undefined,
+      openBreak.rows[0]?.workday_id as string | undefined,
+    ].filter((id): id is string => Boolean(id)))];
+    const affectedWorkdays = await client.query(
+      "SELECT id, status FROM workdays WHERE user_id = $1 AND id = ANY($2::uuid[]) FOR UPDATE",
+      [userId, affectedWorkdayIds],
+    );
+    if (affectedWorkdays.rowCount !== affectedWorkdayIds.length) throw new Error("DAY_CLOSED");
+    assertWorkdaysOpen(affectedWorkdays.rows.map((day) => day.status));
 
     let entryId: string | null = null;
     if (action === "clock_in") {
