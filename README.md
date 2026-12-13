@@ -8,6 +8,8 @@
 
 **Persönliche Arbeitszeitverwaltung. Klar erfasst. Nachvollziehbar ausgewertet.**
 
+<p><a href="docs/guide.md"><strong>📘 GUIDE ÖFFNEN · BENUTZERHANDBUCH</strong></a></p>
+
 [Funktionsübersicht](#funktionen) · [Dokumentation](#dokumentation) · [Installation](docs/installation.md) · [Roadmap](docs/roadmap.md)
 
 </div>
@@ -78,6 +80,7 @@ Die Anwendung bindet standardmäßig ausschließlich an `127.0.0.1:3180`. Domain
 
 ## Dokumentation
 
+- [📘 Guide – vollständiges Benutzerhandbuch und Fehlerbehebung](docs/guide.md)
 - [Installations- und Betriebsanleitung](docs/installation.md)
 - [Architektur und Sicherheit](docs/architecture.md)
 - [Abhängigkeiten und Systemvoraussetzungen](docs/dependencies.md)
