@@ -186,7 +186,7 @@ Das Update-Skript:
 
 Die vorhandene `.env`-Datei, der PostgreSQL-Docker-Volume und damit deine Zugangsdaten und Daten bleiben erhalten. Das Skript ersetzt keine Konfiguration und löscht keine Volumes. Bei einem fehlgeschlagenen Build oder Health-Check setzt es den Anwendungscode auf den vorherigen Commit zurück. Das Datenbank-Backup bleibt für eine nötige manuelle Wiederherstellung erhalten; bereits ausgeführte Datenbankmigrationen werden nicht automatisch rückgängig gemacht.
 
-**Wichtig:** Das Skript muss auf dem Debian-Server im Projektverzeichnis ausgeführt werden. Der Server benötigt weiterhin GitHub-Zugriff auf das private Repository. Bei SSH-Deploy-Key oder GitHub-Token bleiben die bestehenden Git-Zugangsdaten unverändert. Die Aktualisierung wird absichtlich nicht aus der Weboberfläche heraus gestartet, da die App dafür keinen Zugriff auf Docker-Socket oder Root-Rechte erhalten soll.
+**Wichtig:** Das Skript muss auf dem Debian-Server im Projektverzeichnis ausgeführt werden. Da das Repository öffentlich ist, benötigt der Server für Updates keine GitHub-Anmeldung. Die Aktualisierung wird absichtlich nicht aus der Weboberfläche heraus gestartet, da die App dafür keinen Zugriff auf Docker-Socket oder Root-Rechte erhalten soll.
 
 Bei zukünftigen Datenbankänderungen müssen versionierte Migrationen ausgeführt werden. Das initiale SQL-Skript unter `database/init` wird vom PostgreSQL-Image nur beim Erstellen eines leeren Datenbank-Volumes ausgeführt. Änderungen an dieser Datei aktualisieren keine bereits installierte Datenbank. Lösche das Volume nicht, um ein Update zu erzwingen.
 
