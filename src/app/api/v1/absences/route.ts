@@ -9,6 +9,7 @@ import { calendarDateSchema } from "@/lib/date-validation";
 export const runtime = "nodejs";
 const schema = z.object({
   absenceType: z.enum(["vacation", "sickness", "public_holiday"]),
+  description: z.string().trim().max(200).nullable().optional(),
   startsOn: calendarDateSchema,
   endsOn: calendarDateSchema,
   partialCreditMinutes: z.number().int().min(0).max(1440).nullable().optional(),
@@ -23,7 +24,7 @@ export async function GET() {
 }
 
 
-const cancelSchema = z.object({ id: z.string().uuid() });
+const cancelSchema = z.object({ id: z.string().uuid(), absenceType: z.enum(["vacation", "sickness", "public_holiday"]).optional(), startsOn: calendarDateSchema.optional(), endsOn: calendarDateSchema.optional(), description: z.string().trim().max(200).nullable().optional() });
 
 export async function PATCH(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
@@ -40,6 +41,26 @@ export async function PATCH(request: Request) {
     if (absence.rows[0].status === "cancelled") {
       await client.query("COMMIT");
       return NextResponse.json(absence.rows[0]);
+    }
+    const isEdit = parsed.data.startsOn !== undefined || parsed.data.endsOn !== undefined || parsed.data.absenceType !== undefined || parsed.data.description !== undefined;
+    if (isEdit) {
+      const startsOn = parsed.data.startsOn ?? String(absence.rows[0].starts_on).slice(0, 10);
+      const endsOn = parsed.data.endsOn ?? String(absence.rows[0].ends_on).slice(0, 10);
+      if (endsOn < startsOn) throw new Error("INVALID_RANGE");
+      const closedDays = await client.query("SELECT 1 FROM workdays WHERE user_id=$1 AND status='closed' AND local_date BETWEEN $2::date AND $3::date LIMIT 1", [session.user.id, startsOn, endsOn]);
+      if (closedDays.rowCount) throw new Error("DAY_CLOSED");
+      const conflict = await client.query(
+        "SELECT 1 FROM absences WHERE user_id=$1 AND id<>$4 AND status='confirmed' AND starts_on <= $3::date AND ends_on >= $2::date UNION ALL SELECT 1 FROM school_days WHERE user_id=$1 AND status<>'cancelled' AND local_date BETWEEN $2::date AND $3::date LIMIT 1",
+        [session.user.id, startsOn, endsOn, parsed.data.id],
+      );
+      if (conflict.rowCount) throw new Error("DATE_CONFLICT");
+      const updated = await client.query(
+        "UPDATE absences SET absence_type=COALESCE($3,absence_type), starts_on=$4, ends_on=$5, description=CASE WHEN $6::boolean THEN $7 ELSE description END WHERE id=$1 AND user_id=$2 RETURNING *",
+        [parsed.data.id, session.user.id, parsed.data.absenceType ?? null, startsOn, endsOn, parsed.data.description !== undefined, parsed.data.description ?? null],
+      );
+      await client.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id,details) VALUES($1,$1,'absence.updated','absence',$2,$3::jsonb)", [session.user.id, parsed.data.id, JSON.stringify({ startsOn, endsOn, absenceType: parsed.data.absenceType ?? absence.rows[0].absence_type })]);
+      await client.query("COMMIT");
+      return NextResponse.json(updated.rows[0]);
     }
     const closed = await client.query(
       "SELECT 1 FROM workdays WHERE user_id = $1 AND status = 'closed' AND local_date BETWEEN $2::date AND $3::date LIMIT 1",
@@ -58,6 +79,8 @@ export async function PATCH(request: Request) {
     const code = error instanceof Error ? error.message : "";
     const messages: Record<string, string> = {
       NOT_FOUND: "Abwesenheit nicht gefunden.",
+      INVALID_RANGE: "Das Enddatum liegt vor dem Startdatum.",
+      DATE_CONFLICT: "Der Zeitraum überschneidet sich mit einer anderen Abwesenheit oder Berufsschule.",
       DAY_CLOSED: "Mindestens ein Tag ist bereits abgeschlossen. Korrigiere das Gleitzeitkonto über die Auswertungen.",
     };
     return NextResponse.json({ error: messages[code] || "Abwesenheit konnte nicht storniert werden." }, { status: code === "NOT_FOUND" ? 404 : 409 });
@@ -116,8 +139,8 @@ export async function POST(request: Request) {
     );
     if (overlap.rowCount) throw new Error("DATE_CONFLICT");
     const inserted = await client.query(
-      "INSERT INTO absences (user_id, absence_type, starts_on, ends_on, partial_credit_minutes, idempotency_key) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (user_id, idempotency_key) DO NOTHING RETURNING *",
-      [session.user.id, value.absenceType, value.startsOn, value.endsOn, value.partialCreditMinutes ?? null, value.idempotencyKey],
+      "INSERT INTO absences (user_id, absence_type, starts_on, ends_on, partial_credit_minutes, description, idempotency_key) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (user_id, idempotency_key) DO NOTHING RETURNING *",
+      [session.user.id, value.absenceType, value.startsOn, value.endsOn, value.partialCreditMinutes ?? null, value.description ?? null, value.idempotencyKey],
     );
     if (!inserted.rowCount) {
       const existing = await client.query("SELECT * FROM absences WHERE user_id = $1 AND idempotency_key = $2", [session.user.id, value.idempotencyKey]);
