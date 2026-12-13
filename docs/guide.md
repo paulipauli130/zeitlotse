@@ -37,15 +37,15 @@ Die Oberfläche ist responsiv gestaltet. Auf schmalen Bildschirmen wird die Navi
 
 ## Erstes Konto und Anmeldung
 
-### Erstes Benutzerkonto
+### Erstes Administratorkonto
 
 1. Der Betreiber installiert und startet Zeitlotse gemäß [Installationsanleitung](installation.md).
-2. SMTP muss vollständig konfiguriert sein, damit Zeitlotse Bestätigungs-E-Mails versenden kann.
-3. Öffne `/setup` und gib Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen und den einmaligen Installationscode ein.
-4. Öffne den Bestätigungslink in deinem E-Mail-Postfach.
-5. Nach der Bestätigung kannst du dich anmelden.
+2. Das Installationsskript zeigt einen einmaligen Admin-Einrichtungsschlüssel an. Er wird nur als SHA-256-Hash gespeichert und kann genau einmal verwendet werden.
+3. Öffne `/setup` und gib Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen sowie den Einrichtungsschlüssel ein.
+4. Das erste Konto erhält Administratorrechte und wird durch den Besitz des Einrichtungsschlüssels bestätigt. SMTP ist dafür noch nicht erforderlich.
+5. Melde dich unter `/login` an und öffne `/admin`, um SMTP einzurichten.
 
-Der Installationscode wird nur benötigt, solange noch kein Benutzerkonto vorhanden ist. Er wird in der Serverdatei `.env` gespeichert und nach Anlage des ersten Kontos nicht mehr akzeptiert. Weitere Benutzer können sich über `/register` registrieren; auch sie müssen ihre E-Mail-Adresse bestätigen.
+SMTP-Zugangsdaten können in der Administration hinterlegt werden. Das SMTP-Passwort wird verschlüsselt in PostgreSQL gespeichert und für Passwort-Resets sowie E-Mail-MFA verwendet. Weitere Benutzerkonten sind standardmäßig deaktiviert. Wenn du die Registrierung in `/admin` freischaltest, benötigen neue Konten einen funktionierenden SMTP-Versand und eine E-Mail-Bestätigung.
 
 ### Anmelden und Passwort zurücksetzen
 
