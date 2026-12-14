@@ -106,8 +106,6 @@ export async function DELETE(request: Request) {
     await client.query("SELECT id FROM app_users WHERE id=$1 FOR UPDATE",[session.user.id]);
     const item=await client.query("SELECT id FROM work_schedules WHERE id=$1 AND user_id=$2 FOR UPDATE",[parsed.data.id,session.user.id]);
     if(!item.rowCount) throw new Error("NOT_FOUND");
-    const used=await client.query("SELECT 1 FROM workdays WHERE user_id=$1 AND schedule_id=$2 LIMIT 1",[session.user.id,parsed.data.id]);
-    if(used.rowCount) throw new Error("IN_USE");
     await client.query("DELETE FROM work_schedules WHERE id=$1 AND user_id=$2",[parsed.data.id,session.user.id]);
     await client.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id) VALUES($1,$1,'work_schedule.deleted','work_schedule',$2)",[session.user.id,parsed.data.id]);
     await client.query("COMMIT");
@@ -115,6 +113,6 @@ export async function DELETE(request: Request) {
   }catch(error){
     await client.query("ROLLBACK");
     const code=error instanceof Error?error.message:"";
-    return NextResponse.json({error:code==="NOT_FOUND"?"Arbeitszeitmodell nicht gefunden.":code==="IN_USE"?"Das Modell wird von bestehenden Arbeitstagen verwendet und kann deshalb nicht gelöscht werden.":"Arbeitszeitmodell konnte nicht gelöscht werden."},{status:code==="NOT_FOUND"?404:code==="IN_USE"?409:400});
+    return NextResponse.json({error:code==="NOT_FOUND"?"Arbeitszeitmodell nicht gefunden.":"Arbeitszeitmodell konnte nicht gelöscht werden."},{status:code==="NOT_FOUND"?404:400});
   }finally{client.release();}
 }

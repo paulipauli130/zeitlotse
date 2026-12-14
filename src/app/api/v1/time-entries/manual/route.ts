@@ -14,6 +14,37 @@ const schema = z.object({
   reason: z.string().trim().min(5).max(500),
   idempotencyKey: z.string().uuid(),
 });
+const idSchema = z.object({ id: z.string().uuid() });
+
+export async function GET() {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  const result = await pool.query("SELECT * FROM time_entries WHERE user_id=$1 ORDER BY starts_at DESC LIMIT 100", [session.user.id]);
+  return NextResponse.json(result.rows, { headers: { "Cache-Control": "no-store, private" } });
+}
+
+export async function DELETE(request: Request) {
+  if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  const parsed = idSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Ungültige Zeitbuchungs-ID." }, { status: 400 });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const entry = await client.query("SELECT e.id,e.workday_id,w.status FROM time_entries e JOIN workdays w ON w.id=e.workday_id WHERE e.id=$1 AND e.user_id=$2 FOR UPDATE", [parsed.data.id, session.user.id]);
+    if (!entry.rowCount) throw new Error("NOT_FOUND");
+    if (entry.rows[0].status === "closed") throw new Error("DAY_CLOSED");
+    await client.query("DELETE FROM time_entries WHERE id=$1 AND user_id=$2", [parsed.data.id, session.user.id]);
+    await client.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id) VALUES($1,$1,'time_entry.deleted','time_entry',$2)", [session.user.id, parsed.data.id]);
+    await client.query("COMMIT");
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    const code = error instanceof Error ? error.message : "";
+    return NextResponse.json({ error: code === "NOT_FOUND" ? "Zeitbuchung nicht gefunden." : code === "DAY_CLOSED" ? "Die Buchung gehört zu einem abgeschlossenen Tag. Lösche den ganzen Tag in den Auswertungen." : "Zeitbuchung konnte nicht gelöscht werden." }, { status: code === "NOT_FOUND" ? 404 : 409 });
+  } finally { client.release(); }
+}
 
 export async function POST(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });

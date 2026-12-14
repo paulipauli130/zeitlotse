@@ -7,6 +7,7 @@ import { zonedDateTimeToIso } from "@/domain/time/zoned-date-time";
 type Profile = { name: string; email: string; timezone: string; federal_state?: string | null };
 type Schedule = { id: string; name: string; valid_from: string; valid_until: string | null; monday_minutes:number; tuesday_minutes:number; wednesday_minutes:number; thursday_minutes:number; friday_minutes:number; saturday_minutes:number; sunday_minutes:number };
 type RecordItem = { id: string; starts_on?: string; ends_on?: string; local_date?: string; valid_from?: string; valid_until?: string | null; absence_type?: string; description?: string | null; status?: string; weekday?: number; credit_minutes?: number; active?: boolean };
+type TimeEntry = { id: string; entry_type: string; starts_at: string; ends_at: string | null };
 
 function todayLocalDate(timeZone = "Europe/Berlin") {
   return new Intl.DateTimeFormat("en-CA", {
@@ -30,6 +31,7 @@ export function SettingsClient() {
   const [absences, setAbsences] = useState<RecordItem[]>([]);
   const [schoolDays, setSchoolDays] = useState<RecordItem[]>([]);
   const [templates, setTemplates] = useState<RecordItem[]>([]);
+  const [timeEntries, setTimeEntries] = useState<TimeEntry[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [editScheduleId, setEditScheduleId] = useState("");
@@ -47,16 +49,17 @@ export function SettingsClient() {
   const [manual, setManual] = useState({ entryType: "work", startsAt: "", endsAt: "", reason: "" });
 
   const load = useCallback(async () => {
-    const [p,s,a,sd,t] = await Promise.all([
+    const [p,s,a,sd,t,te] = await Promise.all([
       fetch("/api/v1/profile").then((r) => r.json()),
       fetch("/api/v1/work-schedules").then((r) => r.json()),
       fetch("/api/v1/absences").then((r) => r.json()),
       fetch("/api/v1/school-days").then((r) => r.json()),
       fetch("/api/v1/school-templates").then((r) => r.json()),
+      fetch("/api/v1/time-entries/manual").then((r) => r.json()),
     ]);
     const nextProfile = p as Profile;
     const accountToday = todayLocalDate(nextProfile?.timezone || "Europe/Berlin");
-    setProfile(nextProfile); setSchedules(s as Schedule[]); setAbsences(a as RecordItem[]); setSchoolDays(sd as RecordItem[]); setTemplates(t as RecordItem[]);
+    setProfile(nextProfile); setSchedules(s as Schedule[]); setAbsences(a as RecordItem[]); setSchoolDays(sd as RecordItem[]); setTemplates(t as RecordItem[]); setTimeEntries(te as TimeEntry[]);
     setHolidayState(nextProfile?.federal_state || "BW");
 
     // Defaults are initialized before the profile request completes. Rebase only
@@ -121,6 +124,7 @@ export function SettingsClient() {
           <label className="text-sm">Ende ({profile?.timezone || "Europe/Berlin"})<input type="datetime-local" step="60" value={manual.endsAt} onChange={(e)=>setManual({...manual,endsAt:e.target.value})} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
         </div>
         <button disabled={busy || !manual.startsAt || !manual.endsAt || manual.reason.trim().length<5} onClick={() => void run(() => send("/api/v1/time-entries/manual","POST",{entryType:manual.entryType,startsAt:zonedDateTimeToIso(manual.startsAt,profile?.timezone || "Europe/Berlin"),endsAt:zonedDateTimeToIso(manual.endsAt,profile?.timezone || "Europe/Berlin"),reason:manual.reason,idempotencyKey:crypto.randomUUID()}))} className="mt-4 rounded-xl border border-[var(--line)] px-4 py-3 font-semibold disabled:opacity-50">Manuelle Buchung speichern</button>
+        <h3 className="mt-6 border-t border-[var(--line)] pt-4 font-semibold">Letzte Zeitbuchungen</h3><ul className="mt-2 divide-y divide-[var(--line)] text-sm">{timeEntries.slice(0,20).map((item)=><li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span>{item.entry_type === "work" ? "Arbeitszeit" : "Pause"} · {new Date(item.starts_at).toLocaleString("de-DE")}</span><button disabled={busy} onClick={()=>{if(window.confirm("Diese Zeitbuchung wirklich löschen?"))void run(()=>send("/api/v1/time-entries/manual","DELETE",{id:item.id}));}} className="text-red-700 underline">Löschen</button></li>)}</ul>
       </section>
       <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
         <h2 className="text-lg font-bold">Abwesenheiten</h2>
