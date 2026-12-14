@@ -106,5 +106,5 @@ Zeitlotse ist freie Software unter AGPL-3.0-only. Die Lizenz erlaubt Nutzung, Ve
 <div align="center">
 <img src="public/favicon.svg" width="22" alt="Zeitlotse"><br>
 **Zeitlotse** · Deine Zeit. Dein Überblick.<br>
-<sub>Öffentliches Projekt · Entwicklung auf Main</sub>
+<sub>Entwicklungsbranch: dev · Release-Branch: main</sub>
 </div>
