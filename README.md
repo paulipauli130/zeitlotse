@@ -4,11 +4,6 @@
 
 # Zeitlotse
 
-### Weitere Dokumentation
-
-- [Verwaltung von Arbeitszeitmodellen, Berufsschule und Feiertagen](docs/settings-management.md)
-- [Fehlerdiagnose](docs/diagnostics.md)
-
 ## Deine Zeit. Dein Überblick.
 
 **Persönliche Arbeitszeitverwaltung. Klar erfasst. Nachvollziehbar ausgewertet.**
@@ -85,6 +80,8 @@ Die Anwendung bindet standardmäßig ausschließlich an `127.0.0.1:3180`. Domain
 
 ## Dokumentation
 
+- [Verwaltung von Arbeitszeitmodellen, Berufsschule und Feiertagen](docs/settings-management.md)
+- [Fehlerdiagnose](docs/diagnostics.md)
 - [📘 Guide – vollständiges Benutzerhandbuch und Fehlerbehebung](docs/guide.md)
 - [Installations- und Betriebsanleitung](docs/installation.md)
 - [Architektur und Sicherheit](docs/architecture.md)
@@ -106,5 +103,5 @@ Zeitlotse ist freie Software unter AGPL-3.0-only. Die Lizenz erlaubt Nutzung, Ve
 <div align="center">
 <img src="public/favicon.svg" width="22" alt="Zeitlotse"><br>
 **Zeitlotse** · Deine Zeit. Dein Überblick.<br>
-<sub>Öffentliches Projekt · Entwicklung auf Main</sub>
+<sub>Entwicklungsbranch: dev · Release-Branch: main</sub>
 </div>

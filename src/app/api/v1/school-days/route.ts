@@ -82,8 +82,6 @@ export async function DELETE(request: Request) {
     const day=await client.query("SELECT * FROM school_days WHERE id=$1 AND user_id=$2 FOR UPDATE",[parsed.data.id,session.user.id]);
     if(!day.rowCount) throw new Error("NOT_FOUND");
     const date=String(day.rows[0].local_date).slice(0,10);
-    const workday=await client.query("SELECT status FROM workdays WHERE user_id=$1 AND local_date=$2 FOR UPDATE",[session.user.id,date]);
-    if(workday.rows[0]?.status==="closed") throw new Error("DAY_CLOSED");
     await client.query("DELETE FROM school_days WHERE id=$1 AND user_id=$2",[parsed.data.id,session.user.id]);
     await client.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id,details) VALUES($1,$1,'school_day.deleted','school_day',$2,$3::jsonb)",[session.user.id,parsed.data.id,JSON.stringify({localDate:date})]);
     await client.query("COMMIT");
@@ -91,7 +89,7 @@ export async function DELETE(request: Request) {
   }catch(error){
     await client.query("ROLLBACK");
     const code=error instanceof Error?error.message:"";
-    return NextResponse.json({error:code==="NOT_FOUND"?"Berufsschultag nicht gefunden.":code==="DAY_CLOSED"?"Ein abgeschlossener Berufsschultag kann nicht gelöscht werden.":"Berufsschultag konnte nicht gelöscht werden."},{status:code==="NOT_FOUND"?404:409});
+    return NextResponse.json({error:code==="NOT_FOUND"?"Berufsschultag nicht gefunden.":"Berufsschultag konnte nicht gelöscht werden."},{status:code==="NOT_FOUND"?404:400});
   }finally{client.release();}
 }
 

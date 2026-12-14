@@ -41,7 +41,9 @@ Verwende ausschließlich Testdaten. Übernimm niemals echte Zugangsdaten, produk
 
 ## Änderungen entwickeln
 
-- Arbeite für deinen Beitrag auf einem eigenen Branch.
+Der zentrale Entwicklungsbranch des Projekts ist `dev`. Die laufende interne Entwicklung findet dort statt. `main` bleibt der freigegebene Release-Branch und wird nur über geprüfte Zusammenführungen aus `dev` aktualisiert.
+
+- Externe oder parallel entwickelte Beiträge starten von `dev` und verwenden einen eigenen Feature-Branch.
 - Halte Änderungen fokussiert und vermeide sachfremde Refactorings.
 - Orientiere dich an der bestehenden Architektur, Namensgebung und Formatierung.
 - Ergänze oder aktualisiere Tests für geändertes Verhalten.
@@ -69,7 +71,7 @@ Führe keine Tests gegen einen produktiven Server oder eine produktive Datenbank
 
 ## Pull Requests
 
-Erstelle einen Pull Request gegen den Branch `main`. Beschreibe darin:
+Externe Feature-Branches werden per Pull Request in `dev` eingebracht. Der Projektverantwortliche erstellt nach erfolgreicher Prüfung einen separaten Pull Request von `dev` nach `main`. `main` wird nicht direkt programmiert und enthält ausschließlich freigegebene Stände. Beschreibe im Pull Request:
 
 - welches Problem gelöst wird und warum;
 - was konkret geändert wurde;

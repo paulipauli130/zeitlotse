@@ -72,7 +72,7 @@ export const workdays = pgTable("workdays", {
 export const timeEntries = pgTable("time_entries", {
   id: uuid("id").defaultRandom().primaryKey(),
   userId: uuid("user_id").notNull().references(() => appUsers.id, { onDelete: "cascade" }),
-  workdayId: uuid("workday_id").notNull(),
+  workdayId: uuid("workday_id"),
   entryType: text("entry_type").notNull(),
   startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
   endsAt: timestamp("ends_at", { withTimezone: true }),
@@ -142,7 +142,7 @@ export const schoolDays = pgTable("school_days", {
 export const ledgerEntries = pgTable("ledger_entries", {
   id: uuid("id").defaultRandom().primaryKey(),
   userId: uuid("user_id").notNull().references(() => appUsers.id, { onDelete: "cascade" }),
-  workdayId: uuid("workday_id").notNull(),
+  workdayId: uuid("workday_id"),
   entryType: text("entry_type").notNull(),
   amountMinutes: integer("amount_minutes").notNull(),
   sourceKey: text("source_key").notNull(),
