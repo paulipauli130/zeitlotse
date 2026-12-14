@@ -19,7 +19,7 @@ export async function DELETE(request: Request) {
     const day = await client.query("SELECT id, local_date FROM workdays WHERE user_id=$1 AND local_date=$2 FOR UPDATE", [session.user.id, parsed.data.localDate]);
     if (!day.rowCount) throw new Error("NOT_FOUND");
     const id = day.rows[0].id as string;
-    await client.query("UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND workday_id=$2", [session.user.id, id]);
+    await client.query("WITH doomed AS (SELECT id FROM ledger_entries WHERE user_id=$1 AND workday_id=$2) UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND (workday_id=$2 OR reverses_entry_id IN (SELECT id FROM doomed))", [session.user.id, id]);
     await client.query("DELETE FROM ledger_entries WHERE user_id=$1 AND workday_id=$2", [session.user.id, id]);
     await client.query("DELETE FROM school_days WHERE user_id=$1 AND local_date=$2", [session.user.id, parsed.data.localDate]);
     await client.query("DELETE FROM absences WHERE user_id=$1 AND starts_on <= $2::date AND ends_on >= $2::date", [session.user.id, parsed.data.localDate]);

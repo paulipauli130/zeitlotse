@@ -176,7 +176,7 @@ export async function DELETE(request: Request) {
     const endsOn = String(absence.rows[0].ends_on).slice(0, 10);
     const days = await client.query("SELECT id FROM workdays WHERE user_id=$1 AND local_date BETWEEN $2::date AND $3::date FOR UPDATE", [session.user.id, startsOn, endsOn]);
     for (const day of days.rows) {
-      await client.query("UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND workday_id=$2", [session.user.id, day.id]);
+      await client.query("WITH doomed AS (SELECT id FROM ledger_entries WHERE user_id=$1 AND workday_id=$2) UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND (workday_id=$2 OR reverses_entry_id IN (SELECT id FROM doomed))", [session.user.id, day.id]);
       await client.query("DELETE FROM ledger_entries WHERE user_id=$1 AND workday_id=$2", [session.user.id, day.id]);
     }
     await client.query("UPDATE workdays SET status='open', closed_at=NULL, actual_minutes=0, balance_minutes=0, updated_at=now() WHERE user_id=$1 AND local_date BETWEEN $2::date AND $3::date", [session.user.id, startsOn, endsOn]);

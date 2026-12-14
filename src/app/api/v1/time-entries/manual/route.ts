@@ -35,7 +35,7 @@ export async function DELETE(request: Request) {
     const entry = await client.query("SELECT e.id,e.workday_id,w.status FROM time_entries e JOIN workdays w ON w.id=e.workday_id WHERE e.id=$1 AND e.user_id=$2 FOR UPDATE", [parsed.data.id, session.user.id]);
     if (!entry.rowCount) throw new Error("NOT_FOUND");
     if (entry.rows[0].status === "closed") {
-      await client.query("UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND workday_id=$2", [session.user.id, entry.rows[0].workday_id]);
+      await client.query("WITH doomed AS (SELECT id FROM ledger_entries WHERE user_id=$1 AND workday_id=$2) UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND (workday_id=$2 OR reverses_entry_id IN (SELECT id FROM doomed))", [session.user.id, entry.rows[0].workday_id]);
       await client.query("DELETE FROM ledger_entries WHERE user_id=$1 AND workday_id=$2", [session.user.id, entry.rows[0].workday_id]);
       await client.query("UPDATE workdays SET status='open', closed_at=NULL, actual_minutes=0, balance_minutes=0, updated_at=now() WHERE id=$1", [entry.rows[0].workday_id]);
     }
