@@ -161,7 +161,32 @@ export async function POST(request: Request) {
   } finally { client.release(); }
 }
 
-// DELETE keeps an audit trail by cancelling the absence instead of physically removing history.
 export async function DELETE(request: Request) {
-  return PATCH(request);
+  if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  const parsed = z.object({ id: z.string().uuid() }).safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Ungültige Abwesenheits-ID." }, { status: 400 });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const absence = await client.query("SELECT * FROM absences WHERE user_id=$1 AND id=$2 FOR UPDATE", [session.user.id, parsed.data.id]);
+    if (!absence.rowCount) throw new Error("NOT_FOUND");
+    const startsOn = String(absence.rows[0].starts_on).slice(0, 10);
+    const endsOn = String(absence.rows[0].ends_on).slice(0, 10);
+    const days = await client.query("SELECT id FROM workdays WHERE user_id=$1 AND local_date BETWEEN $2::date AND $3::date FOR UPDATE", [session.user.id, startsOn, endsOn]);
+    for (const day of days.rows) {
+      await client.query("UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND workday_id=$2", [session.user.id, day.id]);
+      await client.query("DELETE FROM ledger_entries WHERE user_id=$1 AND workday_id=$2", [session.user.id, day.id]);
+    }
+    await client.query("UPDATE workdays SET status='open', closed_at=NULL, actual_minutes=0, balance_minutes=0, updated_at=now() WHERE user_id=$1 AND local_date BETWEEN $2::date AND $3::date", [session.user.id, startsOn, endsOn]);
+    await client.query("DELETE FROM absences WHERE user_id=$1 AND id=$2", [session.user.id, parsed.data.id]);
+    await client.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id,details) VALUES($1,$1,'absence.deleted','absence',$2,$3::jsonb)", [session.user.id, parsed.data.id, JSON.stringify({ startsOn, endsOn, absenceType: absence.rows[0].absence_type })]);
+    await client.query("COMMIT");
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    const code = error instanceof Error ? error.message : "";
+    return NextResponse.json({ error: code === "NOT_FOUND" ? "Abwesenheit nicht gefunden." : "Abwesenheit konnte nicht gelöscht werden." }, { status: code === "NOT_FOUND" ? 404 : 400 });
+  } finally { client.release(); }
 }

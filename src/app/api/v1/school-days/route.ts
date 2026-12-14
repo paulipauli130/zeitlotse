@@ -83,6 +83,9 @@ export async function DELETE(request: Request) {
     if(!day.rowCount) throw new Error("NOT_FOUND");
     const date=String(day.rows[0].local_date).slice(0,10);
     await client.query("DELETE FROM school_days WHERE id=$1 AND user_id=$2",[parsed.data.id,session.user.id]);
+    await client.query("UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND workday_id IN (SELECT id FROM workdays WHERE user_id=$1 AND local_date=$2)",[session.user.id,date]);
+    await client.query("DELETE FROM ledger_entries WHERE user_id=$1 AND workday_id IN (SELECT id FROM workdays WHERE user_id=$1 AND local_date=$2)",[session.user.id,date]);
+    await client.query("UPDATE workdays SET status='open', closed_at=NULL, actual_minutes=0, balance_minutes=0, updated_at=now() WHERE user_id=$1 AND local_date=$2",[session.user.id,date]);
     await client.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id,details) VALUES($1,$1,'school_day.deleted','school_day',$2,$3::jsonb)",[session.user.id,parsed.data.id,JSON.stringify({localDate:date})]);
     await client.query("COMMIT");
     return NextResponse.json({success:true});

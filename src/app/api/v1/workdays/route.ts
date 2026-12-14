@@ -21,6 +21,8 @@ export async function DELETE(request: Request) {
     const id = day.rows[0].id as string;
     await client.query("UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND workday_id=$2", [session.user.id, id]);
     await client.query("DELETE FROM ledger_entries WHERE user_id=$1 AND workday_id=$2", [session.user.id, id]);
+    await client.query("DELETE FROM school_days WHERE user_id=$1 AND local_date=$2", [session.user.id, parsed.data.localDate]);
+    await client.query("DELETE FROM absences WHERE user_id=$1 AND starts_on <= $2::date AND ends_on >= $2::date", [session.user.id, parsed.data.localDate]);
     await client.query("DELETE FROM workdays WHERE id=$1 AND user_id=$2", [id, session.user.id]);
     await client.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id,details) VALUES($1,$1,'workday.deleted','workday',$2,$3::jsonb)", [session.user.id, id, JSON.stringify({ localDate: parsed.data.localDate })]);
     await client.query("COMMIT");

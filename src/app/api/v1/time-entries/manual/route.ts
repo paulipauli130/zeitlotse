@@ -34,7 +34,11 @@ export async function DELETE(request: Request) {
     await client.query("BEGIN");
     const entry = await client.query("SELECT e.id,e.workday_id,w.status FROM time_entries e JOIN workdays w ON w.id=e.workday_id WHERE e.id=$1 AND e.user_id=$2 FOR UPDATE", [parsed.data.id, session.user.id]);
     if (!entry.rowCount) throw new Error("NOT_FOUND");
-    if (entry.rows[0].status === "closed") throw new Error("DAY_CLOSED");
+    if (entry.rows[0].status === "closed") {
+      await client.query("UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND workday_id=$2", [session.user.id, entry.rows[0].workday_id]);
+      await client.query("DELETE FROM ledger_entries WHERE user_id=$1 AND workday_id=$2", [session.user.id, entry.rows[0].workday_id]);
+      await client.query("UPDATE workdays SET status='open', closed_at=NULL, actual_minutes=0, balance_minutes=0, updated_at=now() WHERE id=$1", [entry.rows[0].workday_id]);
+    }
     await client.query("DELETE FROM time_entries WHERE id=$1 AND user_id=$2", [parsed.data.id, session.user.id]);
     await client.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id) VALUES($1,$1,'time_entry.deleted','time_entry',$2)", [session.user.id, parsed.data.id]);
     await client.query("COMMIT");
@@ -42,7 +46,7 @@ export async function DELETE(request: Request) {
   } catch (error) {
     await client.query("ROLLBACK");
     const code = error instanceof Error ? error.message : "";
-    return NextResponse.json({ error: code === "NOT_FOUND" ? "Zeitbuchung nicht gefunden." : code === "DAY_CLOSED" ? "Die Buchung gehört zu einem abgeschlossenen Tag. Lösche den ganzen Tag in den Auswertungen." : "Zeitbuchung konnte nicht gelöscht werden." }, { status: code === "NOT_FOUND" ? 404 : 409 });
+    return NextResponse.json({ error: code === "NOT_FOUND" ? "Zeitbuchung nicht gefunden." : "Zeitbuchung konnte nicht gelöscht werden." }, { status: code === "NOT_FOUND" ? 404 : 409 });
   } finally { client.release(); }
 }
 
