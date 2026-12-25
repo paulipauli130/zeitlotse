@@ -42,7 +42,7 @@ export function SettingsClient({ timezone }: { timezone: string }) {
       {profile && <ReportDetailsSection {...props} profile={profile} />}
       <TimeFormatSection {...props} />
       <Section title="Benachrichtigungen">
-        <Hint>Lass dich per E-Mail an fehlende Tage, vergessenes Ausstempeln oder deinen Gleitzeitsaldo erinnern.</Hint>
+        <Hint>Lass dich per Push-Nachricht oder E-Mail an fehlende Tage, vergessenes Ausstempeln oder deinen Gleitzeitsaldo erinnern.</Hint>
         <Link href="/settings/notifications" className={"mt-4 inline-flex text-sm " + primaryButton}>Benachrichtigungen einstellen</Link>
       </Section>
       {/* A new form, so its hours follow a changed display. */}

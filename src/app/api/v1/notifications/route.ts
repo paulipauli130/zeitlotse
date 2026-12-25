@@ -3,6 +3,7 @@ import { pool } from "@/lib/auth";
 import { getRuntimeSmtpConfig } from "@/server/admin-settings";
 import { getTimeFormat } from "@/server/account";
 import { audit, readRoute, writeRoute } from "@/server/api";
+import { getVapidKeys, listPushEndpoints } from "@/server/push";
 import { getNotificationSettings, saveNotificationSettings } from "@/server/notifications";
 
 export const runtime = "nodejs";
@@ -16,6 +17,7 @@ const schema = z.object({
   balanceAboveMinutes: threshold,
   balanceBelowMinutes: threshold,
   dayClosed: z.boolean(),
+  email: z.boolean(),
 }).refine((value) => !value.balance || value.balanceAboveMinutes !== null || value.balanceBelowMinutes !== null)
   .refine((value) => value.balanceAboveMinutes === null || value.balanceBelowMinutes === null || value.balanceBelowMinutes < value.balanceAboveMinutes);
 
@@ -24,6 +26,8 @@ export const GET = readRoute("Benachrichtigungen konnten nicht geladen werden.",
   timeFormat: await getTimeFormat(userId),
   // An unreadable stored password means the same for this page: nothing can be sent.
   mailConfigured: Boolean(await getRuntimeSmtpConfig().catch(() => null)),
+  pushKey: await getVapidKeys().then((keys) => keys.publicKey, () => null),
+  pushEndpoints: await listPushEndpoints(userId),
 }));
 
 export const PATCH = writeRoute({ schema, invalid: "Bitte prüfe die Grenzwerte.", failed: "Benachrichtigungen konnten nicht gespeichert werden." }, async ({ client, userId, value }) => {

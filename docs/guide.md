@@ -258,7 +258,7 @@ Laufende Intervalle werden auf dem Dashboard live dargestellt. Sie werden erst b
 
 ### Benachrichtigungen
 
-Unter **Einstellungen → Benachrichtigungen** schaltest du E-Mails einzeln ein: für Tage ohne Erfassung, eine sehr lange laufende Arbeitszeit, Grenzwerte beim Gleitzeitkonto und jeden Tagesabschluss. Anfangs ist alles aus. Die E-Mails enthalten keine Zeiten oder Salden und lassen sich über einen Link ohne Anmeldung abbestellen. [Mehr dazu](notifications.md)
+Unter **Einstellungen → Benachrichtigungen** schaltest du Hinweise einzeln ein: für Tage ohne Erfassung, eine sehr lange laufende Arbeitszeit, Grenzwerte beim Gleitzeitkonto und jeden Tagesabschluss. Anfangs ist alles aus. Sie kommen per E-Mail und als Push-Nachricht auf jedes Gerät, auf dem du Push einschaltest. Auf dem iPhone geht das nur in der App auf dem Home-Bildschirm. Die Nachrichten enthalten keine Zeiten oder Salden. [Mehr dazu](notifications.md)
 
 ### Darstellung
 
@@ -349,7 +349,7 @@ Die Offline-Funktion ist gezielt begrenzt:
 
 ### Als App installieren
 
-- **iPhone/iPad:** Zeitlotse in Safari über eine HTTPS-Adresse öffnen → Teilen → **Zum Home-Bildschirm**. **Abmelden** steht dort oben rechts auf der Übersicht.
+- **iPhone/iPad:** Zeitlotse in Safari über eine HTTPS-Adresse öffnen → Teilen → **Zum Home-Bildschirm**. **Abmelden** steht dort oben rechts. Zeigt eine ältere Installation noch ein falsches Symbol, entferne sie vom Home-Bildschirm und füge sie neu hinzu.
 - **Android:** Browsermenü öffnen → **App installieren** bzw. **Zum Startbildschirm hinzufügen**.
 - **Desktop:** Installationssymbol in der Adressleiste oder das Browsermenü verwenden, sofern der Browser die Installation anbietet.
 
@@ -461,7 +461,7 @@ Prüfe, ob die richtige `BACKUP_ENCRYPTION_PASSPHRASE` aus der gesicherten `.env
 | [Installationsanleitung](installation.md) | Debian-Installation, Erstkonto, SMTP, Domain, Betrieb, Updates, Backup und Restore |
 | [Architektur und Sicherheit](architecture.md) | Systemaufbau, Datenflüsse und Sicherheitsmaßnahmen |
 | [Abhängigkeiten](dependencies.md) | Laufzeitpakete, Entwicklungswerkzeuge und externe Systemvoraussetzungen |
-| [E-Mail-Benachrichtigungen](notifications.md) | Ereignisse, Grenzwerte, Abmeldung und Technik |
+| [Benachrichtigungen](notifications.md) | Push und E-Mail, Ereignisse, Grenzwerte, Abmeldung und Technik |
 | [Domänenmodell](domain-model.md) | Fachliche Datenobjekte und Berechnungsregeln |
 | [Datenbankmigrationen](../database/migrations/README.md) | Regeln für Schemaänderungen und Migrationen |
 | [Roadmap](roadmap.md) | Geplante und noch offene Arbeiten |

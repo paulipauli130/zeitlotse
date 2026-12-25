@@ -109,6 +109,8 @@ The first account receives administrator privileges and is marked email-verified
 
 After the first sign-in the administrator is guided through the installation (`/admin/setup`): time zone, SMTP, defaults for new accounts (weekly hours, federal state, employer, hour display) and registration, with a test mail at the end. It can be skipped; every value is also available in `/admin`. Enter SMTP host, port, TLS mode, username, sender and password, then save. The SMTP password is encrypted in PostgreSQL and the runtime mailer reads the stored configuration. SMTP is used for password resets, email MFA and any additional account registrations.
 
+Reminders are also available as push messages. They need HTTPS and outgoing access on port 443, but neither SMTP nor any further configuration. Each person turns them on per device under `/settings/notifications`; on an iPhone only in the app added to the home screen.
+
 SMTP can alternatively be configured in the server-side `.env` before startup:
 
 ```dotenv

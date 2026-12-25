@@ -1,4 +1,4 @@
-const CACHE_NAME = "zeitlotse-shell-v2";
+const CACHE_NAME = "zeitlotse-shell-v3";
 const OFFLINE_URL = "/offline.html";
 const DB_NAME = "zeitlotse-offline";
 const STORE_NAME = "pending-clock-actions";
@@ -136,6 +136,20 @@ async function syncClockQueue() {
   // A failed sync event makes the browser try again later.
   if (failure) throw failure;
 }
+
+self.addEventListener("push", (event) => {
+  let message = {};
+  try { message = event.data.json(); } catch { /* Browsers require a visible message for every push. */ }
+  event.waitUntil(self.registration.showNotification(message.title || "Zeitlotse", { body: message.body || "Es gibt etwas Neues.", tag: message.tag, icon: "/icon-192.png" }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (open) await open.focus(); else await self.clients.openWindow("/");
+  })());
+});
 
 self.addEventListener("sync", (event) => {
   if (event.tag === "zeitlotse-clock-sync") event.waitUntil(self.navigator.locks ? self.navigator.locks.request("zeitlotse-clock-sync", syncClockQueue) : syncClockQueue());

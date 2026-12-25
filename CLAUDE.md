@@ -18,7 +18,7 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 - `src/app/<seite>/`: `page.tsx` plus zugehörige `*-client.tsx` oder `*-form.tsx`; Startseite ist `src/app/dashboard.tsx`
 - `src/components/app-shell.tsx`: Navigation um jede Seite mit Anmeldung. Farben nur über die Variablen in `globals.css`, dort je Design einmal gepflegt; Hauptbuttons mit `--action`
 - `src/server/`: serverseitige Helfer (Stempeln, Admin, Origin-Prüfung); `src/lib/`: Auth, DB-Pool, Offline-Queue, Validierung
-- `src/server/notifications.ts`, `notification-worker.ts`: E-Mail-Benachrichtigungen über Outbox, siehe `docs/notifications.md`. E-Mails nur mit `renderMail` aus `src/lib/mail-layout.ts` gestalten
+- `src/server/notifications.ts`, `notification-worker.ts`: Benachrichtigungen per E-Mail und Push (`push.ts`) über Outbox, siehe `docs/notifications.md`. E-Mails nur mit `renderMail` aus `src/lib/mail-layout.ts` gestalten
 - `public/sw.js`: Service Worker, gehört zu `src/lib/offline-queue.ts`
 - `database/init/` und `database/migrations/`: Schema
 

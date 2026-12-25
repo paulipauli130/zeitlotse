@@ -20,7 +20,7 @@ export function UnsubscribeForm() {
     setError("");
     try {
       const { name } = await apiFetch<{ name: string | null }>("/api/v1/notifications/unsubscribe", { method: "POST", body: { token, all } });
-      setDone(name ? "Du bekommst keine E-Mails mehr zu „" + name + "“." : "Du bekommst keine Benachrichtigungen mehr per E-Mail.");
+      setDone(name ? "Du bekommst keine Nachrichten mehr zu „" + name + "“." : "Alle Benachrichtigungen sind ausgeschaltet.");
     } catch (reason) { setError(errorText(reason)); } finally { setBusy(false); }
   }
 
@@ -31,7 +31,7 @@ export function UnsubscribeForm() {
       <Section title="Benachrichtigungen">
         {done ? <p role="status" className="mt-3 rounded-xl p-3 text-sm">{done}</p> : token === "" ? <ErrorBox>Dieser Abmeldelink ist unvollständig. Öffne ihn noch einmal aus der E-Mail.</ErrorBox> : (
           <>
-            <Hint>Du kannst nur diese Art von E-Mail abbestellen oder alle Benachrichtigungen. E-Mails zu Anmeldung und Passwort bekommst du weiterhin.</Hint>
+            <Hint>Du kannst nur diese Art von Nachricht abbestellen oder alle Benachrichtigungen. Das gilt auch für Push-Nachrichten. E-Mails zu Anmeldung und Passwort bekommst du weiterhin.</Hint>
             {error && <ErrorBox>{error}</ErrorBox>}
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" disabled={busy || !token} onClick={() => void unsubscribe(false)} className={primaryButton}>Diese E-Mails abbestellen</button>

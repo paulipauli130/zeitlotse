@@ -2,7 +2,7 @@ import { renderMail, type RenderedMail } from "../../lib/mail-layout";
 import type { NotificationEvent } from "./rules";
 
 /**
- * Mails cross other people's servers and lock screens. They therefore name no date, duration,
+ * Mails and push messages cross other people's servers and lock screens. They therefore name no date, duration,
  * balance or person; the details are only in the app.
  */
 const texts: Record<NotificationEvent, { name: string; subject: string; text: string }> = {
@@ -13,6 +13,8 @@ const texts: Record<NotificationEvent, { name: string; subject: string; text: st
 };
 
 export const eventName = (event: NotificationEvent) => texts[event].name;
+
+export const notificationPush = (event: NotificationEvent) => ({ title: texts[event].subject, body: texts[event].text });
 
 export const notificationMail = (event: NotificationEvent, appUrl: string, unsubscribeUrl: string): RenderedMail => {
   const { name, subject, text } = texts[event];

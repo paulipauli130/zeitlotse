@@ -8,7 +8,7 @@ import { deliverNotifications, planNotifications, runNotifications } from "@/ser
 import { planAccount, type NotificationSettings } from "@/server/notifications";
 import { call, configureSmtp, createUser, day, mails, ORIGIN, pool, type TestUser } from "./helpers";
 
-const off: NotificationSettings = { missingDay: false, openInterval: false, openIntervalMinutes: 600, balance: false, balanceAboveMinutes: 1200, balanceBelowMinutes: -600, dayClosed: false };
+const off: NotificationSettings = { missingDay: false, openInterval: false, openIntervalMinutes: 600, balance: false, balanceAboveMinutes: 1200, balanceBelowMinutes: -600, dayClosed: false, email: true };
 const noon = (date: string) => new Date(date + "T12:00:00Z");
 const outbox = async (user: TestUser) => (await pool.query("SELECT event, local_date, status, attempts, last_error FROM notification_outbox WHERE user_id = $1 ORDER BY event, local_date", [user.id])).rows;
 const save = async (user: TestUser, value: Partial<NotificationSettings>) => { const result = await call(notifications.PATCH, user, "PATCH", { ...off, ...value }); expect(result.status).toBe(200); };
@@ -29,7 +29,7 @@ afterAll(() => pool.query("DELETE FROM app_settings WHERE key LIKE 'smtp_%'"));
 
 describe("settings", () => {
   it("are off by default, validated and kept per account", async () => {
-    expect((await call(notifications.GET, user, "GET")).body).toEqual({ settings: off, timeFormat: "clock", mailConfigured: true });
+    expect((await call(notifications.GET, user, "GET")).body).toEqual({ settings: off, timeFormat: "clock", mailConfigured: true, pushKey: expect.any(String), pushEndpoints: [] });
     expect((await call(notifications.GET, null, "GET")).status).toBe(401);
     for (const wrong of [{ openIntervalMinutes: 59 }, { openIntervalMinutes: 2881 }, { balanceAboveMinutes: -600 }, { balance: true, balanceAboveMinutes: null, balanceBelowMinutes: null }]) {
       expect((await call(notifications.PATCH, user, "PATCH", { ...off, ...wrong })).status).toBe(400);
