@@ -4,8 +4,9 @@ import { Hint, Section } from "../ui";
 export function InfoSections() {
   return (
     <>
-      <Section title="Software-Updates">
-        <Hint>Administratoren sehen unter <Link href="/admin#updates" className="underline">Administration → Version und Updates</Link> die installierte Version, prüfen auf neue Versionen und starten das Update.</Hint>
+      <Section title="Version und Updates">
+        <p className="mt-2 text-sm">Installiert: <strong>Zeitlotse {process.env.APP_VERSION}</strong>{process.env.APP_COMMIT && <span className="text-[var(--muted)]"> · Stand {process.env.APP_COMMIT.slice(0, 7)}</span>}</p>
+        <Hint>Administratoren sehen unter <Link href="/admin#updates" className="underline">Administration → Version und Updates</Link>, ob es eine neue Version gibt, und starten dort das Update.</Hint>
       </Section>
       <Section title="Datenschutz und Datenexport">
         <Hint>Lade eine Kopie deiner persönlichen Zeitlotse-Daten herunter. Der Export enthält ausschließlich Datensätze deines angemeldeten Kontos.</Hint>

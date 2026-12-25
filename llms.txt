@@ -174,7 +174,7 @@ Run these commands from the `zeitlotse` directory:
 
 ### Update procedure
 
-Administrators can check for a new version under Administration (`/admin`, "Version und Updates"). To allow starting updates there, run `sudo bash scripts/enable-web-update.sh` once on the server (requires systemd; `--disable` reverts it). The app only drops an empty request file into `update-bridge/request`; a host service then runs `scripts/update.sh --yes`. The app never gets Docker or host access.
+The installed version is shown in the dashboard footer and in the settings. Administrators can check for a new version under Administration (`/admin`, "Version und Updates"). To allow starting updates there, run `sudo bash scripts/enable-web-update.sh` once on the server (requires systemd; `--disable` reverts it). The app only drops an empty request file into `update-bridge/request`; a host service then runs `scripts/update.sh --yes`. The app never gets Docker or host access.
 
 When describing same-day closure, mention that today's workday requires at least one completed work interval or an active absence/school credit before it can be closed. Past workdays can still be closed without entries.
 

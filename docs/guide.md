@@ -245,6 +245,8 @@ Der Export ist ein Datenabzug und keine vollständige Server-Sicherung. Für ein
 
 ### Software aktualisieren
 
+Die installierte Version steht unten auf der Startseite und unter **Einstellungen → Version und Updates**.
+
 Administratoren sehen unter **Administration → Version und Updates** die installierte Version und prüfen mit **Auf Update prüfen**, ob es eine neue gibt. Ist das Web-Update auf dem Server [eingerichtet](installation.md#update-über-die-weboberfläche), startet **Jetzt aktualisieren** nach Eingabe des Passworts die Installation. Sonst wird das Update auf dem Server im Projektverzeichnis ausgeführt:
 
 ```bash
