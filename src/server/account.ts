@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db-pool";
 import type { TimeFormat } from "@/lib/format";
+import { getAdminSettings } from "@/server/admin-settings";
 import { findUntouchedDefault } from "@/server/schedules";
 
 /** Pages pass this to their client component, so dates do not depend on the browser's time zone. */
@@ -23,7 +24,7 @@ export async function needsOnboarding(userId: string): Promise<boolean> {
 
 export type OnboardingAccount = {
   name: string; timezone: string; federalState: string | null; employer: string | null; personnelNumber: string | null; timeCardNumber: string | null;
-  timeFormat: TimeFormat; admin: boolean; hasSchedule: boolean; hasWorkdays: boolean; hasLedger: boolean; hasTemplates: boolean;
+  timeFormat: TimeFormat; admin: boolean; hasSchedule: boolean; hasWorkdays: boolean; hasLedger: boolean; hasTemplates: boolean; defaultWeekMinutes: number;
 };
 
 /** What the setup assistant fills in beforehand, and what it must not ask for again. */
@@ -36,5 +37,5 @@ export async function getOnboardingAccount(userId: string): Promise<OnboardingAc
     [userId],
   )).rows[0];
   // The model every account starts with does not count: the assistant replaces it.
-  return { ...account, hasSchedule: account.hasSchedule && !await findUntouchedDefault(pool, userId) };
+  return { ...account, hasSchedule: account.hasSchedule && !await findUntouchedDefault(pool, userId), defaultWeekMinutes: (await getAdminSettings()).defaultWeekMinutes };
 }

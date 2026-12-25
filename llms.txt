@@ -107,7 +107,7 @@ The first account receives administrator privileges and is marked email-verified
 
 ### 6. Configure SMTP after signing in
 
-Sign in at `/login`, then open `/admin`. Enter SMTP host, port, TLS mode, username, sender and password, then save. The SMTP password is encrypted in PostgreSQL and the runtime mailer reads the stored configuration. SMTP is used for password resets, email MFA and any additional account registrations.
+After the first sign-in the administrator is guided through the installation (`/admin/setup`): time zone, SMTP, defaults for new accounts (weekly hours, federal state, employer, hour display) and registration, with a test mail at the end. It can be skipped; every value is also available in `/admin`. Enter SMTP host, port, TLS mode, username, sender and password, then save. The SMTP password is encrypted in PostgreSQL and the runtime mailer reads the stored configuration. SMTP is used for password resets, email MFA and any additional account registrations.
 
 SMTP can alternatively be configured in the server-side `.env` before startup:
 
@@ -174,11 +174,13 @@ Run these commands from the `zeitlotse` directory:
 
 ### Update procedure
 
-The installed version is shown in the dashboard footer and in the settings. Administrators can check for a new version under Administration (`/admin`, "Version und Updates"). To allow starting updates there, run `sudo bash scripts/enable-web-update.sh` once on the server (requires systemd; `--disable` reverts it). The app only drops an empty request file into `update-bridge/request`; a host service then runs `scripts/update.sh --yes`. The app never gets Docker or host access.
+The installed version is shown in the dashboard footer and in the settings. Administrators can check for a new version under Administration (`/admin`, "Version und Updates"). To allow starting updates there, run `sudo bash scripts/enable-web-update.sh` once on the server (requires systemd; `--disable` reverts it). The app only drops empty request files into `update-bridge/request`; a host service then runs `scripts/update.sh --yes`, with `--dev` only after an explicit confirmation by the administrator. The app never gets Docker or host access.
 
 When describing same-day closure, mention that today's workday requires at least one completed work interval or an active absence/school credit before it can be closed. Past workdays can still be closed without entries.
 
 Run `bash scripts/update.sh` on the server in the original repository checkout, on branch `main`, with a clean Git working tree. No GitHub login is needed. The script fetches the latest main, lists the new commits and asks for confirmation (`--yes` for unattended runs), requires a fast-forward, creates an encrypted PostgreSQL backup, rebuilds/restarts the app and checks health. It preserves `.env` and the named PostgreSQL Docker volume. It rolls back the application code after build or health-check failure, but it does not automatically reverse database migrations that have already run.
+
+`bash scripts/update.sh --dev` installs the latest `dev` branch instead. It is unfinished; recommend it only when the user asks for it. Normal updates refuse to run until `main` contains the installed commit.
 
 ### Backup and restore
 

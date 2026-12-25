@@ -44,7 +44,21 @@ Die Oberfläche ist responsiv gestaltet. Auf schmalen Bildschirmen wird die Navi
 2. Das Installationsskript zeigt einen einmaligen Admin-Einrichtungsschlüssel an. Er wird nur als SHA-256-Hash gespeichert und kann genau einmal verwendet werden.
 3. Öffne `/setup` und gib Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen sowie den Einrichtungsschlüssel ein.
 4. Das erste Konto erhält Administratorrechte und wird durch den Besitz des Einrichtungsschlüssels bestätigt. SMTP ist dafür noch nicht erforderlich.
-5. Melde dich unter `/login` an und öffne `/admin`, um SMTP einzurichten.
+5. Melde dich unter `/login` an. Ein Assistent führt dich durch die Einrichtung der Installation.
+
+### Installation einrichten
+
+Der Assistent erscheint dem Administrator einer neuen Installation nach der ersten Anmeldung, noch vor der Einrichtung des eigenen Kontos:
+
+| Schritt | Was eingestellt wird |
+|---|---|
+| Adresse und Zeitzone | Zeigt die hinterlegte Adresse und warnt, wenn sie nicht zur geöffneten passt oder nicht verschlüsselt ist; Zeitzone für neue Konten |
+| E-Mail-Versand | Zugangsdaten des Mailservers (SMTP), auf Wunsch später |
+| Vorgaben für neue Konten | Wochenstunden, Bundesland, Arbeitgeber und Stundenanzeige |
+| Registrierung | Ob sich weitere Personen selbst registrieren dürfen; dafür ist der E-Mail-Versand nötig |
+| Prüfen | Übersicht; gespeichert wird erst hier, mit deinem aktuellen Passwort |
+
+Danach kannst du dir eine Testmail schicken. Die Vorgaben gelten für Konten, die danach entstehen, und für dein eigenes, solange du es noch nicht eingerichtet hast. Jede Person kann sie für sich ändern. Mit **Später einrichten** überspringst du den Assistenten. Du findest ihn und alle Werte jederzeit unter **Administration**.
 
 SMTP-Zugangsdaten können in der Administration hinterlegt werden. Das SMTP-Passwort wird verschlüsselt in PostgreSQL gespeichert und für Passwort-Resets sowie E-Mail-MFA verwendet. Weitere Benutzerkonten sind standardmäßig deaktiviert. Wenn du die Registrierung in `/admin` freischaltest, benötigen neue Konten einen funktionierenden SMTP-Versand und eine E-Mail-Bestätigung.
 
@@ -60,7 +74,7 @@ Nach der ersten Anmeldung führt dich ein Assistent durch die wichtigsten Angabe
 | Startwerte | Bisheriger Gleitzeitsaldo, Stundenanzeige und Angaben für den Arbeitszeitnachweis |
 | Prüfen | Übersicht; erst hier wird alles zusammen gespeichert |
 
-Mit **Später einrichten** überspringst du den Assistenten. Du findest ihn jederzeit oben in den **Einstellungen**. Bis dahin gilt für neue Konten ein Standardmodell mit 40 Stunden von Montag bis Freitag, das der Assistent ersetzt. Ein eigenes Arbeitszeitmodell und ein bereits benutztes Gleitzeitkonto ändert er nicht. Feiertage und Schultage werden ab dem Tag eingetragen, ab dem deine Arbeitszeit gilt. Schulferien kennt Zeitlotse nicht; diese Tage löschst du im Kalender. Ist der Feiertagsdienst nicht erreichbar, wird alles andere trotzdem gespeichert.
+Mit **Später einrichten** überspringst du den Assistenten. Du findest ihn jederzeit oben in den **Einstellungen**. Bis dahin gilt für neue Konten ein Standardmodell von Montag bis Freitag mit den Wochenstunden aus der Administration (ab Werk 40), das der Assistent ersetzt. Ein eigenes Arbeitszeitmodell und ein bereits benutztes Gleitzeitkonto ändert er nicht. Feiertage und Schultage werden ab dem Tag eingetragen, ab dem deine Arbeitszeit gilt. Schulferien kennt Zeitlotse nicht; diese Tage löschst du im Kalender. Ist der Feiertagsdienst nicht erreichbar, wird alles andere trotzdem gespeichert.
 
 ### Anmelden und Passwort zurücksetzen
 
@@ -272,6 +286,8 @@ bash scripts/update.sh
 ```
 
 Der Ablauf prüft den Git-Stand, erstellt vor der Aktualisierung ein verschlüsseltes PostgreSQL-Backup, übernimmt neue Commits per Fast-Forward, baut den App-Container neu und prüft den Health-Endpunkt. Die Anwendung selbst führt das Update nicht aus und erhält keinen Zugriff auf den Docker-Socket; sie kann es nur anfordern.
+
+Mit **Entwicklungsversion prüfen** installierst du auf Wunsch den neuesten Stand des Branches `dev`. Er enthält Neuerungen früher, ist aber nicht fertig geprüft und muss deshalb eigens bestätigt werden. Normale Updates gibt es danach erst wieder, wenn die normale Version diesen Stand enthält.
 
 Details, Voraussetzungen und Rückfallverhalten stehen in der [Installationsanleitung](installation.md#updates-installieren).
 

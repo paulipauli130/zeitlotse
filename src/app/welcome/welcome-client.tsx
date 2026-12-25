@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { federalStates } from "@/app/calendar/holiday-import";
 import { Field, Hint, primaryButton, secondaryButton, Select, weekdays } from "@/app/settings/ui";
+import { Choice, ErrorBox, Progress, Summary, type SummaryRow } from "@/components/assistant";
 import { splitWeek } from "@/domain/schedule/week";
 import { daysBetween } from "@/domain/time/calendar";
 import { apiFetch, errorText } from "@/lib/api-client";
-import { formatCalendarDate, formatHours, parseDuration, parseHours, todayIn, type TimeFormat } from "@/lib/format";
+import { formatCalendarDate, formatHours, formatPlainHours, parseDuration, parseHours, todayIn, type TimeFormat } from "@/lib/format";
 import type { OnboardingAccount } from "@/server/account";
 
 const steps = ["Arbeitszeit", "Feiertage", "Berufsschule", "Startwerte", "Prüfen"] as const;
@@ -37,15 +38,6 @@ function DayPicker({ legend, value, onChange }: { legend: string; value: number[
   );
 }
 
-function Choice({ name, checked, onChange, title, children }: { name: string; checked: boolean; onChange: () => void; title: string; children: React.ReactNode }) {
-  return (
-    <label className="zeit-kind-tile zeit-kind-school">
-      <input type="radio" name={name} checked={checked} onChange={onChange} />
-      <span><strong>{title}</strong><small>{children}</small></span>
-    </label>
-  );
-}
-
 export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   const router = useRouter();
   const [timezone, setTimezone] = useState(account.timezone);
@@ -53,7 +45,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   // 0 is the greeting, 1 to 5 are the steps.
   const [step, setStep] = useState(0);
   const [startsOn, setStartsOn] = useState(today);
-  const [week, setWeek] = useState("40");
+  const [week, setWeek] = useState(() => formatPlainHours(account.defaultWeekMinutes));
   const [workdays, setWorkdays] = useState([1, 2, 3, 4, 5]);
   const [perDay, setPerDay] = useState<string[] | null>(null);
   const [state, setState] = useState(account.federalState ?? "");
@@ -136,24 +128,19 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   const back = () => { setError(""); setStep(step - 1); };
 
   const title = result ? "Alles eingerichtet" : step === 0 ? "Willkommen, " + account.name + "!" : steps[step - 1];
-  const summary: Array<[string, string, number]> = [
+  const summary: SummaryRow[] = ([
     ["Arbeitszeit", account.hasSchedule ? "Bereits angelegt, bleibt unverändert" : hours(total) + " h pro Woche ab " + formatCalendarDate(startsOn || today) + ": " + minutes.flatMap((value, index) => value ? [weekdays[index].slice(0, 2) + " " + hours(value)] : []).join(", "), 1],
     ["Feiertage", holidays ? "Gesetzliche Feiertage für " + stateName : "Werden nicht eingetragen", 2],
     ["Berufsschule", school ? [...schoolDays].sort().map((day) => weekdays[day - 1]).join(", ") + " mit je " + hours(creditMinutes ?? 0) + " h bis " + (schoolEnd && formatCalendarDate(schoolEnd)) : "Keine", 3],
     ["Gleitzeitkonto", account.hasLedger ? "Bereits in Benutzung, bleibt unverändert" : "Start mit " + hours((balanceMinutes ?? 0) * (minus ? -1 : 1)) + " h", 4],
     ["Stundenanzeige", timeFormat === "decimal" ? "Dezimalstunden, zum Beispiel 7,50 h" : "Stunden und Minuten, zum Beispiel 7:30 h", 4],
     ["Angaben für das PDF", Object.values(details).map((text) => text.trim()).filter(Boolean).join(" · ") || "Keine", 4],
-  ];
+  ] as Array<[string, string, number]>).map(([name, text, target]) => ({ name, text, step: target }));
 
   return (
     <main className="zeit-app zeit-settings-page mx-auto min-h-screen max-w-2xl px-4 py-8 sm:px-8">
       <p className="text-sm font-semibold text-[var(--brand)]">ZEITLOTSE · EINRICHTUNG</p>
-      {step > 0 && !result && (
-        <div className="mt-4">
-          <p className="text-sm text-[var(--muted)]">Schritt {step} von {steps.length}</p>
-          <div className="mt-2 grid grid-cols-5 gap-1" aria-hidden="true">{steps.map((name, index) => <span key={name} className={"h-1.5 rounded-full " + (index < step ? "bg-[var(--brand)]" : "bg-[var(--line)]")} />)}</div>
-        </div>
-      )}
+      {step > 0 && !result && <Progress step={step} count={steps.length} />}
       <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
         <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold outline-none">{title}</h1>
 
@@ -170,7 +157,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
             <ul className="mt-2 space-y-2 text-sm">
               <li><Link href="/calendar" className="text-[var(--brand)] underline">Urlaub eintragen oder iCal-Kalender übernehmen</Link></li>
               <li><Link href="/security" className="text-[var(--brand)] underline">Anmeldung mit Passkey oder zweitem Faktor schützen</Link></li>
-              {account.admin && <li><Link href="/admin" className="text-[var(--brand)] underline">E-Mail-Versand und Registrierung einrichten</Link></li>}
+              {account.admin && <li><Link href="/admin" className="text-[var(--brand)] underline">Zur Administration</Link></li>}
             </ul>
             <button onClick={() => router.push("/")} className={"mt-5 " + primaryButton}>Zur Startseite</button>
           </>
@@ -271,18 +258,11 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
             {step === 5 && (
               <>
                 <Hint>Passt alles? Erst jetzt wird gespeichert.</Hint>
-                <dl className="mt-3 divide-y divide-[var(--line)] text-sm">
-                  {summary.map(([name, text, target]) => (
-                    <div key={name} className="flex items-start justify-between gap-3 py-3">
-                      <div><dt className="font-bold">{name}</dt><dd className="mt-0.5 text-[var(--muted)]">{text}</dd></div>
-                      <button type="button" aria-label={name + " ändern"} onClick={() => { setError(""); setStep(target); }} className="text-[var(--brand)] underline">Ändern</button>
-                    </div>
-                  ))}
-                </dl>
+                <Summary rows={summary} onEdit={(target) => { setError(""); setStep(target); }} />
               </>
             )}
 
-            {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+            {error && <ErrorBox>{error}</ErrorBox>}
             <div className="mt-6 flex flex-wrap justify-between gap-2">
               {step === 0
                 ? <button type="button" disabled={busy} onClick={() => void skip()} className={secondaryButton}>Später einrichten</button>

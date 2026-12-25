@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { federalStates } from "@/app/calendar/holiday-import";
+import { Field, secondaryButton, Select } from "@/app/settings/ui";
+import { apiFetch, errorText } from "@/lib/api-client";
+import { formatPlainHours, parseHours, type TimeFormat } from "@/lib/format";
 import type { AdminSettings } from "@/server/admin-settings";
 import { UpdateSection } from "./update-section";
 import { UserSection } from "./user-section";
@@ -12,6 +16,7 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
+  const [week, setWeek] = useState(() => formatPlainHours(initialSettings.defaultWeekMinutes));
 
   function update<K extends keyof AdminSettings>(key: K, value: AdminSettings[K]) {
     setSettings((current) => ({ ...current, [key]: value }));
@@ -22,6 +27,8 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
     setBusy(true);
     setMessage("");
     try {
+      const defaultWeekMinutes = parseHours(week, 5 * 1440);
+      if (!defaultWeekMinutes || defaultWeekMinutes < 60) throw new Error("Bitte gib die Wochenstunden zum Beispiel als 39 oder 38,5 ein.");
       const response = await fetch("/api/v1/admin/config", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -33,6 +40,10 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
           smtpFrom: settings.smtpFrom,
           allowRegistration: settings.allowRegistration,
           defaultTimezone: settings.defaultTimezone,
+          defaultEmployer: settings.defaultEmployer,
+          defaultFederalState: settings.defaultFederalState,
+          defaultWeekMinutes,
+          defaultTimeFormat: settings.defaultTimeFormat,
           ...(smtpPassword ? { smtpPassword } : {}),
           currentPassword,
         }),
@@ -50,12 +61,26 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
     }
   }
 
+  async function testMail() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const { email } = await apiFetch<{ email: string }>("/api/v1/admin/test-mail", { method: "POST", body: { currentPassword } });
+      setMessage("Testmail an " + email + " verschickt. Schau auch im Spam-Ordner nach.");
+    } catch (error) {
+      setMessage(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="zeit-app mx-auto min-h-screen max-w-4xl px-4 py-8 sm:px-8">
       <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Zurück zum Dashboard</Link>
       <p className="mt-8 text-sm font-semibold text-[var(--brand)]">ZEITLOTSE · BETREIBERKONSOLE</p>
       <h1 className="mt-2 text-3xl font-bold">Administration</h1>
       <p className="mt-2 max-w-2xl text-sm text-[var(--muted)]">Hier konfigurierst du die Installation. Zugangsdaten werden serverseitig gespeichert und niemals erneut im Klartext angezeigt.</p>
+      <p className="mt-2 text-sm"><Link href="/admin/setup" className="text-[var(--brand)] underline">Einrichtungsassistent für die Installation öffnen</Link></p>
 
       <UpdateSection />
       <UserSection />
@@ -89,6 +114,17 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
         </section>
 
         <section className="rounded-2xl border border-[var(--line)] p-5">
+          <h2 className="text-lg font-bold">Vorgaben für neue Konten</h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">Neue Konten starten mit diesen Werten. Bestehende Konten bleiben unverändert, jede Person kann die Werte für sich ändern.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <Field label="Stunden pro Woche (Montag bis Freitag)" value={week} onChange={(e) => setWeek(e.target.value)} />
+            <Select label="Bundesland für Feiertage" value={settings.defaultFederalState} onChange={(e) => update("defaultFederalState", e.target.value)} options={[["", "Keine Vorgabe"], ...federalStates]} />
+            <Field label="Arbeitgeber (steht im PDF)" maxLength={120} value={settings.defaultEmployer} onChange={(e) => update("defaultEmployer", e.target.value)} />
+            <Select label="Dauern anzeigen als" value={settings.defaultTimeFormat} onChange={(e) => update("defaultTimeFormat", e.target.value as TimeFormat)} options={[["clock", "Stunden und Minuten (7:30)"], ["decimal", "Dezimalstunden (7,50)"]]} />
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--line)] p-5">
           <h2 className="text-lg font-bold">Registrierung</h2>
           <label className="mt-3 flex items-start gap-3 text-sm">
             <input type="checkbox" checked={settings.allowRegistration} onChange={(e) => update("allowRegistration", e.target.checked)} className="mt-1"/>
@@ -98,6 +134,8 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
 
         <label className="block text-sm sm:max-w-sm">Dein aktuelles Passwort zur Bestätigung<input type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
         <button disabled={busy || !currentPassword} className="rounded-xl bg-[var(--brand)] px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Speichere …" : "Konfiguration speichern"}</button>
+        <button type="button" disabled={busy || !currentPassword} onClick={() => void testMail()} className={"ml-2 " + secondaryButton}>Testmail an mich senden</button>
+        <p className="text-xs text-[var(--muted)]">Die Testmail nutzt die gespeicherten Zugangsdaten. Speichere Änderungen vorher.</p>
       </form>
 
       {message && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] p-4 text-sm">{message}</p>}

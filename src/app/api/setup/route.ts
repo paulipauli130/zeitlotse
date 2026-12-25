@@ -1,4 +1,3 @@
-import { DEFAULT_SCHEDULE_NAME } from "@/domain/schedule/week";
 import { NextResponse } from "next/server";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
@@ -6,7 +5,7 @@ import { pool } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { isTrustedRequestOrigin } from "@/server/security";
 import { readJson } from "@/server/request-body";
-import { getAdminSettings } from "@/server/admin-settings";
+import { applyAccountDefaults } from "@/server/account-defaults";
 
 export const runtime = "nodejs";
 
@@ -62,12 +61,11 @@ export async function POST(request: Request) {
 
     const passwordHash = await hashPassword(password);
     const userId = randomUUID();
-    const timezone = (await getAdminSettings()).defaultTimezone;
     const inserted = await client.query(
-      `INSERT INTO app_users (id, name, email, timezone, email_verified, role)
-       VALUES ($1, $2, $3, $4, true, 'admin')
+      `INSERT INTO app_users (id, name, email, email_verified, role)
+       VALUES ($1, $2, $3, true, 'admin')
        RETURNING id, name, email, role, email_verified`,
-      [userId, name, normalizedEmail, timezone],
+      [userId, name, normalizedEmail],
     );
 
     await client.query(
@@ -76,13 +74,7 @@ export async function POST(request: Request) {
       [userId, userId, userId, passwordHash],
     );
 
-    await client.query(
-      `INSERT INTO work_schedules
-       (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes)
-       SELECT $1, $2, (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
-       FROM app_users WHERE id = $1 ON CONFLICT (user_id, valid_from) DO NOTHING`,
-      [userId, DEFAULT_SCHEDULE_NAME],
-    );
+    await applyAccountDefaults(client, userId);
 
     await client.query(
       "UPDATE installation_bootstrap SET consumed_at = now(), consumed_by = $1 WHERE id = 1 AND consumed_at IS NULL",
@@ -94,7 +86,7 @@ export async function POST(request: Request) {
       success: true,
       admin: inserted.rows[0],
       emailVerificationRequired: false,
-      message: "Admin-Konto erstellt und über den einmaligen Installationsschlüssel bestätigt. Melde dich an und richte SMTP in der Administration ein.",
+      message: "Admin-Konto erstellt und über den einmaligen Installationsschlüssel bestätigt. Melde dich an, dann führt dich ein Assistent durch die Einrichtung.",
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);

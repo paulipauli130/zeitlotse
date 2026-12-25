@@ -1,10 +1,13 @@
+import { getAdminSettings } from "@/server/admin-settings";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import * as adminSetup from "@/app/api/v1/admin/setup/route";
+import * as testMail from "@/app/api/v1/admin/test-mail/route";
 import * as config from "@/app/api/v1/admin/config/route";
 import * as diagnostics from "@/app/api/v1/diagnostics/route";
 import * as exportRoute from "@/app/api/v1/privacy/export/route";
 import * as sessions from "@/app/api/v1/sessions/route";
 import { POST as setup } from "@/app/api/setup/route";
-import { authRequest, call, createUser, ORIGIN, PASSWORD, pool, signIn } from "./helpers";
+import { authRequest, call, configureSmtp, createUser, mails, ORIGIN, PASSWORD, pool, signIn } from "./helpers";
 
 const settings = {
   smtpHost: "mail.example.test", smtpPort: 587, smtpSecure: false, smtpUser: "mailer", smtpFrom: "Zeitlotse <a@example.test>",
@@ -58,6 +61,59 @@ describe("admin configuration", () => {
     expect((await call(config.GET, admin, "GET")).body.betterAuthUrl).toBe(ORIGIN);
     for (let attempt = 0; attempt < 5; attempt++) await call(config.PATCH, admin, "PATCH", { ...settings, currentPassword: "falsch" });
     expect((await call(config.PATCH, admin, "PATCH", settings)).status).toBe(429);
+  });
+});
+
+describe("installation assistant", () => {
+  const defaults = { defaultEmployer: "Bauhof", defaultFederalState: "BY", defaultWeekMinutes: 2310, defaultTimeFormat: "decimal", completeSetup: true };
+  const account = async (email: string) => (await pool.query("SELECT u.id, employer, federal_state, time_format, monday_minutes, saturday_minutes, s.name AS model FROM app_users u JOIN work_schedules s ON s.user_id = u.id WHERE email = $1", [email])).rows;
+  const reset = () => pool.query("DELETE FROM app_settings WHERE key LIKE 'default_%' OR key = 'setup_completed'").then(() => pool.query("UPDATE app_settings SET value = 'false' WHERE key = 'registration_enabled'"));
+  beforeEach(reset);
+  afterEach(reset);
+
+  it("applies the defaults to the unused administrator account and to new accounts", async () => {
+    const admin = await createUser({ role: "admin", schedule: false });
+    await pool.query("INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes) VALUES ($1, 'Standard – 40 Stunden', '2027-01-01', 480)", [admin.id]);
+    const saved = await call(config.PATCH, admin, "PATCH", { ...settings, smtpPassword: "geheim", allowRegistration: true, ...defaults });
+    expect(saved.status).toBe(200);
+    const expected = { employer: "Bauhof", federal_state: "BY", time_format: "decimal", monday_minutes: 462, saturday_minutes: 0, model: "Standard – 38,5 Stunden" };
+    expect(await account(admin.email)).toEqual([{ id: admin.id, ...expected }]);
+    expect(await getAdminSettings()).toMatchObject({ setupCompleted: true, defaultWeekMinutes: 2310 });
+    const email = "neu-" + admin.id + "@example.test";
+    expect((await authRequest("/sign-up/email", { name: "Neu", email, password: PASSWORD })).status).toBe(200);
+    expect(await account(email)).toMatchObject([expected]);
+    // Saving without the new fields keeps them.
+    expect((await call(config.PATCH, admin, "PATCH", settings)).status).toBe(200);
+    expect(await getAdminSettings()).toMatchObject({ defaultEmployer: "Bauhof", defaultTimeFormat: "decimal" });
+    expect((await call(config.PATCH, admin, "PATCH", { ...settings, defaultFederalState: "XX" })).status).toBe(400);
+  });
+
+  it("keeps an administrator account that is already in use", async () => {
+    const admin = await createUser({ role: "admin" });
+    await pool.query("UPDATE app_users SET onboarded_at = now() WHERE id = $1", [admin.id]);
+    const before = await account(admin.email);
+    expect((await call(config.PATCH, admin, "PATCH", { ...settings, ...defaults })).status).toBe(200);
+    expect(await account(admin.email)).toEqual(before);
+  });
+
+  it("can be put aside by administrators only", async () => {
+    expect((await call(adminSetup.POST, await createUser(), "POST", {})).status).toBe(403);
+    expect((await getAdminSettings()).setupCompleted).toBe(false);
+    expect((await call(adminSetup.POST, await createUser({ role: "admin" }), "POST", {})).status).toBe(200);
+    expect((await getAdminSettings()).setupCompleted).toBe(true);
+  });
+
+  it("sends a test mail to the administrator's own address", async () => {
+    const admin = await createUser({ role: "admin" });
+    const send = (user = admin, currentPassword = PASSWORD) => call(testMail.POST, user, "POST", { currentPassword, email: "fremd@example.test" });
+    expect((await send(await createUser())).status).toBe(403);
+    expect((await send(admin, "falsch-falsch-1")).status).toBe(403);
+    expect((await send()).status).toBe(409);
+    await configureSmtp();
+    await call(config.PATCH, admin, "PATCH", { ...settings, smtpPassword: "geheim" });
+    mails.length = 0;
+    expect((await send()).body).toEqual({ email: admin.email });
+    expect(mails.map((mail) => mail.to)).toEqual([admin.email]);
   });
 });
 

@@ -1,6 +1,5 @@
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
-import { DEFAULT_SCHEDULE_NAME } from "@/domain/schedule/week";
 import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError, audit } from "@/server/api";
 
@@ -58,13 +57,14 @@ export async function createSchedule(client: PoolClient, userId: string, value: 
   return created;
 }
 
-/** The model every account starts with, as long as it is the only one, unchanged and no day was closed with it. */
+/** The model an account started with, as long as it is the only one, nobody edited it and no day was closed with it. */
 export async function findUntouchedDefault(db: Pool | PoolClient, userId: string): Promise<string | null> {
   return (await db.query(
-    `SELECT id FROM work_schedules s WHERE user_id = $1 AND name = $2 AND valid_until IS NULL
-       AND (monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes, saturday_minutes, sunday_minutes) = (480, 480, 480, 480, 480, 0, 0)
+    // Everything done by a person leaves an audit event; the model created with the account does not.
+    `SELECT id FROM work_schedules s WHERE user_id = $1 AND name LIKE 'Standard – % Stunden' AND valid_until IS NULL
+       AND NOT EXISTS (SELECT 1 FROM audit_events WHERE user_id = $1 AND entity_type = 'work_schedule' AND entity_id = s.id)
        AND NOT EXISTS (SELECT 1 FROM work_schedules WHERE user_id = $1 AND id <> s.id)
        AND NOT EXISTS (SELECT 1 FROM workdays WHERE user_id = $1 AND status = 'closed')`,
-    [userId, DEFAULT_SCHEDULE_NAME],
+    [userId],
   )).rows[0]?.id ?? null;
 }

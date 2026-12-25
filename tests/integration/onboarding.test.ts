@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as importHolidays } from "@/app/api/v1/holidays/import/route";
 import { POST as onboard } from "@/app/api/v1/onboarding/route";
 import { PATCH as updateProfile } from "@/app/api/v1/profile/route";
-import { DEFAULT_SCHEDULE_NAME } from "@/domain/schedule/week";
+import { defaultScheduleName } from "@/domain/schedule/week";
 import { getOnboardingAccount, getTimeFormat, needsOnboarding } from "@/server/account";
 import { call, createUser, pool, type TestUser } from "./helpers";
 
@@ -51,7 +51,7 @@ describe("onboarding", () => {
   });
 
   it("replaces the model every account starts with, but no other one", async () => {
-    const insert = (id: string, friday: number) => pool.query("INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes) VALUES ($1, $2, '2027-01-01', 480, 480, 480, 480, $3)", [id, DEFAULT_SCHEDULE_NAME, friday]);
+    const insert = (id: string, friday: number) => pool.query("INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes) VALUES ($1, $2, '2027-01-01', 480, 480, 480, 480, $3)", [id, defaultScheduleName(2400), friday]);
     await insert(user.id, 480);
     expect((await getOnboardingAccount(user.id)).hasSchedule).toBe(false);
     // Starts on the same day as the placeholder.
@@ -60,6 +60,8 @@ describe("onboarding", () => {
 
     const other = await createUser({ schedule: false });
     await insert(other.id, 360);
+    // Editing a model in the settings leaves this entry.
+    await pool.query("INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, entity_id) SELECT user_id, user_id, 'work_schedule.updated', 'work_schedule', id FROM work_schedules WHERE user_id = $1", [other.id]);
     expect((await getOnboardingAccount(other.id)).hasSchedule).toBe(true);
     expect((await call(onboard, other, "POST", { idempotencyKey: randomUUID(), startsOn: "2027-01-01", schedule })).status).toBe(409);
   });

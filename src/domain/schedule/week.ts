@@ -1,5 +1,7 @@
-/** Every new account starts with this model of five days with eight hours each. */
-export const DEFAULT_SCHEDULE_NAME = "Standard – 40 Stunden";
+import { formatPlainHours } from "../../lib/format";
+
+/** Name of the model every new account starts with, e.g. "Standard – 38,5 Stunden". */
+export const defaultScheduleName = (weekMinutes: number) => "Standard – " + formatPlainHours(weekMinutes) + " Stunden";
 
 /** Spreads weekly minutes evenly over the chosen ISO weekdays (1 = Monday). Spare minutes go to the first days. */
 export function splitWeek(weekMinutes: number, weekdays: number[]): number[] {

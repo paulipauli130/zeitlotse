@@ -1,6 +1,4 @@
 
-import { DEFAULT_SCHEDULE_NAME } from "@/domain/schedule/week";
-import nodemailer from "nodemailer";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
@@ -9,7 +7,9 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { randomUUID } from "node:crypto";
 import { CamelCasePlugin, Kysely, PostgresDialect } from "kysely";
 import { pool } from "@/lib/db-pool";
-import { getAdminSettings, getRuntimeSmtpConfig } from "@/server/admin-settings";
+import { applyAccountDefaults } from "@/server/account-defaults";
+import { getRuntimeSmtpConfig } from "@/server/admin-settings";
+import { sendMail } from "@/server/mail";
 import { authPolicy } from "@/lib/auth-policy";
 
 const connectionString = process.env.DATABASE_URL;
@@ -24,27 +24,6 @@ const kysely = new Kysely({
   dialect: new PostgresDialect({ pool }),
   plugins: [new CamelCasePlugin()],
 });
-
-async function sendMail(to: string, subject: string, text: string, html: string) {
-  const smtp = await getRuntimeSmtpConfig();
-  if (!smtp) throw new Error("SMTP ist nicht konfiguriert. Hinterlege die Zugangsdaten in der Administration.");
-  const transport = nodemailer.createTransport({
-    host: smtp.host,
-    port: smtp.port,
-    secure: smtp.secure,
-    // Without direct TLS, STARTTLS is mandatory: credentials, reset links and codes must never
-    // travel in clear text. Only a local relay may opt out explicitly.
-    requireTLS: !smtp.secure && process.env.SMTP_ALLOW_PLAINTEXT !== "true",
-    auth: { user: smtp.user, pass: smtp.password },
-  });
-  await transport.sendMail({
-    from: smtp.from,
-    to,
-    subject,
-    text,
-    html,
-  });
-}
 
 const baseURL = process.env.BETTER_AUTH_URL || "http://localhost:3000";
 const list = (value: string | undefined) => (value || "").split(",").map((item) => item.trim()).filter(Boolean);
@@ -168,14 +147,7 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          await pool.query("UPDATE app_users SET timezone = $2 WHERE id = $1", [user.id, (await getAdminSettings()).defaultTimezone]);
-          await pool.query(
-            `INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes)
-             SELECT $1, $2, (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
-             FROM app_users WHERE id = $1
-             ON CONFLICT (user_id, valid_from) DO NOTHING`,
-            [user.id, DEFAULT_SCHEDULE_NAME],
-          );
+          await applyAccountDefaults(pool, user.id);
         },
       },
     },

@@ -12,6 +12,9 @@ export function formatHours(minutes: number, format: TimeFormat): string {
   return (minutes < 0 ? "−" : "") + (Math.abs(minutes) / 60).toFixed(2).replace(".", ",");
 }
 
+/** Hours without superfluous zeros, for names and input fields: 2400 → "40", 2310 → "38,5". */
+export const formatPlainHours = (minutes: number) => formatHours(minutes, "decimal").replace(/,?0+$/, (zeros) => zeros.startsWith(",") ? "" : zeros.replace(/0/g, ""));
+
 /** Calendar date without any time zone conversion, e.g. "2026-12-04" → "Fr., 04.12.2026". */
 export function formatCalendarDate(date: string): string {
   return new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(date + "T00:00:00Z"));
