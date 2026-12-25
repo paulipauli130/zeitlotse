@@ -114,7 +114,7 @@ Unter **Einstellungen → Schnell stempeln** erzeugst du einen QR-Code zum Ausdr
 
 Die Anwendung verhindert unplausible Abläufe: Du kannst nicht ein zweites Mal kommen, wenn bereits eine Arbeitszeit läuft. Eine Pause muss innerhalb einer laufenden Arbeitszeit liegen. Vor **Gehen** muss eine offene Pause beendet werden.
 
-Zeitpunkte werden auf volle Minuten erfasst. Eine Buchung mit Sekunden oder Millisekunden wird nicht als reguläre Zeitbuchung übernommen. Normale Stempelaktionen sind für höchstens sieben Tage zurückliegende Offline-Zeitpunkte vorgesehen; zukünftige Buchungen sind nicht zulässig.
+Zeitpunkte werden auf volle Minuten erfasst. Mit Verbindung zählt die Uhr des Servers, ohne Verbindung die deines Geräts. Geht sie mehr als drei Minuten falsch, steht ein Hinweis auf der Übersicht. Normale Stempelaktionen sind für höchstens sieben Tage zurückliegende Offline-Zeitpunkte vorgesehen; zukünftige Buchungen sind nicht zulässig.
 
 ### Arbeitstag abschließen
 
@@ -244,7 +244,7 @@ Unter dem Kalender kannst du die gesetzlichen Feiertage deines Bundeslands für 
 
 ### Notiz zum Tag
 
-Über **Notiz** in der Tabelle schreibst du bis zu 200 Zeichen zu einem Tag, auch wenn er abgeschlossen ist. Für heute geht das auch auf der Übersicht. Notizen stehen im PDF in der Spalte Bemerkung und in der CSV-Datei. Ein leeres Feld löscht die Notiz.
+Über **Notiz** in der Tabelle schreibst du bis zu 200 Zeichen zu einem Tag, auch wenn er abgeschlossen ist. Für heute geht das auch auf der Übersicht. Notizen stehen im PDF in der Spalte Bemerkung und in der CSV-Datei. Ein leeres Feld löscht die Notiz. Tage, an denen nur eine Notiz steht, erscheinen als **Nur Notiz** und zählen nicht als offen.
 
 ### Hinweise zum Arbeitszeitgesetz
 
@@ -261,7 +261,7 @@ Als Pause zählen Unterbrechungen ab 15 Minuten, auch Ausstempeln. Nachtschichte
 
 ### Arbeitszeitnachweis als PDF
 
-Das PDF enthält für den angezeigten Zeitraum jeden Kalendertag mit Kommen, Gehen, Pause, Ist, Soll, Saldo und Bemerkung, dazu die Summen und den Stand des Gleitzeitkontos. Der linke Rand ist breit genug zum Lochen und Abheften. Bei längeren Zeiträumen beginnt jeder Monat auf einer neuen Seite.
+Das PDF enthält für den angezeigten Zeitraum jeden Kalendertag mit Kommen, Gehen, Pause, Ist, Soll, Saldo und Bemerkung, dazu die Summen und den Stand des Gleitzeitkontos. Der linke Rand ist breit genug zum Lochen und Abheften. Bei längeren Zeiträumen beginnt jeder Monat auf einer neuen Seite. Hat ein Tag mehr als zwölf Buchungen, stehen dort nur die erste und die letzte Zeit mit einem Hinweis.
 
 Im Kopf stehen dein Name, der Arbeitgeber, die Personalnummer und die Zeitausweisnummer. Die letzten drei trägst du unter **Einstellungen → Angaben für den Arbeitszeitnachweis** ein; alle sind freiwillig. Noch nicht abgeschlossene Tage sind gekennzeichnet, ihre Werte sind vorläufig. Buchungen über Mitternacht werden auf beide Tage aufgeteilt und enden am ersten Tag um 24:00.
 
@@ -356,7 +356,7 @@ Unter **Sicherheit** findest du folgende Möglichkeiten:
 
 ### Passkeys
 
-Passkeys ermöglichen eine Anmeldung beispielsweise mit Face ID, Touch ID, Windows Hello oder einem FIDO2-Sicherheitsschlüssel. Du kannst registrierte Passkeys hinzufügen und einzeln entfernen.
+Passkeys ermöglichen eine Anmeldung beispielsweise mit Face ID, Touch ID, Windows Hello oder einem FIDO2-Sicherheitsschlüssel. Du kannst registrierte Passkeys hinzufügen und einzeln entfernen. Zum Hinzufügen gibst du oben auf der Seite dein aktuelles Passwort ein.
 
 Passkeys benötigen einen geeigneten Browser und einen sicheren Ursprung (HTTPS). Für lokale Tests ist `localhost` eine Browser-Ausnahme.
 
@@ -385,6 +385,7 @@ Die Offline-Funktion ist gezielt begrenzt:
 - Unterstützt der Browser Background Sync, kann die Synchronisierung im Hintergrund angestoßen werden. Andernfalls erfolgt sie beim erneuten Öffnen der App bzw. bei wiederhergestellter Verbindung.
 - Das Dashboard bietet auch ohne Verbindung die passende nächste Aktion an, zum Beispiel **Gehen** nach einem vorgemerkten **Kommen**.
 - Fehlt die Anmeldung oder ist der Server nicht erreichbar, bleibt die Buchung vorgemerkt und wird erneut gesendet.
+- Ist inzwischen ein anderes Konto angemeldet, wird nichts gebucht. Die Buchung wartet, bis du dich wieder anmeldest.
 - Lehnt der Server eine Buchung endgültig ab, erscheint sie unter **Nicht übernommene Buchungen**. Spätere Buchungen werden trotzdem übertragen.
 
 **Offline bedeutet nicht, dass die gesamte Anwendung offline verfügbar ist.** Auswertungen, Einstellungen und Datenbankänderungen benötigen eine Serververbindung. Melde dich nach einer Offline-Phase wieder an und prüfe, ob alle vorgemerkten Buchungen synchronisiert wurden.

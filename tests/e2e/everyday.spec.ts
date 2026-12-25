@@ -62,3 +62,26 @@ test("settings offer the QR code, the hints and deleting the account", async ({ 
   await removal.getByRole("button", { name: "Konto endgültig löschen" }).click();
   await expect(page.getByText(/^Du bist der einzige Administrator/)).toBeVisible();
 });
+
+test("correcting a day starts with its balance, and a captive portal loses no booking", async ({ page, baseURL }) => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());
+  const post = (path: string, data: object) => page.request.post(path, { headers: { Origin: baseURL! }, data });
+  // A past day is left alone by the other tests, which only use today.
+  const localDate = new Date(Date.parse(today) - 3 * 86_400_000).toISOString().slice(0, 10);
+  const [model] = await (await page.request.get("/api/v1/work-schedules")).json();
+  if (model.valid_from > localDate) expect((await post("/api/v1/work-schedules", { name: "Vorher", validFrom: localDate, validUntil: model.valid_from, ...Object.fromEntries(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map((name) => [name + "Minutes", 480])) })).status()).toBe(201);
+  await post("/api/v1/time-entries/manual", { entryType: "work", startsAt: localDate + "T07:00:00Z", endsAt: localDate + "T07:45:00Z", reason: "E2E-Test", idempotencyKey: crypto.randomUUID() });
+  expect((await post("/api/v1/workdays/close", { localDate })).status()).toBe(200);
+  await page.goto("/reports");
+  await page.getByLabel("Von", { exact: true }).fill(localDate);
+  const balance = (await (await page.request.get("/api/v1/summary?from=" + localDate + "&to=" + localDate)).json()).days[0].ledgerMinutes as number;
+  const text = (balance < 0 ? "-" : "") + Math.floor(Math.abs(balance) / 60) + ":" + String(Math.abs(balance) % 60).padStart(2, "0");
+  await page.getByRole("button", { name: "Korrigieren" }).first().click();
+  await expect.poll(async () => (await page.getByLabel(/^Neuer Saldo in Stunden/).inputValue()).replace(/[−–]/, "-").replace(/^(-?)0(\d:)/, "$1$2")).toBe(text);
+
+  await page.goto("/");
+  await expect(page.locator(".zeit-action-grid button").first()).toBeEnabled();
+  await page.route("**/api/v1/clock", (route) => route.request().method() === "POST" ? route.fulfill({ status: 200, contentType: "text/html", body: "<html>WLAN</html>" }) : route.continue());
+  await page.locator(".zeit-action-grid button").first().click();
+  await expect(page.getByText("1 Buchung(en) warten auf die Übertragung.")).toBeVisible();
+});

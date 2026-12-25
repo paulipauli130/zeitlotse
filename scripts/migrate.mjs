@@ -47,6 +47,7 @@ async function configureAppRole() {
   const [{ owner, database, exists }] = await sql`
     SELECT current_user AS owner, current_database() AS database,
       EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS exists`;
+  if (new URL(connectionString).password === encodeURIComponent(password)) console.warn("[Zeitlotse] WARNUNG: APP_DB_PASSWORD fehlt in .env oder gleicht POSTGRES_PASSWORD. Die Anwendung kennt damit das Eigentümerpasswort der Datenbank. bash scripts/update.sh ergänzt fehlende Werte.");
   if (owner === role) throw new Error("APP_DB_USER muss sich vom Datenbankeigentümer unterscheiden.");
   await sql.begin(async (transaction) => {
     // Utility statements accept no bind parameters, hence the quoting by PostgreSQL itself.

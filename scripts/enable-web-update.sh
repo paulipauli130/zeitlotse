@@ -35,6 +35,13 @@ grep -q 'update-bridge' docker-compose.yml || fail "docker-compose.yml ist veral
 RUN_USER="$(stat -c %U "$APP_DIR")"
 if [[ "$RUN_USER" == "UNKNOWN" ]] || ! runuser -u "$RUN_USER" -- docker info >/dev/null 2>&1; then RUN_USER=root; fi
 
+# The services run scripts from this directory. If root runs them, whoever may write here is root as well.
+OWNER="$(stat -c %U "$APP_DIR")"
+if [[ "$RUN_USER" == "root" && "$OWNER" != "root" ]]; then
+  log "WARNUNG: Der Dienst läuft als root, das Verzeichnis gehört aber $OWNER. Wer in dieses Konto gelangt, kann damit den ganzen Server übernehmen."
+  printf 'Abhilfe, wenn du Zeitlotse künftig mit sudo verwaltest: sudo chown -R root:root %s && sudo chown 1001:1001 %s/update-bridge/request\n' "$APP_DIR" "$APP_DIR"
+fi
+
 # The app may only write to "request". It can read "status", which belongs to the update account.
 install -d -m 0755 "$BRIDGE"
 install -d -m 0755 -o "$APP_UID" -g "$APP_UID" "$BRIDGE/request"

@@ -35,7 +35,7 @@ export const GET = readRoute("Kalender konnte nicht geladen werden.", async ({ u
   const closedDates = new Set(closed.rows.map((row) => row.local_date as string));
   return {
     entries: entries.rows,
-    days: figures.map((day) => ({ date: day.localDate, targetMinutes: day.scheduledMinutes, closed: closedDates.has(day.localDate) })),
+    days: figures.map((day) => ({ date: day.localDate, targetMinutes: day.countedMinutes, closed: closedDates.has(day.localDate) })),
   };
 });
 

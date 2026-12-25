@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError, audit, writeRoute } from "@/server/api";
-import { assertDaysOpen, ensureWorkday, reopenWorkdays } from "@/server/workdays";
+import { assertDaysOpen, ensureWorkday, removeEmptyWorkdays, reopenWorkdays } from "@/server/workdays";
 
 export const runtime = "nodejs";
 
@@ -37,6 +37,7 @@ export const DELETE = writeRoute({ schema: z.object({ id: z.string().uuid() }), 
   const removed = (await client.query("DELETE FROM standby_days WHERE id = $1 AND user_id = $2 RETURNING local_date, duration_minutes, credit_minutes", [id, userId])).rows[0];
   if (!removed) throw new ApiError("Bereitschaft nicht gefunden.", 404);
   const reopenedDates = removed.credit_minutes ? await reopenWorkdays(client, userId, removed.local_date, removed.local_date, "Bereitschaft gelöscht") : [];
+  await removeEmptyWorkdays(client, userId, removed.local_date, removed.local_date);
   await audit(client, userId, { action: "standby.deleted", entityType: "standby_day", entityId: id, details: { localDate: removed.local_date, durationMinutes: removed.duration_minutes, creditMinutes: removed.credit_minutes } });
   return { body: { success: true, reopenedDates } };
 });

@@ -106,7 +106,7 @@ BETTER_AUTH_URL=http://localhost:3180
 WEBAUTHN_RP_ID=localhost
 ```
 
-Wenn später die Domain mit HTTPS eingerichtet wird, müssen BETTER_AUTH_URL auf die vollständige HTTPS-Adresse und WEBAUTHN_RP_ID auf den Domainnamen gesetzt werden. Danach Container neu starten. Passkeys funktionieren nur bei sicheren Browser-Kontexten (HTTPS; localhost ist für lokale Tests ausgenommen).
+Wenn später die Domain mit HTTPS eingerichtet wird, müssen BETTER_AUTH_URL auf die vollständige HTTPS-Adresse und WEBAUTHN_RP_ID auf den Domainnamen gesetzt werden. Danach `docker compose up -d` ausführen. Passkeys funktionieren nur bei sicheren Browser-Kontexten (HTTPS; localhost ist für lokale Tests ausgenommen).
 
 Nach der Anmeldung erreichst du unter /security die Verwaltung von Passkeys, Authenticator-App (TOTP) und E-Mail-Einmalcodes. Recovery-Codes bei der Einrichtung sicher und offline speichern.
 
@@ -162,9 +162,12 @@ Alle Befehle im Verzeichnis `zeitlotse` ausführen:
 | Anwendung starten | `docker compose up -d` |
 | Anwendung stoppen | `docker compose down` |
 | Anwendung neu starten | `docker compose restart app` |
+| Änderungen an `.env` übernehmen | `docker compose up -d` |
 | App-Logs verfolgen | `docker compose logs -f app` |
 | Datenbank-Logs verfolgen | `docker compose logs -f db` |
 | Ressourcen anzeigen | `docker stats zeitlotse-app zeitlotse-db` |
+
+`docker compose restart` liest die `.env` nicht neu ein. Geänderte Werte gelten erst nach `docker compose up -d`.
 
 **Wichtig:** `docker compose down` entfernt Container und Netzwerk, aber nicht das Datenbank-Volume. Verwende im normalen Betrieb niemals `docker compose down -v`, denn damit wird das Datenbank-Volume gelöscht.
 
@@ -178,7 +181,7 @@ bash scripts/update.sh
 
 Das Skript zeigt die neuen Commits und fragt nach, bevor es etwas ändert. Für geplante Aufrufe ohne Terminal gibt es `bash scripts/update.sh --yes`. Ablauf:
 
-1. Prüft Branch `main`, die GitHub-Adresse und dass keine lokalen Änderungen vorliegen.
+1. Prüft Branch `main`, die GitHub-Adresse, dass keine lokalen Änderungen vorliegen und mindestens 2 GB frei sind.
 2. Erstellt ein verschlüsseltes Datenbank-Backup.
 3. Übernimmt den neuen Stand per Fast-Forward, lädt das festgelegte PostgreSQL-Image und baut die App.
 4. Wartet auf den Health-Check. Bei einem Fehler oder Abbruch kehrt es zum vorherigen Commit zurück.
@@ -226,9 +229,11 @@ bash scripts/backup.sh /sicherer/pfad/zeitlotse.dump.gpg
 sudo bash scripts/enable-auto-backup.sh
 ```
 
-Das Skript erstellt sofort ein Backup und richtet danach einen systemd-Timer für etwa 3:15 Uhr ein. War der Server aus, wird das Backup nachgeholt. Backups in `backups/`, die älter als 90 Tage sind, werden nach jedem erfolgreichen neuen Backup gelöscht, auch von Hand und vor Updates erstellte. Eine andere Frist trägst du in `.env` ein, zum Beispiel `BACKUP_KEEP_DAYS=30`. Dateien in anderen Ordnern bleiben unberührt.
+Das Skript erstellt sofort ein Backup und richtet danach einen systemd-Timer für etwa 3:15 Uhr ein. War der Server aus, wird das Backup nachgeholt. Backups in `backups/`, die älter als 90 Tage sind, werden nach jedem erfolgreichen neuen Backup gelöscht, auch von Hand und vor Updates erstellte. Die sieben neuesten bleiben immer erhalten. Eine andere Frist trägst du in `.env` ein, zum Beispiel `BACKUP_KEEP_DAYS=30`. Dateien in anderen Ordnern bleiben unberührt.
 
 Unter **Administration → Version und Updates** steht das letzte Backup. Fehlt es länger als 36 Stunden, erscheint dort eine Warnung. Die Ursache zeigt `journalctl -u zeitlotse-backup`. Abschalten: `sudo bash scripts/enable-auto-backup.sh --disable`.
+
+Warnt das Skript, dass der Dienst als root läuft, das Verzeichnis aber einem anderen Konto gehört: Wer in dieses Konto gelangt, könnte die Skripte ändern und damit den ganzen Server übernehmen. Die Warnung nennt den Befehl, der das Verzeichnis root übergibt. Danach verwaltest du Zeitlotse mit `sudo`, zum Beispiel `sudo bash scripts/update.sh`. Dasselbe gilt für `scripts/enable-web-update.sh`.
 
 ### Kopien außerhalb des Servers
 
@@ -246,11 +251,13 @@ bash scripts/restore.sh backups/zeitlotse-JJJJMMDDTHHMMSSZ.dump.gpg
 Das Skript verlangt die Eingabe von `RESTORE` (oder `--yes` ohne Terminal) und arbeitet so:
 
 1. Das Backup wird entschlüsselt und vollständig in eine **neue** Datenbank eingelesen. Scheitert das, bleibt die bisherige Datenbank unverändert.
-2. Die App wird kurz gestoppt, danach werden die Datenbanken per Umbenennung getauscht.
+2. Die App wird kurz gestoppt. Alle Anmeldungen aus dem Backup werden entfernt, und Konten, die heute gesperrt sind, bleiben gesperrt. Danach werden die Datenbanken per Umbenennung getauscht.
 3. App und Migrationen starten neu; ältere Backups erhalten dabei das aktuelle Schema.
 4. Wird die App nicht gesund, wechselt das Skript automatisch zur bisherigen Datenbank zurück.
 
-Der vorherige Stand bleibt als `zeitlotse_before_…` erhalten. Das Skript nennt den Befehl zum Löschen, sobald du das Ergebnis geprüft hast.
+Passwörter, Passkeys und Administratorrechte gelten danach wieder wie zum Zeitpunkt des Backups. Seitdem gelöschte Konten sind wieder da; lösche sie erneut. Hat jemand sein Passwort wegen eines Missbrauchs geändert, muss das ebenfalls wiederholt werden.
+
+Der vorherige Stand bleibt als `zeitlotse_before_…` erhalten. Die App kann ihn nicht lesen. Das Skript nennt den Befehl zum Löschen, sobald du das Ergebnis geprüft hast.
 
 ## 11. Domain, HTTPS und Reverse Proxy (später)
 
@@ -275,6 +282,8 @@ Anmeldeversuche werden pro IP-Adresse und zusätzlich pro Konto begrenzt. Für d
 | Caddy direkt am Internet | Keine. Caddy setzt `X-Forwarded-For` selbst und verwirft gefälschte Werte. |
 | Cloudflare → Caddy | `CLIENT_IP_HEADER=cf-connecting-ip`. Der Server darf dann nur von Cloudflare erreichbar sein, sonst ist der Header fälschbar. |
 | Mehrere eigene Proxys | `TRUSTED_PROXIES` mit deren IPs oder CIDR-Bereichen, kommagetrennt. |
+
+Danach `docker compose up -d` ausführen.
 
 Zeitlotse sendet HSTS nur für den eigenen Host. `includeSubDomains` und `preload` betreffen die ganze Domain; ergänze sie bei Bedarf bewusst im Reverse Proxy.
 
@@ -476,7 +485,7 @@ BETTER_AUTH_URL=https://zeit.example.de
 TRUSTED_ORIGINS=https://zeit.example.de
 ```
 
-Verwende nur Origins mit Schema und Host, keine Pfade. Starte die Container neu. Trage keine fremden oder nicht benötigten Domains ein.
+Verwende nur Origins mit Schema und Host, keine Pfade. Führe danach `docker compose up -d` aus. Trage keine fremden oder nicht benötigten Domains ein.
 
 ### Offline-Buchungen werden nicht synchronisiert
 

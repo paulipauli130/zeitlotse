@@ -111,21 +111,22 @@ async function syncClockQueue() {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: action.action, idempotencyKey: action.idempotencyKey, occurredAt: action.occurredAt }),
+        body: JSON.stringify({ action: action.action, idempotencyKey: action.idempotencyKey, occurredAt: action.occurredAt, accountId: ownerUserId }),
       });
     } catch (error) {
       failure = error;
       break;
     }
-    if (response.ok) {
+    // Only the app itself may settle a booking; a captive portal or proxy never answers with this JSON.
+    const body = await response.json().catch(() => null);
+    if (response.ok && body?.success === true) {
       await writeQueue((store) => store.delete(action.idempotencyKey));
       synced += 1;
-    } else if (response.status >= 400 && response.status < 500 && ![401, 403, 408, 429].includes(response.status)) {
-      const body = await response.json().catch(() => ({}));
-      await writeQueue((store) => store.put({ ...action, rejection: body.error || "Vom Server abgelehnt." }));
+    } else if (response.status >= 400 && response.status < 500 && ![401, 403, 408, 429].includes(response.status) && typeof body?.error === "string") {
+      await writeQueue((store) => store.put({ ...action, rejection: body.error }));
       rejected += 1;
     } else {
-      if (response.status >= 500) failure = new Error("Server nicht erreichbar.");
+      if (response.ok || response.status >= 500) failure = new Error("Server nicht erreichbar.");
       break;
     }
   }

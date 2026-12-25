@@ -1,7 +1,7 @@
 import { formatHours, type TimeFormat } from "@/lib/format";
 import type { Day, Summary } from "./types";
 
-export const statusLabels: Record<Day["status"], string> = { closed: "Abgeschlossen", open: "Offen", missing: "Ohne Buchung" };
+export const statusLabels: Record<Day["status"], string> = { closed: "Abgeschlossen", open: "Offen", missing: "Ohne Buchung", note: "Nur Notiz" };
 
 /** Spreadsheets run cells starting with these characters as formulas; the sign of numbers is safe. */
 function cell(value: string | number) {

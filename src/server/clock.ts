@@ -18,9 +18,8 @@ export async function applyClockAction(client: PoolClient, userId: string, actio
 
   const at = occurredAt ? new Date(occurredAt) : new Date(Math.floor(Date.now() / 60_000) * 60_000);
   if (!Number.isFinite(at.getTime()) || at.getTime() % 60_000 !== 0) throw new ApiError("Zeitpunkt muss auf eine volle Minute fallen.", 400);
-  if (at.getTime() > Date.now() + 60_000 || at.getTime() < Date.now() - MAX_AGE_DAYS * 86_400_000) {
-    throw new ApiError("Offline-Buchungen dürfen höchstens sieben Tage zurückliegen und nicht in der Zukunft liegen.", 400);
-  }
+  if (at.getTime() > Date.now() + 60_000) throw new ApiError("Der Zeitpunkt liegt in der Zukunft. Bitte prüfe die Uhr deines Geräts.", 400);
+  if (at.getTime() < Date.now() - MAX_AGE_DAYS * 86_400_000) throw new ApiError("Offline-Buchungen dürfen höchstens sieben Tage zurückliegen.", 400);
 
   const open = (await client.query("SELECT id, entry_type, workday_id, starts_at FROM time_entries WHERE user_id = $1 AND entry_type IN ('work', 'break') AND ends_at IS NULL FOR UPDATE", [userId])).rows;
   const openWork = open.find((entry) => entry.entry_type === "work");
@@ -53,6 +52,8 @@ export async function applyClockAction(client: PoolClient, userId: string, actio
     if (!openWork) throw new ApiError("Du bist aktuell nicht eingestempelt.", 400);
     assertAfter(openWork.starts_at);
     if (openBreak) throw new ApiError("Beende zuerst deine laufende Pause.", 400);
+    const later = await client.query("SELECT 1 FROM time_entries WHERE user_id = $1 AND entry_type = 'break' AND starts_at >= $2 AND ends_at > $3 LIMIT 1", [userId, openWork.starts_at, at]);
+    if (later.rowCount) throw new ApiError("Der Zeitpunkt liegt vor dem Ende einer bereits erfassten Pause.", 400);
     entryId = await finish(openWork.id);
   } else if (action === "break_start") {
     if (!openWork) throw new ApiError("Du bist aktuell nicht eingestempelt.", 400);
@@ -89,6 +90,8 @@ export async function getClockSnapshot(userId: string) {
   const reachedAt = new Date((Math.floor(Date.now() / 60_000) + (missing ?? 0)) * 60_000);
   return {
     ...result.rows[0],
+    account_id: userId,
+    server_time: new Date().toISOString(),
     today: progress.today,
     live_work_minutes: progress.liveMinutes,
     /** Work left until today's target; zero or less once it is reached, null when nothing is owed. */

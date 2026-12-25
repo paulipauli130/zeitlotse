@@ -28,7 +28,8 @@ export async function loadSummary(userId: string, from: string, to: string): Pro
     ),
     pool.query(
       `SELECT (now() AT TIME ZONE u.timezone)::date AS today,
-         LEAST((u.created_at AT TIME ZONE u.timezone)::date, (SELECT MIN(local_date) FROM workdays WHERE user_id = u.id)) AS first_day,
+         LEAST((u.created_at AT TIME ZONE u.timezone)::date, (SELECT MIN(local_date) FROM workdays WHERE user_id = u.id AND status = 'closed'),
+           (SELECT (MIN(starts_at) AT TIME ZONE u.timezone)::date FROM time_entries WHERE user_id = u.id)) AS first_day,
          (SELECT COALESCE(SUM(amount_minutes), 0)::int FROM ledger_entries WHERE user_id = u.id) AS balance
        FROM app_users u WHERE u.id = $1`,
       [userId],
@@ -48,11 +49,15 @@ export async function loadSummary(userId: string, from: string, to: string): Pro
     const recorded = day.hasWork || day.hasCredit || day.hasOpenEntry;
     // Past working days without any booking still owe their target, so they must be visible.
     const missing = day.localDate >= firstDay && day.localDate <= today && (day.targetMinutes ?? 0) > 0;
-    if (!recorded && !missing) return [];
+    const note = noteOf.get(day.localDate) ?? null;
+    if (!recorded && !missing) {
+      // Otherwise a note could neither be read nor deleted again.
+      return note === null ? [] : [{ local_date: day.localDate, status: "note", targetMinutes: null, scheduledMinutes: day.scheduledMinutes, actualMinutes: 0, balanceMinutes: null, ledgerMinutes: row?.ledger_minutes ?? 0, note }];
+    }
     const actualMinutes = day.workedMinutes + day.creditMinutes;
     return [{
       local_date: day.localDate, status: recorded ? "open" : "missing", targetMinutes: day.targetMinutes, scheduledMinutes: day.scheduledMinutes, actualMinutes,
-      balanceMinutes: day.targetMinutes === null ? null : actualMinutes - day.targetMinutes, ledgerMinutes: row?.ledger_minutes ?? 0, note: noteOf.get(day.localDate) ?? null,
+      balanceMinutes: day.targetMinutes === null ? null : actualMinutes - day.targetMinutes, ledgerMinutes: row?.ledger_minutes ?? 0, note,
     }];
   });
   const totals = days.reduce((sum, day) => ({

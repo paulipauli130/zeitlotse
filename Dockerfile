@@ -1,4 +1,4 @@
-# Dependabot keeps the digest current; it pins exactly the image that CI has tested.
+# The digest pins exactly the image that CI has tested. Raise it by hand for security updates of Node or Alpine.
 FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1

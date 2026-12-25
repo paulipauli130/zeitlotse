@@ -13,6 +13,12 @@ describe("readJson", () => {
     await expect(readJson(post(""))).resolves.toBeNull();
   });
 
+  it("refuses text that PostgreSQL cannot store", async () => {
+    await expect(readJson(post('{"a":"x\\u0000"}'))).resolves.toBeNull();
+    await expect(readJson(post('{"a":"\\ud83d"}'))).resolves.toBeNull();
+    await expect(readJson(post('{"a":"\\ud83d\\ude00 \\\\u0000"}'))).resolves.toEqual({ a: "😀 \\u0000" });
+  });
+
   it("stops reading a streamed body without content-length at the limit", async () => {
     let sent = 0;
     const stream = new ReadableStream<Uint8Array>({

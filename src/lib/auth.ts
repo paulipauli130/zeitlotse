@@ -58,6 +58,8 @@ export const auth = betterAuth({
     // Do not reveal through response times whether an account exists.
     backgroundTasks: { handler: (task) => { void task; } },
   },
+  // It returns session tokens to scripts; the app uses /api/v1/sessions, which does not.
+  disabledPaths: ["/list-sessions"],
   user: { modelName: "app_users" },
   emailAndPassword: {
     enabled: true,

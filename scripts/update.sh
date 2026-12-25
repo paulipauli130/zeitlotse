@@ -101,6 +101,11 @@ main() {
     [[ "$answer" == [jJ]* ]] || { log "Abgebrochen. Es wurde nichts geändert."; exit 0; }
   fi
 
+  # A full disk in the middle of a build can also stop the database.
+  local free
+  free="$(df -Pk . | awk 'NR == 2 { print $4 }')"
+  [[ "$free" -ge 2097152 ]] || fail "Auf dem Server sind nur noch $((free / 1024)) MB frei, für ein Update werden 2 GB gebraucht. Belegung ansehen: docker system df"
+
   ensure_env_secrets
 
   BACKUP_FILE="backups/zeitlotse-update-$(date -u +%Y%m%dT%H%M%SZ).dump.gpg"
@@ -119,6 +124,8 @@ main() {
   wait_healthy
   trap - ERR INT TERM
   rm -f "$PENDING_FILE"
+  # Every update leaves the replaced image behind. Images of other projects stay.
+  docker image prune --force --filter "label=com.docker.compose.project=$(docker compose config | sed -n 's/^name: //p')" >/dev/null 2>&1 || true
 
   log "Update erfolgreich abgeschlossen."
   printf 'Version: %s\nBackup: %s\n' "$(git rev-parse --short HEAD)" "$BACKUP_FILE"

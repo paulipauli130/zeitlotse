@@ -14,11 +14,17 @@ export const MAX_ATTEMPTS = RETRY_MINUTES.length + 1;
 /** Minutes until the next try after the given number of attempts; null when it was the last one. */
 export const retryDelay = (attempts: number): number | null => RETRY_MINUTES[attempts - 1] ?? null;
 
+// Creating a formatter is far slower than using it.
+const formats = new Map<string, Intl.DateTimeFormat>();
+
 /** Calendar day and hour an instant has in the account's time zone. */
 export function localClock(instant: Date, timeZone: string): { date: string; hour: number } {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
-    timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23",
-  }).formatToParts(instant).map((part) => [part.type, part.value]));
+  let format = formats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+    formats.set(timeZone, format);
+  }
+  const parts = Object.fromEntries(format.formatToParts(instant).map((part) => [part.type, part.value]));
   return { date: parts.year + "-" + parts.month + "-" + parts.day, hour: Number(parts.hour) };
 }
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useHours, useTimeFormat } from "@/components/time-format";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { applyPendingClockActions, discardClockAction, enqueueClockAction, listPendingClockActions, syncPendingClockActions, type PendingClockAction } from "@/lib/offline-queue";
+import { applyPendingClockActions, discardClockAction, enqueueClockAction, listPendingClockActions, syncPendingClockActions, type PendingClockAction, readClockAnswer } from "@/lib/offline-queue";
 import { DayNote } from "@/components/day-note";
 import { LabourHints } from "@/components/labour-hints";
 import type { LabourHint } from "@/domain/workday/labour-law";
@@ -22,6 +22,8 @@ type Snapshot = {
   timezone: string;
   balance_minutes: number;
   live_work_minutes: number;
+  account_id: string;
+  server_time: string;
   today: string;
   note: string | null;
   missing_minutes: number | null;
@@ -47,6 +49,8 @@ export function Dashboard({ userId }: { userId: string }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Minutes the clock of this device is ahead of the server. */
+  const [clockOffset, setClockOffset] = useState(0);
   const [now, setNow] = useState(() => new Date());
   const [loading, setLoading] = useState(true);
   const [closing, setClosing] = useState(false);
@@ -60,6 +64,9 @@ export function Dashboard({ userId }: { userId: string }) {
       if (response.status === 401) { router.replace("/login"); return; }
       if (!response.ok) throw new Error("Dein Überblick konnte nicht geladen werden.");
       const data = (await response.json()) as Snapshot;
+      // Someone else signed in in another tab: this page would show and book for the wrong person.
+      if (data.account_id !== userId) { window.location.reload(); return; }
+      setClockOffset(Math.round((Date.now() - new Date(data.server_time).getTime()) / 60_000));
       setSnapshot(data);
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: data.timezone || "Europe/Berlin" }).format(new Date());
       const from = today.slice(0, 7) + "-01";
@@ -70,7 +77,7 @@ export function Dashboard({ userId }: { userId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [router, userId]);
 
   const synchronize = useCallback(async () => {
     const result = await syncPendingClockActions(userId);
@@ -127,14 +134,19 @@ export function Dashboard({ userId }: { userId: string }) {
       }
       let response: Response;
       try {
-        response = await fetch("/api/v1/clock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event) });
+        response = await fetch("/api/v1/clock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+          // Online the server's clock counts, so a wrong clock on the device does no harm.
+          action, idempotencyKey: event.idempotencyKey, accountId: userId,
+        }) });
       } catch {
         await keepLocally("Verbindung unterbrochen. Buchung wurde lokal gespeichert.");
         return;
       }
-      if (response.ok) { await refresh(); return; }
-      const data = await response.json().catch(() => ({})) as { error?: string };
-      setMessage(data.error || "Buchung fehlgeschlagen.");
+      const { outcome, error } = await readClockAnswer(response);
+      if (outcome === "booked") { await refresh(); return; }
+      if (!error) { await keepLocally("Zeitlotse antwortet gerade nicht. Buchung wurde lokal gespeichert."); return; }
+      setMessage(error);
+      if (response.status === 403) await refresh();
     } catch {
       setMessage("Buchung konnte nicht gespeichert werden. Bitte Verbindung prüfen und erneut versuchen.");
     } finally {
@@ -214,8 +226,9 @@ export function Dashboard({ userId }: { userId: string }) {
           </div>
           {!clockedIn && !waiting.length && <button disabled={busy || closing || loading} onClick={() => void closeDay()} className="zeit-close-day">{closing ? "Wird abgeschlossen …" : "Arbeitstag abschließen"} <Icon name="arrow" size={14} /></button>}
           <Link href="/calendar" className="zeit-close-day">Urlaub, Krankheit oder freien Tag eintragen <Icon name="arrow" size={14} /></Link>
-          {snapshot && <div className="mt-4"><DayNote key={snapshot.today} localDate={snapshot.today} note={snapshot.note} onSaved={(note) => setSnapshot({ ...snapshot, note })} /></div>}
+          {snapshot && <div className="mt-4"><DayNote localDate={snapshot.today} note={snapshot.note} onSaved={(date, note) => setSnapshot((current) => current?.today === date ? { ...current, note } : current)} /></div>}
           {message && <p role="status" className="zeit-feedback">{message}</p>}
+          {Math.abs(clockOffset) >= 3 && <p role="status" className="zeit-feedback">Die Uhr dieses Geräts geht {Math.abs(clockOffset)} Minuten {clockOffset > 0 ? "vor" : "nach"}. Buchungen ohne Verbindung hätten dadurch eine falsche Zeit. Stelle die Uhr bitte richtig.</p>}
           {waiting.length > 0 && <p role="status" className="zeit-feedback">{waiting.length} Buchung(en) warten auf die Übertragung.</p>}
           {refused.length > 0 && <div role="alert" className="zeit-feedback">
             <strong>Nicht übernommene Buchungen</strong>

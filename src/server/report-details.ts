@@ -27,7 +27,10 @@ export async function loadDayDetails(userId: string, from: string, to: string): 
   const result = await pool.query(
     `WITH days AS (
        SELECT d::date AS local_date, u.timezone,
-         tstzrange(d::date::timestamp AT TIME ZONE u.timezone, (d::date + 1)::timestamp AT TIME ZONE u.timezone) AS span
+         tstzrange(d::date::timestamp AT TIME ZONE u.timezone, (d::date + 1)::timestamp AT TIME ZONE u.timezone) AS span,
+         -- As in calculateDays: no entry can reach into the day from further back.
+         (d::date - 1)::timestamp AT TIME ZONE u.timezone
+           - (SELECT COALESCE(max(COALESCE(ends_at, now()) - starts_at), '0') FROM time_entries WHERE user_id = $1) AS since
        FROM app_users u, generate_series($2::date, $3::date, interval '1 day') AS d
        WHERE u.id = $1
      )
@@ -41,13 +44,13 @@ export async function loadDayDetails(userId: string, from: string, to: string): 
          ) ORDER BY e.starts_at) AS intervals,
          range_agg(tstzrange(e.starts_at, e.ends_at)) FILTER (WHERE e.ends_at IS NOT NULL) AS worked
        FROM time_entries e
-       WHERE e.user_id = $1 AND e.entry_type = 'work' AND e.starts_at < upper(day.span)
+       WHERE e.user_id = $1 AND e.entry_type = 'work' AND e.starts_at > day.since AND e.starts_at < upper(day.span)
          AND COALESCE(e.ends_at, GREATEST(now(), e.starts_at + interval '1 minute')) > lower(day.span)
      ) work ON true
      LEFT JOIN LATERAL (
        SELECT sum(EXTRACT(EPOCH FROM upper(part) - lower(part)) / 60) AS minutes
        FROM unnest((SELECT range_agg(tstzrange(b.starts_at, b.ends_at)) FROM time_entries b
-         WHERE b.user_id = $1 AND b.entry_type = 'break' AND b.ends_at IS NOT NULL AND tstzrange(b.starts_at, b.ends_at) && day.span)
+         WHERE b.user_id = $1 AND b.entry_type = 'break' AND b.starts_at > day.since AND b.starts_at < upper(day.span) AND b.ends_at IS NOT NULL AND tstzrange(b.starts_at, b.ends_at) && day.span)
          * work.worked * tstzmultirange(day.span)) AS part
      ) breaks ON true
      LEFT JOIN school_days school ON school.user_id = $1 AND school.local_date = day.local_date AND school.status <> 'cancelled'

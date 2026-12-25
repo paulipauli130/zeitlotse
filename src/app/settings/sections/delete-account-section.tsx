@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { apiFetch } from "@/lib/api-client";
+import { clearDeletedAccount } from "@/lib/sign-out";
 import type { SectionProps } from "../types";
 import { Field, Hint, Section } from "../ui";
 
@@ -13,7 +14,9 @@ export function DeleteAccountSection({ busy, run }: SectionProps) {
         event.preventDefault();
         if (!window.confirm("Konto jetzt endgültig löschen? Das lässt sich nicht rückgängig machen.")) return;
         void run(async () => {
+          const { id } = await apiFetch<{ id: string }>("/api/v1/profile");
           await apiFetch("/api/v1/account", { method: "DELETE", body: { currentPassword: password } });
+          await clearDeletedAccount(id);
           window.location.replace("/login");
         });
       }}>

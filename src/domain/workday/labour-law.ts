@@ -10,9 +10,28 @@ const SHIFT_GAP = 180;
 const adult = { stretch: 360, daily: 600, rest: 660, breaks: [[540, 45], [360, 30]] };
 const minor = { stretch: 270, daily: 480, rest: 720, breaks: [[360, 60], [270, 30]] };
 
+const byStart = (a: Span, b: Span) => a[0] - b[0];
+
+/** Work without its breaks, in order. One pass over both sorted lists, so many bookings stay cheap. */
 function subtract(work: readonly Span[], breaks: readonly Span[]): Span[] {
-  return breaks.reduce<Span[]>((parts, [from, to]) => parts.flatMap(([start, end]) =>
-    to <= start || from >= end ? [[start, end] as Span] : ([[start, Math.min(end, from)], [Math.max(start, to), end]] as Span[]).filter(([a, b]) => b > a)), [...work]);
+  const pauses: Array<[number, number]> = [];
+  for (const [from, to] of [...breaks].sort(byStart)) {
+    const last = pauses.at(-1);
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else pauses.push([from, to]);
+  }
+  const parts: Span[] = [];
+  let first = 0;
+  for (const [start, end] of [...work].sort(byStart)) {
+    while (first < pauses.length && pauses[first][1] <= start) first++;
+    let position = start;
+    for (let index = first; index < pauses.length && pauses[index][0] < end; index++) {
+      if (pauses[index][0] > position) parts.push([position, pauses[index][0]]);
+      position = Math.max(position, pauses[index][1]);
+    }
+    if (position < end) parts.push([position, end]);
+  }
+  return parts;
 }
 
 /**
@@ -21,7 +40,7 @@ function subtract(work: readonly Span[], breaks: readonly Span[]): Span[] {
  * calendar day, and a shift belongs to the day it starts on. Days before minorUntil follow the JArbSchG.
  */
 export function labourHints(work: readonly Span[], breaks: readonly Span[], dateOf: (minute: number) => string, minorUntil: string | null): LabourHint[] {
-  const parts = subtract(work, breaks).sort((a, b) => a[0] - b[0]);
+  const parts = subtract(work, breaks);
   const hints: LabourHint[] = [];
   const rulesFor = (date: string) => minorUntil && date < minorUntil ? minor : adult;
   let shift: { date: string; parts: Span[] } | null = null;

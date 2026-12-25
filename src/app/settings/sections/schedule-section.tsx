@@ -37,18 +37,21 @@ export function ScheduleSection({ timezone, busy, run }: SectionProps) {
   return (
     <Section title="Arbeitszeitmodelle">
       <Hint>Abgeschlossene Tage behalten ihre Sollzeit, offene Tage übernehmen Änderungen. Nach einem befristeten Modell gilt automatisch wieder das vorherige.</Hint>
+      {/* A form, so that the browser refuses a half-typed date instead of leaving it out. */}
+      <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Field label="Bezeichnung" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-        <Field label="Gültig ab" type="date" value={form.validFrom} onChange={(event) => setForm({ ...form, validFrom: event.target.value })} />
+        <Field label="Gültig ab" type="date" required value={form.validFrom} onChange={(event) => setForm({ ...form, validFrom: event.target.value })} />
         <Field label="Gültig bis (optional, exklusiv)" type="date" value={form.validUntil} onChange={(event) => setForm({ ...form, validUntil: event.target.value })} />
         {days.map((day, index) => (
           <Field key={day} label={weekdays[index] + " (Stunden)"} value={form.week[index]} onChange={(event) => setForm({ ...form, week: form.week.map((text, position) => position === index ? event.target.value : text) })} />
         ))}
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button disabled={busy} onClick={() => void save()} className={primaryButton}>{editId ? "Änderungen speichern" : "Arbeitszeitmodell hinzufügen"}</button>
-        {editId && <button onClick={reset} className={secondaryButton}>Abbrechen</button>}
+        <button disabled={busy} className={primaryButton}>{editId ? "Änderungen speichern" : "Arbeitszeitmodell hinzufügen"}</button>
+        {editId && <button type="button" onClick={reset} className={secondaryButton}>Abbrechen</button>}
       </div>
+      </form>
       {error}
       <ul className={listClass}>
         {items.map((item) => (

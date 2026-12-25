@@ -4,7 +4,7 @@ import { z } from "zod";
 import { addDays } from "@/domain/time/calendar";
 import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError, audit, writeRoute } from "@/server/api";
-import { removeTimeEntries, reopenWorkdays } from "@/server/workdays";
+import { calculateDays, removeTimeEntries, reopenWorkdays } from "@/server/workdays";
 
 export const runtime = "nodejs";
 
@@ -53,5 +53,6 @@ export const DELETE = writeRoute({ schema, invalid: "Ungültiges Datum.", failed
     action: "workday.deleted", entityType: "workday", entityId: day.id,
     details: { localDate, timeEntries: removal.removed.map((entry) => ({ entryType: entry.entry_type, startsAt: entry.starts_at, endsAt: entry.ends_at })), absences, schoolDays, standby },
   });
-  return { body: { success: true, reopenedDates: [...reopened, ...removal.reopened].filter((date) => date !== localDate) } };
+  const [left] = await calculateDays(client, userId, localDate, localDate);
+  return { body: { success: true, remainingWork: left.hasWork || left.hasOpenEntry, reopenedDates: [...reopened, ...removal.reopened].filter((date) => date !== localDate) } };
 });

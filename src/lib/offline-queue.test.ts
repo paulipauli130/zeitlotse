@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyPendingClockActions, comparePendingClockActions, isFinalRejection, partitionPendingClockActions, type PendingClockAction } from "./offline-queue";
+import { applyPendingClockActions, comparePendingClockActions, isFinalRejection, partitionPendingClockActions, readClockAnswer, type PendingClockAction } from "./offline-queue";
 
 describe("user-scoped offline queue", () => {
   const actions: PendingClockAction[] = [
@@ -42,5 +42,21 @@ describe("offline order and state", () => {
   it("separates final refusals from answers worth a retry", () => {
     expect([400, 409].every(isFinalRejection)).toBe(true);
     expect([200, 401, 403, 429, 500, 503].some(isFinalRejection)).toBe(false);
+  });
+});
+
+describe("answers to a booking", () => {
+  const json = (body: unknown, status = 200) => readClockAnswer(Response.json(body, { status }));
+
+  it("counts only the app's own confirmation as booked", async () => {
+    expect(await json({ success: true })).toEqual({ outcome: "booked" });
+    expect((await readClockAnswer(new Response("<html>WLAN-Anmeldung</html>"))).outcome).toBe("waiting");
+    expect((await json({})).outcome).toBe("waiting");
+  });
+
+  it("gives up only on a refusal by the app itself", async () => {
+    expect(await json({ error: "Zu spät." }, 409)).toEqual({ outcome: "rejected", error: "Zu spät." });
+    expect((await readClockAnswer(new Response("Not Found", { status: 404 }))).outcome).toBe("waiting");
+    expect((await json({ error: "Anderes Konto." }, 403)).outcome).toBe("waiting");
   });
 });

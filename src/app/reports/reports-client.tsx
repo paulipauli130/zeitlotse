@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { apiFetch, downloadFile, errorText, saveFile } from "@/lib/api-client";
 import { addMonths } from "@/domain/calendar/entries";
@@ -19,6 +19,7 @@ const statusClasses: Record<Day["status"], string> = {
   closed: "bg-emerald-50 text-emerald-700",
   open: "bg-amber-50 text-amber-700",
   missing: "bg-rose-50 text-rose-700",
+  note: "bg-slate-100 text-slate-500",
 };
 
 export function ReportsClient({ timezone }: { timezone: string }) {
@@ -34,14 +35,19 @@ export function ReportsClient({ timezone }: { timezone: string }) {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const latestLoad = useRef(0);
   const correctedMinutes = parseSignedHours(correctedBalance, MAX_BALANCE);
   const correctionValid = correctedMinutes !== null && reason.trim().length >= 5;
 
   const load = useCallback(async () => {
     if (!from || !to || to < from) throw new Error("Bitte wähle einen gültigen Zeitraum.");
+    const request = ++latestLoad.current;
     setLoading(true);
-    try { setData(await apiFetch<Summary>("/api/v1/summary?from=" + from + "&to=" + to)); }
-    finally { setLoading(false); }
+    try {
+      const loaded = await apiFetch<Summary>("/api/v1/summary?from=" + from + "&to=" + to);
+      // A slow answer for an earlier period must not replace the newer one.
+      if (request === latestLoad.current) setData(loaded);
+    } finally { if (request === latestLoad.current) setLoading(false); }
   }, [from, to]);
 
   const reload = useCallback(() => load().catch((error: unknown) => setMessage(errorText(error))), [load]);
@@ -72,9 +78,9 @@ export function ReportsClient({ timezone }: { timezone: string }) {
   function deleteDay(day: Day) {
     if (!window.confirm("Arbeitstag " + formatCalendarDate(day.local_date) + " löschen? Zeitbuchungen, Notiz und ein Berufsschultag dieses Tages werden entfernt, eine mehrtägige Abwesenheit wird um diesen Tag gekürzt. Ein bereits gebuchter Saldo wird mit einer Gegenbuchung ausgeglichen.")) return;
     void run(async () => {
-      const result = await apiFetch<{ reopenedDates: string[] }>("/api/v1/workdays", { method: "DELETE", body: { localDate: day.local_date } });
+      const result = await apiFetch<{ reopenedDates: string[]; remainingWork: boolean }>("/api/v1/workdays", { method: "DELETE", body: { localDate: day.local_date } });
       if (correctionDate === day.local_date) setCorrectionDate("");
-      return "Arbeitstag wurde gelöscht." + (result.reopenedDates.length ? " Wieder geöffnet, weil eine Buchung bis dorthin reichte: " + result.reopenedDates.map(formatCalendarDate).join(", ") + "." : "");
+      return "Arbeitstag wurde gelöscht." + (result.remainingWork ? " Die Zeit nach Mitternacht aus einer Buchung vom Vortag bleibt stehen; lösche dafür den Vortag." : "") + (result.reopenedDates.length ? " Wieder geöffnet, weil eine Buchung bis dorthin reichte: " + result.reopenedDates.map(formatCalendarDate).join(", ") + "." : "");
     });
   }
 
@@ -139,7 +145,7 @@ export function ReportsClient({ timezone }: { timezone: string }) {
           <LabourHints hints={data.hints} />
           <AccountAdjustments timezone={timezone} onChanged={load} onMessage={setMessage} />
           <section className="mt-5 overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4"><div><h2 className="font-bold text-slate-800">Tagesjournal</h2><p className="mt-1 text-xs text-slate-400">{data.days.length} Tage · {formatCalendarDate(data.from)} bis {formatCalendarDate(data.to)}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">Alle Angaben in hh:mm</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4"><div><h2 className="font-bold text-slate-800">Tagesjournal</h2><p className="mt-1 text-xs text-slate-400">{data.days.length} Tage · {formatCalendarDate(data.from)} bis {formatCalendarDate(data.to)}</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">{timeFormat === "decimal" ? "Alle Angaben in Dezimalstunden" : "Alle Angaben in hh:mm"}</span></div>
             {data.days.length ? <div className="overflow-x-auto"><table className="w-full min-w-[690px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr>
                 <th className="px-5 py-3 font-bold">Datum</th><th className="px-4 py-3 font-bold">Ist</th><th className="px-4 py-3 font-bold">Soll</th><th className="px-4 py-3 font-bold">Tagessaldo</th><th className="px-4 py-3 font-bold">Status</th><th className="px-5 py-3 text-right font-bold">Aktion</th>
@@ -147,18 +153,18 @@ export function ReportsClient({ timezone }: { timezone: string }) {
               <tbody>{data.days.map((day) => <Fragment key={day.local_date}><tr className="border-t border-slate-100 transition hover:bg-slate-50/70">
                 <td className="px-5 py-3.5 font-semibold text-slate-700">{formatCalendarDate(day.local_date)}{day.note && <span className="block max-w-56 text-xs font-normal text-[var(--muted)]">{day.note}</span>}</td>
                 <td className="px-4 py-3.5 font-medium tabular-nums text-slate-700">{hours(day.actualMinutes)}</td>
-                <td className="px-4 py-3.5 tabular-nums text-slate-500">{day.targetMinutes === null ? "Kein Modell" : hours(day.targetMinutes)}</td>
+                <td className="px-4 py-3.5 tabular-nums text-slate-500">{day.status === "note" ? "–" : day.targetMinutes === null ? "Kein Modell" : hours(day.targetMinutes)}</td>
                 <td className={"px-4 py-3.5 font-semibold tabular-nums " + (day.status !== "closed" ? "text-slate-400" : day.ledgerMinutes < 0 ? "text-rose-600" : "text-emerald-700")}>{day.status === "closed" ? hours(day.ledgerMinutes) : "–"}</td>
                 <td className="px-4 py-3.5"><span className={"inline-flex rounded-full px-2.5 py-1 text-xs font-semibold " + statusClasses[day.status]}>{statusLabels[day.status]}</span></td>
                 <td className="px-5 py-3.5 text-right"><span className="flex justify-end gap-4 text-xs font-semibold">
                   <button aria-expanded={noteDate === day.local_date} onClick={() => setNoteDate(noteDate === day.local_date ? "" : day.local_date)} className="text-blue-700 hover:underline">Notiz</button>
                   {day.status === "closed"
-                    ? <button onClick={() => { setCorrectionDate(day.local_date); setCorrectedBalance(String(day.ledgerMinutes)); setReason(""); }} className="text-blue-700 hover:underline">Korrigieren</button>
-                    : day.local_date <= data.today && <button disabled={busy} onClick={() => closeDay(day)} className="text-blue-700 hover:underline disabled:opacity-40">Abschließen</button>}
-                  {day.status !== "missing" && <button disabled={busy} onClick={() => deleteDay(day)} className="text-rose-700 hover:underline disabled:opacity-40">Löschen</button>}
+                    ? <button onClick={() => { setCorrectionDate(day.local_date); setCorrectedBalance(hours(day.ledgerMinutes)); setReason(""); }} className="text-blue-700 hover:underline">Korrigieren</button>
+                    : day.status !== "note" && day.local_date <= data.today && <button disabled={busy} onClick={() => closeDay(day)} className="text-blue-700 hover:underline disabled:opacity-40">Abschließen</button>}
+                  {day.status !== "missing" && day.status !== "note" && <button disabled={busy} onClick={() => deleteDay(day)} className="text-rose-700 hover:underline disabled:opacity-40">Löschen</button>}
                 </span></td>
               </tr>
-              {noteDate === day.local_date && <tr><td colSpan={6} className="px-5 pb-4"><div className="max-w-md"><DayNote key={day.local_date} localDate={day.local_date} note={day.note} onSaved={() => void reload()} /></div></td></tr>}
+              {noteDate === day.local_date && <tr><td colSpan={6} className="px-5 pb-4"><div className="sticky left-5 w-[min(28rem,calc(100vw-5rem))]"><DayNote key={day.local_date} localDate={day.local_date} note={day.note} onSaved={() => void reload()} /></div></td></tr>}
               </Fragment>)}</tbody>
             </table></div> : <div className="px-5 py-12 text-center"><p className="font-semibold text-slate-700">Keine Buchungen in diesem Zeitraum</p><p className="mt-1 text-xs text-slate-400">Passe den Zeitraum an oder erfasse zuerst Arbeitszeiten.</p></div>}
           </section>

@@ -17,7 +17,11 @@ export function QuickStampSection({ busy, run }: SectionProps) {
           setCode(await toDataURL(stampLink(), { width: 800, margin: 2, errorCorrectionLevel: "M" }));
           return "QR-Code erstellt.";
         })} className={primaryButton}>QR-Code anzeigen</button>
-        <button type="button" disabled={busy} onClick={() => void run(async () => { await navigator.clipboard.writeText(stampLink()); return "Link kopiert."; })} className={secondaryButton}>Link für NFC kopieren</button>
+        <button type="button" disabled={busy} onClick={() => void run(async () => {
+          try { await navigator.clipboard.writeText(stampLink()); }
+          catch { throw new Error("Der Browser erlaubt das Kopieren nicht. Der Link lautet: " + stampLink()); }
+          return "Link kopiert.";
+        })} className={secondaryButton}>Link für NFC kopieren</button>
       </div>
       {code && <div className="mt-4">
         {/* eslint-disable-next-line @next/next/no-img-element -- generated in the browser */}

@@ -26,11 +26,15 @@ export async function readLimitedBody(request: Request | Response, maxBytes = MA
   return body;
 }
 
+/** PostgreSQL stores neither NUL characters nor halves of a surrogate pair. */
+const UNSTORABLE = /(?<!\\)(?:\\\\)*\\u(?:0000|d[89a-f][0-9a-f]{2})/;
+
 /** Parses a size-limited JSON body. Invalid or oversized bodies yield null and fail validation. */
 export async function readJson(request: Request, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
   try {
     const body = await readLimitedBody(request, maxBytes);
-    return body ? JSON.parse(new TextDecoder().decode(body)) : null;
+    const value: unknown = body ? JSON.parse(new TextDecoder().decode(body)) : null;
+    return UNSTORABLE.test(JSON.stringify(value)) ? null : value;
   } catch {
     return null;
   }

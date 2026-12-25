@@ -101,6 +101,10 @@ else
   ADMIN_SETUP_KEY="$(awk -F= '$1 == "BOOTSTRAP_TOKEN" { print $2; exit }' .env)"
 fi
 
+if grep -Eq '^(POSTGRES_PASSWORD|APP_DB_PASSWORD|AUTH_SECRET|BACKUP_ENCRYPTION_PASSPHRASE|BOOTSTRAP_TOKEN)=(replace-me|generated-by-installer)' .env; then
+  fail "Die .env enthält noch Platzhalter aus .env.example. Diese Werte kennt jeder. Bei einer Neuinstallation: .env löschen und das Skript erneut starten. Läuft Zeitlotse schon damit, sichere zuerst die Daten und lösche die .env nicht."
+fi
+
 append_env_default() {
   local key="$1"
   local value="$2"

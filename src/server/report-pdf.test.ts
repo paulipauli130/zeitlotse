@@ -51,6 +51,14 @@ describe("PDF time sheet", () => {
     expect(pageCount(pdf)).toBe(1);
   });
 
+  it("shortens a day with absurdly many bookings and says so", async () => {
+    const intervals = Array.from({ length: 140 }, (_, index): [string, string] => ["08:" + String(index % 60).padStart(2, "0"), "09:00"]);
+    expect(remark(closed("2026-12-01"), { ...none, intervals }, formatMinutes)).toBe("140 Buchungen, gezeigt sind die erste und die letzte Zeit");
+    const data = sample("2026-12-01", "2026-12-31");
+    for (const date of data.details.keys()) data.details.set(date, { ...none, intervals });
+    expect(pageCount(await renderReport(data))).toBeLessThanOrEqual(2);
+  });
+
   it("names the file after the month or the period", () => {
     expect(reportFileName({ from: "2027-02-01", to: "2027-02-28" })).toBe("arbeitszeitnachweis-2027-02.pdf");
     expect(reportFileName({ from: "2027-02-01", to: "2027-02-27" })).toBe("arbeitszeitnachweis-2027-02-01-bis-2027-02-27.pdf");

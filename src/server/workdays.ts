@@ -8,6 +8,8 @@ export type DayFigures = {
   scheduleId: string | null;
   /** Hours of the work schedule; null when none is valid on that day. */
   scheduledMinutes: number | null;
+  /** Decides whether the day counts, e.g. as vacation: a closed day keeps its hours when the schedule changes later. */
+  countedMinutes: number | null;
   /** The schedule's hours, except on unpaid leave: then only what was worked counts, so nothing is owed. */
   targetMinutes: number | null;
   workedMinutes: number;
@@ -28,7 +30,10 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
   const result = await db.query(
     `WITH days AS (
        SELECT d::date AS local_date,
-         tstzrange(d::date::timestamp AT TIME ZONE u.timezone, (d::date + 1)::timestamp AT TIME ZONE u.timezone) AS span
+         tstzrange(d::date::timestamp AT TIME ZONE u.timezone, (d::date + 1)::timestamp AT TIME ZONE u.timezone) AS span,
+         -- No entry can reach into the day from further back, so each day reads only the entries around it.
+         (d::date - 1)::timestamp AT TIME ZONE u.timezone
+           - (SELECT COALESCE(max(COALESCE(ends_at, now()) - starts_at), '0') FROM time_entries WHERE user_id = $1) AS since
        FROM app_users u, generate_series($2::date, $3::date, interval '1 day') AS d
        WHERE u.id = $1
      ), work AS (
@@ -37,8 +42,9 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
          (COALESCE(range_agg(tstzrange(e.starts_at, e.ends_at)) FILTER (WHERE e.entry_type = 'work' AND e.ends_at IS NOT NULL), '{}')
           - COALESCE(range_agg(tstzrange(e.starts_at, e.ends_at)) FILTER (WHERE e.entry_type = 'break' AND e.ends_at IS NOT NULL), '{}'))
           * tstzmultirange(day.span) AS intervals
-       FROM days day
+       FROM days day 
        JOIN time_entries e ON e.user_id = $1 AND e.entry_type IN ('work', 'break')
+         AND e.starts_at > day.since
          AND e.starts_at < upper(day.span) AND COALESCE(e.ends_at, GREATEST(now(), e.starts_at + interval '1 minute')) > lower(day.span)
        GROUP BY day.local_date, day.span
      )
@@ -46,6 +52,7 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
        COALESCE((SELECT sum(EXTRACT(EPOCH FROM upper(part) - lower(part)) / 60) FROM unnest(w.intervals) AS part), 0)::int AS worked_minutes,
        COALESCE(school.credit_minutes, CASE WHEN absence.absence_type NOT IN ('flex_day', 'leave_unpaid') THEN COALESCE(absence.partial_credit_minutes, CASE WHEN absence.half_day THEN (s.target_minutes + 1) / 2 ELSE s.target_minutes END, 0) END, 0)::int + COALESCE(standby.credit_minutes, 0) AS credit_minutes,
        (school.id IS NULL AND absence.absence_type IS NOT DISTINCT FROM 'leave_unpaid') AS unpaid,
+       closed.target_minutes AS closed_minutes,
        COALESCE(w.has_work, false) AS has_work, COALESCE(w.has_open, false) AS has_open,
        (school.id IS NOT NULL OR absence.id IS NOT NULL OR standby.credit_minutes > 0) AS has_credit
      FROM days day
@@ -65,6 +72,7 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
        WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= day.local_date AND ends_on >= day.local_date
        ORDER BY created_at LIMIT 1
      ) absence ON true
+     LEFT JOIN workdays closed ON closed.user_id = $1 AND closed.local_date = day.local_date AND closed.status = 'closed'
      LEFT JOIN standby_days standby ON standby.user_id = $1 AND standby.local_date = day.local_date
      ORDER BY day.local_date`,
     [userId, from, to],
@@ -73,6 +81,8 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
     localDate: row.local_date,
     scheduleId: row.schedule_id,
     scheduledMinutes: row.target_minutes,
+    // Closing a day of unpaid leave stores the lowered target, which says nothing about its hours.
+    countedMinutes: row.unpaid ? row.target_minutes : row.closed_minutes ?? row.target_minutes,
     targetMinutes: row.unpaid && row.target_minutes !== null ? Math.min(row.target_minutes, row.worked_minutes) : row.target_minutes,
     workedMinutes: row.worked_minutes,
     creditMinutes: row.credit_minutes,
@@ -104,6 +114,19 @@ export async function loadTodayProgress(db: Queryable, userId: string): Promise<
   const [day] = await calculateDays(db, userId, row.today, row.today);
   const needed = day.targetMinutes === null || day.targetMinutes !== day.scheduledMinutes ? 0 : day.targetMinutes - day.creditMinutes;
   return { today: row.today, working: row.working, onBreak: row.on_break, liveMinutes: row.live_minutes, neededMinutes: needed > 0 ? needed : null };
+}
+
+/** Removes days that hold nothing any more, so that a deleted entry leaves no trace in reports or profile. */
+export async function removeEmptyWorkdays(client: PoolClient, userId: string, from: string, to: string) {
+  await client.query(
+    `DELETE FROM workdays w WHERE w.user_id = $1 AND w.local_date BETWEEN $2::date AND $3::date AND w.status = 'open'
+       AND NOT EXISTS (SELECT 1 FROM time_entries e WHERE e.user_id = $1 AND e.workday_id = w.id)
+       AND NOT EXISTS (SELECT 1 FROM ledger_entries l WHERE l.user_id = $1 AND l.workday_id = w.id)
+       AND NOT EXISTS (SELECT 1 FROM absences a WHERE a.user_id = $1 AND a.status <> 'cancelled' AND a.starts_on <= w.local_date AND a.ends_on >= w.local_date)
+       AND NOT EXISTS (SELECT 1 FROM school_days s WHERE s.user_id = $1 AND s.status <> 'cancelled' AND s.local_date = w.local_date)
+       AND NOT EXISTS (SELECT 1 FROM standby_days s WHERE s.user_id = $1 AND s.local_date = w.local_date)`,
+    [userId, from, to],
+  );
 }
 
 /** Creates the day if needed. The stored target is provisional; closing the day fixes the final value. */

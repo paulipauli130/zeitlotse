@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { authRequest } from "@/lib/auth-request";
 
 export function ResetPasswordForm() {
   const params = useSearchParams();
@@ -14,17 +15,17 @@ export function ResetPasswordForm() {
 
   async function request(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage("");
-    const result = await authClient.requestPasswordReset({ email, redirectTo: window.location.origin + "/reset-password" });
+    const result = await authRequest(() => authClient.requestPasswordReset({ email, redirectTo: window.location.origin + "/reset-password" }), "Anfrage fehlgeschlagen.");
     setBusy(false);
-    setMessage(result.error ? (result.error.message || "Anfrage fehlgeschlagen.") : "Wenn das Konto existiert, wurde eine E-Mail mit einem zeitlich begrenzten Link versendet.");
+    setMessage(result.error ?? "Wenn das Konto existiert, wurde eine E-Mail mit einem zeitlich begrenzten Link versendet.");
   }
   async function reset(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) return;
     setBusy(true); setMessage("");
-    const result = await authClient.resetPassword({ newPassword: password, token });
+    const result = await authRequest(() => authClient.resetPassword({ newPassword: password, token }), "Passwort konnte nicht geändert werden.");
     setBusy(false);
-    if (result.error) setMessage(result.error.message || "Passwort konnte nicht geändert werden.");
+    if (result.error) setMessage(result.error);
     else { setMessage("Passwort geändert. Du kannst dich jetzt anmelden."); setTimeout(() => router.replace("/login"), 1200); }
   }
 

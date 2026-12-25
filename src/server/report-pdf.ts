@@ -44,17 +44,23 @@ export function remark(day: Day | undefined, detail: DayDetail | undefined, hour
   if (day?.status === "closed" && day.balanceMinutes !== day.ledgerMinutes) parts.push("Saldo korrigiert");
   if (day?.status === "open") parts.push("noch offen");
   if (day?.status === "missing") parts.push("ohne Buchung");
+  if (detail && detail.intervals.length > MAX_INTERVALS) parts.push(detail.intervals.length + " Buchungen, gezeigt sind die erste und die letzte Zeit");
   if (detail?.note) parts.push(detail.note);
   return parts.join(", ");
 }
 
 const signed = (minutes: number, hours: Hours) => (minutes > 0 ? "+" : "") + hours(minutes);
 
+/** More lines than this on one day are nobody's working day, but would keep the server busy for seconds. */
+const MAX_INTERVALS = 12;
+
 function dayRow(date: string, day: Day | undefined, detail: DayDetail | undefined, hours: Hours): TableCell[] {
+  const all = detail?.intervals ?? [];
+  const shown = all.length > MAX_INTERVALS ? [[all[0][0], all[all.length - 1][1]] as const] : all;
   const cells: TableCell[] = [
     { text: formatCalendarDate(date) },
-    { text: detail?.intervals.map(([start]) => start).join("\n") ?? "", alignment: "center" },
-    { text: detail?.intervals.map(([, end]) => end ?? "läuft").join("\n") ?? "", alignment: "center" },
+    { text: shown.map(([start]) => start).join("\n"), alignment: "center" },
+    { text: shown.map(([, end]) => end ?? "läuft").join("\n"), alignment: "center" },
     { text: detail?.breakMinutes ? hours(detail.breakMinutes) : "", alignment: "right" },
     { text: day ? hours(day.actualMinutes) : "", alignment: "right" },
     { text: day && day.targetMinutes !== null ? hours(day.targetMinutes) : "", alignment: "right" },
@@ -108,12 +114,12 @@ function figure(label: string, value: string): Content {
 export function buildReport({ summary, details, person }: ReportData): TDocumentDefinitions {
   const { from, to } = summary;
   const hours: Hours = (minutes) => formatHours(minutes, person.timeFormat);
-  const byDate = new Map(summary.days.map((day) => [day.local_date, day]));
+  const byDate = new Map(summary.days.filter((day) => day.status !== "note").map((day) => [day.local_date, day]));
   const months = new Map<string, string[]>();
   for (const date of eachDay(from, to)) months.set(date.slice(0, 7), [...(months.get(date.slice(0, 7)) ?? []), date]);
   const period = isFullMonth(from, to) ? monthName(from) : longDate(from) + " – " + longDate(to);
   const created = longDate(todayIn(person.timezone));
-  const provisional = summary.days.filter((day) => day.status !== "closed").length;
+  const provisional = summary.days.filter((day) => day.status === "open" || day.status === "missing").length;
   const counts = entryKinds.flatMap((kind) => {
     const count = summary.days.filter((day) => details.get(day.local_date)?.kind === kind && countsAsWorkday(kind, day.local_date, kind === "leave_unpaid" ? day.scheduledMinutes : day.targetMinutes)).reduce((sum, day) => sum + (details.get(day.local_date)?.halfDay ? 0.5 : 1), 0);
     return count ? [kindLabels[kind] + ": " + formatDays(count)] : [];

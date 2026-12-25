@@ -35,6 +35,17 @@ export function isFinalRejection(status: number): boolean {
   return status >= 400 && status < 500 && ![401, 403, 408, 429].includes(status);
 }
 
+/**
+ * What an answer means for a booking. Only the app itself may settle it: a captive portal, proxy or
+ * login page in between answers too, but never with this JSON.
+ */
+export async function readClockAnswer(response: Response): Promise<{ outcome: "booked" | "rejected" | "waiting"; error?: string }> {
+  const body = await response.json().catch(() => null) as { success?: unknown; error?: unknown } | null;
+  if (response.ok && body?.success === true) return { outcome: "booked" };
+  const error = typeof body?.error === "string" ? body.error : undefined;
+  return { outcome: error && isFinalRejection(response.status) ? "rejected" : "waiting", error };
+}
+
 type ClockState = { working: boolean; onBreak: boolean };
 
 /** The state after the waiting actions, so that the matching buttons are offered while offline. */
@@ -90,6 +101,11 @@ export async function enqueueClockAction(action: Pick<PendingClockAction, "idemp
   } catch { /* The open page synchronises on its own as well. */ }
 }
 
+/** Removes everything this account has left here, e.g. after it was deleted. */
+export async function clearClockActions(ownerUserId: string): Promise<void> {
+  for (const action of await listPendingClockActions(ownerUserId)) if (action.ownerUserId === ownerUserId) await discardClockAction(action.idempotencyKey);
+}
+
 export const discardClockAction = (idempotencyKey: string) => write((store) => store.delete(idempotencyKey));
 
 /** Waiting and refused actions of this account, plus entries from before queues were bound to one. */
@@ -125,20 +141,20 @@ export function syncPendingClockActions(ownerUserId: string): Promise<SyncResult
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: action.action, idempotencyKey: action.idempotencyKey, occurredAt: action.occurredAt }),
+          body: JSON.stringify({ action: action.action, idempotencyKey: action.idempotencyKey, occurredAt: action.occurredAt, accountId: ownerUserId }),
         });
       } catch {
         return { ...result, error: "Keine Verbindung. Buchungen bleiben lokal gespeichert." };
       }
-      if (response.ok) {
+      const { outcome, error } = await readClockAnswer(response);
+      if (outcome === "booked") {
         await discardClockAction(action.idempotencyKey);
         result.synced += 1;
-      } else if (isFinalRejection(response.status)) {
-        const body = await response.json().catch(() => ({})) as { error?: string };
-        await write((store) => store.put({ ...action, rejection: body.error || "Vom Server abgelehnt." }));
+      } else if (outcome === "rejected") {
+        await write((store) => store.put({ ...action, rejection: error }));
         result.rejected += 1;
       } else {
-        return { ...result, error: response.status === 401 ? "Bitte erneut anmelden, um Offline-Buchungen zu synchronisieren." : "Der Server ist gerade nicht erreichbar. Buchungen bleiben lokal gespeichert." };
+        return { ...result, error: response.status === 401 ? "Bitte erneut anmelden, um Offline-Buchungen zu synchronisieren." : response.status === 403 && error ? error : "Der Server ist gerade nicht erreichbar. Buchungen bleiben lokal gespeichert." };
       }
     }
     return result;

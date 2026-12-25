@@ -47,11 +47,35 @@ export function withUserTransaction<T>(userId: string, work: (client: PoolClient
   });
 }
 
+// One report uses up to five of the pool's ten connections at once.
+const MAX_PARALLEL = 2;
+const MAX_WAITING = 30;
+type Turn = { running: number; waiting: Array<() => void> };
+// Global, because every route may be bundled with its own copy of this module.
+const turns = ((globalThis as { __zeitlotseTurns?: Map<string, Turn> }).__zeitlotseTurns ??= new Map());
+
+/** Lets a few requests of one account run at a time; the others wait before they take a database connection. */
+export async function takeTurn<T>(userId: string, work: () => Promise<T>): Promise<T> {
+  const turn = turns.get(userId) ?? { running: 0, waiting: [] };
+  turns.set(userId, turn);
+  if (turn.running >= MAX_PARALLEL) {
+    if (turn.waiting.length >= MAX_WAITING) throw new ApiError("Zu viele gleichzeitige Anfragen. Bitte warte einen Moment.", 429);
+    // The finishing request hands its place over, so the count stays the same.
+    await new Promise<void>((resolve) => turn.waiting.push(resolve));
+  } else turn.running += 1;
+  try { return await work(); }
+  finally {
+    const next = turn.waiting.shift();
+    if (next) next();
+    else if (--turn.running === 0) turns.delete(userId);
+  }
+}
+
 type WriteOptions<S> = { schema: S; invalid: string; failed: string; maxBytes?: number };
 type WriteResult = { body: unknown; status?: number };
 
 /** Origin, session and validation. For work that must not hold a transaction, e.g. calls to other servers. */
-export function postRoute<S extends z.ZodType>(options: WriteOptions<S>, handler: (context: { userId: string; value: z.infer<S> }) => Promise<WriteResult>) {
+export function postRoute<S extends z.ZodType>(options: WriteOptions<S>, handler: (context: { userId: string; sessionId: string; value: z.infer<S> }) => Promise<WriteResult>) {
   return async (request: Request): Promise<Response> => {
     if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
     const session = await auth.api.getSession({ headers: await headers() });
@@ -60,7 +84,7 @@ export function postRoute<S extends z.ZodType>(options: WriteOptions<S>, handler
     if (!parsed.success) return NextResponse.json({ error: options.invalid, details: parsed.error.issues.map(({ path, message }) => ({ path, message })) }, { status: 400 });
     const userId = session.user.id;
     try {
-      const { body, status } = await handler({ userId, value: parsed.data });
+      const { body, status } = await takeTurn(userId, () => handler({ userId, sessionId: session.session.id, value: parsed.data }));
       return NextResponse.json(body, { status: status ?? 200, headers: NO_STORE });
     } catch (error) {
       if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.status });
@@ -80,7 +104,7 @@ export function readRoute(failed: string, handler: (context: { userId: string; q
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
     try {
-      const body = await handler({ userId: session.user.id, query: new URL(request.url).searchParams });
+      const body = await takeTurn(session.user.id, () => handler({ userId: session.user.id, query: new URL(request.url).searchParams }));
       if (body instanceof Response) return body;
       return NextResponse.json(body, { headers: NO_STORE });
     } catch (error) {

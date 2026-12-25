@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { authRequest } from "@/lib/auth-request";
 import { BrandLogo } from "@/components/brand";
 
 type TwoFactorMethod = "totp" | "otp";
@@ -20,21 +21,18 @@ export function LoginForm() {
 
   async function sendCode() {
     setBusy(true); setMessage(""); setCodeSent(false);
-    const result = await authClient.twoFactor.sendOtp({ trustDevice: false });
+    const result = await authRequest(() => authClient.twoFactor.sendOtp({ trustDevice: false }), "Der E-Mail-Code konnte nicht gesendet werden.");
     setBusy(false);
-    if (result.error) setMessage(result.error.message || "Der E-Mail-Code konnte nicht gesendet werden.");
+    if (result.error) setMessage(result.error);
     else setCodeSent(true);
   }
 
   async function signIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setMessage("");
-    const result = await authClient.signIn.email({ email, password });
+    const result = await authRequest(() => authClient.signIn.email({ email, password }), "Anmeldung fehlgeschlagen.");
     setBusy(false);
-    if (result.error) {
-      setMessage(result.error.code === "EMAIL_NOT_VERIFIED" ? "Bitte bestätige zuerst deine E-Mail-Adresse. Wir haben dir einen neuen Link geschickt." : result.error.message || "Anmeldung fehlgeschlagen.");
-      return;
-    }
+    if (result.error) { setMessage(result.error); return; }
     const data = result.data as typeof result.data & { twoFactorRedirect?: boolean; twoFactorMethods?: TwoFactorMethod[] };
     if (data?.twoFactorRedirect) {
       const available = data.twoFactorMethods || ["totp", "otp"];
@@ -50,27 +48,27 @@ export function LoginForm() {
   async function verify(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setMessage("");
-    const result = method === "totp"
-      ? await authClient.twoFactor.verifyTotp({ code, trustDevice: false })
-      : await authClient.twoFactor.verifyOtp({ code, trustDevice: false });
+    const result = await authRequest<unknown>(() => method === "totp"
+      ? authClient.twoFactor.verifyTotp({ code, trustDevice: false })
+      : authClient.twoFactor.verifyOtp({ code, trustDevice: false }), "Code ungültig oder abgelaufen.");
     setBusy(false);
-    if (result.error) { setMessage(result.error.message || "Code ungültig oder abgelaufen."); return; }
+    if (result.error) { setMessage(result.error); return; }
     router.replace("/"); router.refresh();
   }
 
   async function useBackupCode() {
     setBusy(true);
-    const result = await authClient.twoFactor.verifyBackupCode({ code, trustDevice: false });
+    const result = await authRequest(() => authClient.twoFactor.verifyBackupCode({ code, trustDevice: false }), "Recovery-Code ungültig.");
     setBusy(false);
-    if (result.error) setMessage(result.error.message || "Recovery-Code ungültig.");
+    if (result.error) setMessage(result.error);
     else { router.replace("/"); router.refresh(); }
   }
 
   async function passkeySignIn() {
     setBusy(true);
-    const result = await authClient.signIn.passkey({});
+    const result = await authRequest<unknown>(() => authClient.signIn.passkey({}), "Passkey-Anmeldung fehlgeschlagen.");
     setBusy(false);
-    if (result.error) setMessage(result.error.message || "Passkey-Anmeldung fehlgeschlagen.");
+    if (result.error) setMessage(result.error);
     else { router.replace("/"); router.refresh(); }
   }
 

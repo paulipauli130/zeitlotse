@@ -18,7 +18,7 @@ export async function loadVacation(db: Pool | PoolClient, userId: string, year: 
     [userId, from, to],
   )).rows;
   const today = (await db.query("SELECT (now() AT TIME ZONE timezone)::date AS today FROM app_users WHERE id = $1", [userId])).rows[0].today as string;
-  const hours = new Map((await calculateDays(db, userId, from, to)).map((day) => [day.localDate, day.scheduledMinutes]));
+  const hours = new Map((await calculateDays(db, userId, from, to)).map((day) => [day.localDate, day.countedMinutes]));
   const used = new Map<number, number>();
   let taken = 0;
   for (const absence of absences) for (const date of eachDay(absence.from_date, absence.to_date)) {

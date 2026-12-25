@@ -169,7 +169,8 @@ Run these commands from the `zeitlotse` directory:
 | Show container status | `docker compose ps` |
 | Start services | `docker compose up -d` |
 | Stop containers (database volume remains) | `docker compose down` |
-| Restart app | `docker compose restart app` |
+| Restart app (does not re-read `.env`) | `docker compose restart app` |
+| Apply changes to `.env` | `docker compose up -d` |
 | Follow app logs | `docker compose logs -f app` |
 | Follow database logs | `docker compose logs -f db` |
 | Update application | `bash scripts/update.sh` |
@@ -183,7 +184,7 @@ The installed version is shown in the dashboard footer and in the settings. Admi
 
 When describing same-day closure, mention that today's workday requires at least one completed work interval or an active absence/school credit before it can be closed. Past workdays can still be closed without entries.
 
-Run `bash scripts/update.sh` on the server in the original repository checkout, on branch `main`, with a clean Git working tree. No GitHub login is needed. The script fetches the latest main, lists the new commits and asks for confirmation (`--yes` for unattended runs), requires a fast-forward, creates an encrypted PostgreSQL backup, rebuilds/restarts the app and checks health. It preserves `.env` and the named PostgreSQL Docker volume. It rolls back the application code after build or health-check failure, but it does not automatically reverse database migrations that have already run.
+Run `bash scripts/update.sh` on the server in the original repository checkout, on branch `main`, with a clean Git working tree. No GitHub login is needed. The script fetches the latest main, lists the new commits and asks for confirmation (`--yes` for unattended runs), requires a fast-forward and 2 GB of free disk space, creates an encrypted PostgreSQL backup, rebuilds/restarts the app and checks health. It preserves `.env` and the named PostgreSQL Docker volume. It rolls back the application code after build or health-check failure, but it does not automatically reverse database migrations that have already run.
 
 `bash scripts/update.sh --dev` installs the latest `dev` branch instead. It is unfinished; recommend it only when the user asks for it. Normal updates refuse to run until `main` contains the installed commit.
 
@@ -191,9 +192,9 @@ Run `bash scripts/update.sh` on the server in the original repository checkout, 
 
 `bash scripts/backup.sh` creates a PostgreSQL custom-format dump and encrypts it with OpenPGP/AES-256. The passphrase is stored as `BACKUP_ENCRYPTION_PASSPHRASE` in the protected `.env`. Preserve a copy of the `.env` and backup-encryption passphrase securely and separately from the server. Keep encrypted backups off-host as well.
 
-`sudo bash scripts/enable-auto-backup.sh` (once, requires systemd; `--disable` reverts it) creates a backup every night and deletes backups in `backups/` older than `BACKUP_KEEP_DAYS` in `.env` (default 90) after each successful run. This includes manual and update backups in that folder.
+`sudo bash scripts/enable-auto-backup.sh` (once, requires systemd; `--disable` reverts it) creates a backup every night and deletes backups in `backups/` older than `BACKUP_KEEP_DAYS` in `.env` (default 90) after each successful run. This includes manual and update backups in that folder; the seven newest are always kept. If it warns that the service runs as root while the directory belongs to another account, pass on the printed `chown` command.
 
-Restore imports the backup into a new database, switches only after success and keeps the previous database as `zeitlotse_before_*`. Run `bash scripts/restore.sh backups/FILE.dump.gpg` and enter `RESTORE` when prompted. Never guess a backup passphrase.
+Restore imports the backup into a new database, switches only after success and keeps the previous database as `zeitlotse_before_*`. Everyone has to sign in again; accounts locked today stay locked, but passwords, passkeys, roles and since-deleted accounts return to the state of the backup. Run `bash scripts/restore.sh backups/FILE.dump.gpg` and enter `RESTORE` when prompted. Never guess a backup passphrase.
 
 ## Networking, domain and HTTPS
 

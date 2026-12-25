@@ -22,22 +22,24 @@ BACKUP_FILE="${1:-$BACKUP_DIR/zeitlotse-$(date -u +%Y%m%dT%H%M%SZ).dump.gpg}"
 [[ "$BACKUP_FILE" == *.gpg ]] || { echo "Verschlüsselte Backups müssen auf .gpg enden." >&2; exit 1; }
 [[ ! -e "$BACKUP_FILE" ]] || { echo "Backup-Datei existiert bereits: $BACKUP_FILE" >&2; exit 1; }
 umask 077
-TMP_FILE="$(mktemp "$BACKUP_DIR/.zeitlotse-backup.XXXXXX")"
+# Left behind if an earlier run was killed; older versions wrote the first of these unencrypted.
+find "$BACKUP_DIR" -maxdepth 1 -type f \( -name '.zeitlotse-backup.*' -o -name 'zeitlotse-*.dump.gpg.tmp' \) -mmin +1440 -delete
 TMP_ENCRYPTED="$BACKUP_FILE.tmp"
-cleanup() { rm -f "$TMP_FILE" "$TMP_ENCRYPTED"; }
-trap cleanup EXIT
-echo "Erstelle PostgreSQL-Custom-Format-Backup ..."
-docker compose exec -T db sh -c 'pg_dump --format=custom --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$TMP_FILE"
-[[ -s "$TMP_FILE" ]] || { echo "Backup ist leer." >&2; exit 1; }
-echo "Verschlüssele Backup mit OpenPGP/AES-256 ..."
-gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output "$TMP_ENCRYPTED" "$TMP_FILE" 3<<<"$BACKUP_ENCRYPTION_PASSPHRASE"
+trap 'rm -f "$TMP_ENCRYPTED"' EXIT
+echo "Erstelle Backup und verschlüssele es mit OpenPGP/AES-256 ..."
+# Encrypted on the way, so the data never reaches the disk in plain text. pipefail reports a failed dump.
+docker compose exec -T db sh -c 'pg_dump --format=custom --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output "$TMP_ENCRYPTED" 3<<<"$BACKUP_ENCRYPTION_PASSPHRASE"
 [[ -s "$TMP_ENCRYPTED" ]] || { echo "Verschlüsseltes Backup ist leer." >&2; exit 1; }
-mv "$TMP_ENCRYPTED" "$BACKUP_FILE"; chmod 600 "$BACKUP_FILE"; rm -f "$TMP_FILE"; trap - EXIT
+mv "$TMP_ENCRYPTED" "$BACKUP_FILE"; chmod 600 "$BACKUP_FILE"; trap - EXIT
 echo "Verschlüsseltes Backup erfolgreich: $BACKUP_FILE"
 # The administration page shows the time of this file. Without the right to write there it stays as it is.
 touch update-bridge/status/backup 2>/dev/null || true
 if [[ "$PRUNE" -eq 1 ]]; then
   # Only reached after a complete new backup, so a failing one never removes the last good ones.
-  find "$BACKUP_DIR" -maxdepth 1 -type f -name 'zeitlotse-*.dump.gpg' ! -path "$BACKUP_FILE" -mmin "+$((BACKUP_KEEP_DAYS * 1440))" -printf 'Altes Backup gelöscht: %p\n' -delete
+  # The seven newest always stay, e.g. after a wrong system clock or a long pause.
+  find "$BACKUP_DIR" -maxdepth 1 -type f -name 'zeitlotse-*.dump.gpg' -printf '%T@ %p\n' | sort -rn | tail -n +8 | cut -d' ' -f2- | while IFS= read -r file; do
+    find "$file" -mmin "+$((BACKUP_KEEP_DAYS * 1440))" -printf 'Altes Backup gelöscht: %p\n' -delete
+  done
 fi
 echo "Wichtig: .env separat und sicher sichern. Ohne BACKUP_ENCRYPTION_PASSPHRASE ist das Backup nicht wiederherstellbar."

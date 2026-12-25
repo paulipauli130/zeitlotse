@@ -37,11 +37,15 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
   const formRef = useRef<HTMLDivElement>(null);
   // One key per set of values: pressing the button again after a lost response does not book twice.
   const requestRef = useRef({ content: "", key: "" });
+  const latestLoad = useRef(0);
   const year = month.slice(0, 4);
 
   const load = useCallback(async () => {
     // A week on either side covers the neighbouring days shown in January and December.
-    setData(await apiFetch<CalendarData>("/api/v1/calendar?from=" + addDays(year + "-01-01", -7) + "&to=" + addDays(year + "-12-31", 7)));
+    const request = ++latestLoad.current;
+    const loaded = await apiFetch<CalendarData>("/api/v1/calendar?from=" + addDays(year + "-01-01", -7) + "&to=" + addDays(year + "-12-31", 7));
+    // A slow answer for a year that is no longer shown must not replace the newer one.
+    if (request === latestLoad.current) setData(loaded);
   }, [year]);
   useEffect(() => { void Promise.resolve().then(load).catch((error: unknown) => setMessage(errorText(error))); }, [load]);
 
@@ -95,7 +99,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
     setEditing(entry);
     setFirstTap(null);
     setPeriod({ startsOn: entry.startsOn, endsOn: entry.endsOn });
-    setValues({ ...emptyForm, kind: entry.kind, description: entry.description ?? "", halfDay: entry.halfDay, credit: entry.creditMinutes ? hours(entry.creditMinutes) : hours(480), duration: hours(entry.durationMinutes ?? 0), counted: hours(entry.creditMinutes ?? 0), status: entry.kind === "school" ? entry.status : "scheduled" });
+    setValues({ ...emptyForm, kind: entry.kind, description: entry.description ?? "", halfDay: entry.halfDay, credit: hours(entry.kind === "school" && entry.status !== "cancelled" ? entry.creditMinutes ?? 480 : 480), duration: hours(entry.durationMinutes ?? 0), counted: hours(entry.creditMinutes ?? 0), status: entry.kind === "school" ? entry.status : "scheduled" });
     formRef.current?.scrollIntoView({ block: "center" });
   }
 

@@ -1,7 +1,8 @@
 import type { BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { pool } from "@/lib/db-pool";
 import { AttemptLimiter } from "@/server/attempt-limiter";
+import { hasRecentConfirmation } from "@/server/confirmation";
 
 const FIFTEEN_MINUTES = 15 * 60_000;
 /** Failed password logins per account, independent of the client IP. Passkeys stay available. */
@@ -11,6 +12,8 @@ const emailCodes = new AttemptLimiter(5, FIFTEEN_MINUTES);
 
 const EMAIL_CODE_PATHS = new Set(["/two-factor/send-otp", "/two-factor/verify-otp"]);
 const MFA_CHANGE_PATHS = new Set(["/two-factor/enable", "/two-factor/verify-totp", "/two-factor/verify-otp", "/two-factor/disable"]);
+
+const PASSKEY_REGISTRATION_PATHS = new Set(["/passkey/generate-register-options", "/passkey/verify-registration"]);
 
 export async function hasVerifiedTotp(userId: string): Promise<boolean> {
   const result = await pool.query("SELECT 1 FROM two_factor WHERE user_id = $1 AND verified", [userId]);
@@ -41,9 +44,17 @@ export function authPolicy() {
           matcher: (ctx) => ctx.path === "/sign-up/email" || ctx.path === "/update-user",
           handler: createAuthMiddleware(async (ctx) => {
             const { name, image, email } = (ctx.body ?? {}) as Record<string, unknown>;
-            if (typeof name === "string" && (name.trim().length < 2 || name.length > 100)) throw new APIError("BAD_REQUEST", { message: "Der Name muss 2 bis 100 Zeichen lang sein." });
+            if (name !== undefined && (typeof name !== "string" || name.trim().length < 2 || name.length > 100 || /\p{C}/u.test(name))) throw new APIError("BAD_REQUEST", { message: "Der Name muss 2 bis 100 Zeichen lang sein und darf keine Steuerzeichen enthalten." });
             if (typeof email === "string" && email.length > 255) throw new APIError("BAD_REQUEST", { message: "Die E-Mail-Adresse ist zu lang." });
             if (typeof image === "string" && image.length > 0) throw new APIError("BAD_REQUEST", { message: "Profilbilder werden nicht unterstützt." });
+          }),
+        },
+        {
+          // A passkey outlives a password change, so a stolen session alone must not be able to add one.
+          matcher: (ctx) => PASSKEY_REGISTRATION_PATHS.has(ctx.path ?? ""),
+          handler: createAuthMiddleware(async (ctx) => {
+            const session = await getSessionFromCtx(ctx);
+            if (session && !hasRecentConfirmation(session.session.id)) throw new APIError("FORBIDDEN", { message: "Bitte bestätige zuerst dein aktuelles Passwort." });
           }),
         },
         {

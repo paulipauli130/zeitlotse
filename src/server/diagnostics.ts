@@ -13,6 +13,9 @@ export type ServerDiagnosticEvent = {
   stack: string | null;
 };
 
+/** Where the app is installed is nobody's business; the path inside the app is enough. */
+const clean = (text: string) => sanitizeDiagnosticText(text.replaceAll(process.cwd() + "/", ""));
+
 type StoredEvent = ServerDiagnosticEvent & { userId: string };
 type DiagnosticGlobal = typeof globalThis & { __zeitlotseDiagnosticEvents?: StoredEvent[] };
 
@@ -28,8 +31,8 @@ export function recordServerDiagnostic(userId: string, request: Request, error: 
   const requestId = randomUUID();
   const candidate = error && typeof error === "object" ? error as { name?: unknown; message?: unknown; stack?: unknown; code?: unknown } : {};
   const errorName = typeof candidate.name === "string" ? candidate.name : "Error";
-  const message = sanitizeDiagnosticText(typeof candidate.message === "string" ? candidate.message : String(error));
-  const stack = typeof candidate.stack === "string" ? sanitizeDiagnosticText(candidate.stack) : null;
+  const message = clean(typeof candidate.message === "string" ? candidate.message : String(error));
+  const stack = typeof candidate.stack === "string" ? clean(candidate.stack) : null;
   const errorCode = typeof candidate.code === "string" ? candidate.code.slice(0, 80) : null;
   const url = new URL(request.url);
   const event: StoredEvent = {

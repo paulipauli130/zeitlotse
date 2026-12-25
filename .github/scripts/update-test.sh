@@ -115,6 +115,8 @@ step "Automatic backups"
 mkdir -p backups
 touch -d '91 days ago' backups/zeitlotse-old.dump.gpg backups/eigene-datei.txt
 touch -d '89 days ago' backups/zeitlotse-recent.dump.gpg
+# The seven newest are always kept, so only an eighth old one may go.
+for number in 1 2 3 4 5 6 7; do touch -d "$number days ago" "backups/zeitlotse-daily$number.dump.gpg"; done
 # A failing backup must not delete anything.
 if BACKUP_ENCRYPTION_PASSPHRASE=x bash scripts/backup.sh --prune /nonexistent/x.dump.gpg; then echo "An impossible backup was reported as successful"; exit 1; fi
 [[ -e backups/zeitlotse-old.dump.gpg ]]

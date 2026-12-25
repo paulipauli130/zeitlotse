@@ -31,13 +31,13 @@ Bestehende Technologie wird nicht ohne technischen Grund ersetzt.
 - Es gibt keine gemeinsame Team-/Arbeitgeberansicht. Die Nutzerverwaltung (`/api/v1/admin/users`) ist der einzige kontoübergreifende Zugriff und liefert ausschließlich Kontokennung, Rolle, Sperre und Schutzmerkmale, keine Namen, E-Mail-Adressen oder Zeitdaten.
 
 ## API
-Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, werden serverseitig validiert und in Datenbanktransaktionen ausgeführt. `writeRoute` (`src/server/api.ts`) übernimmt Ursprungsprüfung, Sitzung, Validierung, Transaktion und Fehlerbehandlung und sperrt zuerst die Benutzerzeile, damit parallele Änderungen eines Kontos nacheinander laufen. Unerwartete Fehler werden mit Fehler-ID protokolliert und mit HTTP 500 beantwortet.
+Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, werden serverseitig validiert und in Datenbanktransaktionen ausgeführt. `writeRoute` (`src/server/api.ts`) übernimmt Ursprungsprüfung, Sitzung, Validierung, Transaktion und Fehlerbehandlung und sperrt zuerst die Benutzerzeile, damit parallele Änderungen eines Kontos nacheinander laufen. Je Konto laufen höchstens zwei Anfragen gleichzeitig, weitere warten; so kann ein Konto die übrigen nicht ausbremsen. Unerwartete Fehler werden mit Fehler-ID protokolliert und mit HTTP 500 beantwortet.
 
 ## Datenintegrität
 - PostgreSQL-Constraints für Eindeutigkeit und referenzielle Integrität.
 - Transaktionen für Tagesabschluss und Ledger-Buchungen.
 - Idempotenzschlüssel für wiederholbare Schreiboperationen.
-- Ledger-Buchungen werden nie geändert oder gelöscht; ein wieder geöffneter Tag erhält Gegenbuchungen. Einzige Ausnahme ist die Löschung des gesamten Kontos.
+- Ledger-Buchungen werden nie geändert oder gelöscht; ein wieder geöffneter Tag erhält Gegenbuchungen. Einzige Ausnahme ist die Löschung des gesamten Kontos. Dieses Recht hat auch die Datenbankrolle der App, der Schutz gilt also einzelnen Buchungen.
 - Zeitpunkte als UTC-Instant; fachliche Tageszuordnung mit expliziter IANA-Zeitzone.
 - Integer-Minuten für alle Dauern.
 
@@ -48,7 +48,7 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - SMTP-Konfiguration über `/admin` (Passwort verschlüsselt gespeichert) oder Umgebungsvariablen. TLS ist Pflicht; eine Änderung des Mailservers verlangt die erneute Eingabe des SMTP-Passworts.
 - E-Mail-Codes gelten nur für Konten ohne eingerichtete Authenticator-App. Bei Verlust der App dienen Recovery-Codes als Ersatz.
 - Änderungen in der Administration verlangen das aktuelle Passwort. Änderungen an Passwort oder MFA melden alle anderen Geräte ab.
-- Passkeys: serverseitig validierte WebAuthn-Challenges mit Origin-/RP-ID-Prüfung, User Verification und Einmalverwendung; nur Credential Public Key und Metadaten speichern.
+- Passkeys: serverseitig validierte WebAuthn-Challenges mit Origin-/RP-ID-Prüfung, User Verification und Einmalverwendung; nur Credential Public Key und Metadaten speichern. Hinzufügen verlangt eine höchstens fünf Minuten alte Passwortbestätigung in derselben Sitzung (`POST /api/v1/passkey-confirm`).
 - TOTP-Secrets nach Enrollment-Verifikation verschlüsselt speichern; Better Auth verwendet dafür das Auth-Secret.
 - E-Mail-OTP-Codes und Recovery-Codes werden mit dem Auth-Secret verschlüsselt in PostgreSQL abgelegt. Verifikationskennungen (u. a. Passwort-Reset- und MFA-Challenge-IDs) werden vor der Speicherung gehasht.
 - Einmalig verwendbare Recovery-Codes; Better Auth speichert diese verschlüsselt, nicht als Passwort-Hashes. Änderungen und Deaktivierung von MFA verlangen bei Konten mit Passwort eine erneute Passwortprüfung.
@@ -58,7 +58,7 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Rate-Limits pro Client-IP und zusätzlich pro Konto für Login, E-Mail-Codes und Passwortbestätigung. Die Kontolimits liegen im Arbeitsspeicher und gelten für genau einen App-Prozess.
 - Content Security Policy mit Nonce je Seitenaufruf (`src/proxy.ts`).
 - Eigene Datenbankrolle ohne Eigentümerrechte für die App; Journal und Audit-Ereignisse sind für sie nur anfügbar.
-- Gesperrte Konten (`locked_at`) erhalten über keinen Anmeldeweg eine Sitzung; der Hook sitzt auf der Sitzungserstellung.
+- Gesperrte Konten (`locked_at`) erhalten über keinen Anmeldeweg eine Sitzung; der Hook sitzt auf der Sitzungserstellung, ein Datenbank-Trigger schließt die Lücke bei gleichzeitiger Sperre und Anmeldung.
 - Von Nutzern eingegebene iCal-Links ruft nur `src/server/public-fetch.ts` ab: nur HTTPS auf Port 443, Prüfung der tatsächlich verbundenen Adresse gegen private Netze (SSRF), auch bei Weiterleitungen, mit Größen-, Zeit- und Abruflimit. Kalender werden im Browser ausgewertet, nicht auf dem Server.
 - Web-Updates laufen über einen Dienst auf dem Host. Die App kann nur leere Anforderungsdateien ablegen (Update auf `main` oder nach Bestätigung auf `dev`) und den Status lesen.
 - Push-Adressen kommen vom Browser und werden wie iCal-Links nur über `src/server/public-fetch.ts` angesprochen. Der Inhalt ist Ende-zu-Ende für das Gerät verschlüsselt.
@@ -73,6 +73,7 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 ## PWA und Offline
 - Offline-Erfassung wird lokal als ausstehende Operation gespeichert und an die angemeldete Benutzer-ID gebunden. Der Service Worker überträgt nur Einträge dieses Kontos; ältere Einträge ohne Kontozuordnung werden nicht automatisch synchronisiert.
 - Jede Operation besitzt eine stabile UUID/Idempotency Key.
+- Jede Buchung nennt das Konto, für das sie gedacht ist (`accountId`); der Server lehnt sie mit 403 ab, wenn ein anderes angemeldet ist. Als erledigt gilt sie nur bei der JSON-Antwort der App, nicht bei Antworten von Proxys oder WLAN-Anmeldeseiten.
 - Synchronisation ist wiederholbar und serverseitig idempotent. Die Reihenfolge folgt Zeitpunkt und laufender Nummer; endgültig abgelehnte Einträge bleiben zur Klärung gespeichert und halten die übrigen nicht auf.
 - Konflikte werden sichtbar gemacht und nicht stillschweigend überschrieben.
 - Synchronisationsstatus wird im Client eindeutig dargestellt.

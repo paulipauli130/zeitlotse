@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import { authRequest } from "@/lib/auth-request";
 
 export function RegisterForm() {
   const [name,setName]=useState("");
@@ -17,9 +18,9 @@ export function RegisterForm() {
     event.preventDefault();
     if (!accepted) { setMessage("Bitte bestätige, dass du die Datenschutzhinweise gelesen hast."); return; }
     setBusy(true); setMessage("");
-    const result=await authClient.signUp.email({name,email,password});
+    const result=await authRequest(()=>authClient.signUp.email({name,email,password}), "Registrierung fehlgeschlagen.");
     setBusy(false);
-    if(result.error){setMessage(result.error.message || "Registrierung fehlgeschlagen.");return;}
+    if(result.error){setMessage(result.error);return;}
     setSent(true);
   }
 

@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { authErrorText } from "@/lib/auth-request";
 import { authClient } from "@/lib/auth-client";
 
 type SessionInfo = { id: string; created_at: string; user_agent: string | null; current: boolean };
-type Outcome = { error: { message?: string } | null };
+type Outcome = { error: { code?: string; message?: string } | null };
 
 async function revoke(target: { id: string } | { allOthers: true }): Promise<Outcome> {
   const response = await fetch("/api/v1/sessions", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(target) });
@@ -21,7 +22,7 @@ function deviceLabel(userAgent?: string | null): string {
 }
 
 /** Signed-in devices and password change. */
-export function AccountAccess({ onMessage }: { onMessage: (message: string) => void }) {
+export function AccountAccess({ timezone, onMessage }: { timezone: string; onMessage: (message: string) => void }) {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -39,11 +40,11 @@ export function AccountAccess({ onMessage }: { onMessage: (message: string) => v
     onMessage("");
     try {
       const { error } = await action();
-      onMessage(error ? error.message || failure : success);
+      onMessage(error ? authErrorText(error, failure) : success);
       if (!error) await load();
       return !error;
     } catch {
-      onMessage(failure);
+      onMessage("Keine Verbindung zum Server. " + failure);
       return false;
     } finally {
       setBusy(false);
@@ -67,7 +68,7 @@ export function AccountAccess({ onMessage }: { onMessage: (message: string) => v
       <h2 className="text-lg font-bold">Angemeldete Geräte</h2>
       <p className="mt-2 text-sm text-[var(--muted)]">Kennst du ein Gerät nicht, melde es ab und ändere dein Passwort.</p>
       <ul className="mt-3 divide-y divide-[var(--line)]">{sessions.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-        <span>{deviceLabel(item.user_agent)}<small className="block text-[var(--muted)]">Angemeldet seit {new Date(item.created_at).toLocaleString("de-DE")}</small></span>
+        <span>{deviceLabel(item.user_agent)}<small className="block text-[var(--muted)]">Angemeldet seit {new Date(item.created_at).toLocaleString("de-DE", { timeZone: timezone })}</small></span>
         {item.current ? <span className="text-[var(--muted)]">Dieses Gerät</span> : <button disabled={busy} onClick={() => void run(() => revoke({ id: item.id }), "Gerät abgemeldet.", "Gerät konnte nicht abgemeldet werden.")} className="text-red-700 underline">Abmelden</button>}
       </li>)}</ul>
       {sessions.length > 1 && <button disabled={busy} onClick={() => void run(() => revoke({ allOthers: true }), "Alle anderen Geräte wurden abgemeldet.", "Geräte konnten nicht abgemeldet werden.")} className="mt-3 rounded-xl border border-[var(--line)] px-4 py-3 font-semibold disabled:opacity-50">Alle anderen Geräte abmelden</button>}

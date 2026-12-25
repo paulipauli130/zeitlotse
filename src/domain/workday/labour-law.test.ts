@@ -44,3 +44,12 @@ it("is stricter until the 18th birthday", () => {
 it("puts hints into words", () => {
   expect(hintText({ date: "2027-01-04", kind: "daily", minutes: 630, limit: 600 }, (value) => value / 60 + "")).toBe("10.5 h gearbeitet, erlaubt sind in der Regel höchstens 10 h am Tag.");
 });
+
+it("cuts overlapping breaks once and stays fast with very many bookings", () => {
+  // 08:00–17:00 with 10:00–10:40 left out: eight hours and twenty minutes need 30 minutes of break.
+  expect(check([span(0, "08:00", "17:00")], [span(0, "10:20", "10:40"), span(0, "10:00", "10:30"), span(0, "10:05", "10:10")])).toEqual([["04", "stretch", 380, 360]]);
+  const many = Array.from({ length: 50_000 }, (_, index): Span => [DAY + index * 10, DAY + index * 10 + 9]);
+  const started = performance.now();
+  check(many, many.map(([start]): Span => [start + 3, start + 5]));
+  expect(performance.now() - started).toBeLessThan(2_000);
+});

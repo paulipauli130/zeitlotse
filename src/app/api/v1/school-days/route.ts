@@ -3,7 +3,7 @@ import { pool } from "@/lib/auth";
 import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError, audit, readRoute, writeRoute } from "@/server/api";
 import { parseDateFilter } from "@/server/date-filter";
-import { assertDaysOpen, assertNoDayConflict, ensureWorkday, reopenWorkdays } from "@/server/workdays";
+import { assertDaysOpen, assertNoDayConflict, ensureWorkday, removeEmptyWorkdays, reopenWorkdays } from "@/server/workdays";
 
 export const runtime = "nodejs";
 
@@ -68,6 +68,7 @@ export const DELETE = writeRoute({ schema: idSchema, invalid: "Ungültige Berufs
   if (!day) throw new ApiError("Berufsschultag nicht gefunden.", 404);
   const reopenedDates = await reopenWorkdays(client, userId, day.local_date, day.local_date, "Berufsschultag gelöscht");
   await client.query("DELETE FROM school_days WHERE id = $1 AND user_id = $2", [value.id, userId]);
+  await removeEmptyWorkdays(client, userId, day.local_date, day.local_date);
   await audit(client, userId, { action: "school_day.deleted", entityType: "school_day", entityId: value.id, details: { localDate: day.local_date, status: day.status, creditMinutes: day.credit_minutes } });
   return { body: { success: true, reopenedDates } };
 });
