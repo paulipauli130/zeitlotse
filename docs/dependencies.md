@@ -17,6 +17,7 @@ Diese Pakete werden für den Betrieb der Anwendung benötigt.
 | `pg` | node-postgres-Pool für alle Abfragen der Anwendung. |
 | `postgres` | postgres.js-Treiber für die Startskripte `scripts/migrate.mjs` und `scripts/start.mjs`. |
 | `nodemailer` | Versand von Verifizierungs-, Passwort-Reset- und E-Mail-OTP-Nachrichten über SMTP. |
+| `pdfmake` | Erzeugung des Arbeitszeitnachweises als PDF auf dem Server, mit den mitgelieferten Roboto-Schriften. |
 | `qrcode` | Erzeugung von QR-Codes für die Einrichtung eines TOTP-Authenticators. |
 | `zod` | Serverseitige Validierung von API-Eingaben und Datenstrukturen. |
 
@@ -36,6 +37,7 @@ Diese Pakete sind für Entwicklung, Typprüfung, Linting, Tests oder CSS-Build e
 | `@types/pg` | TypeScript-Typdefinitionen für den `pg`-Treiber. |
 | `@types/qrcode` | TypeScript-Typdefinitionen für `qrcode`. |
 | `@types/nodemailer` | TypeScript-Typdefinitionen für Nodemailer. |
+| `@types/pdfmake` | TypeScript-Typdefinitionen für `pdfmake`. |
 | `eslint` | Statische Codeanalyse und Linting. |
 | `eslint-config-next` | Next.js-spezifische ESLint-Regeln (Core Web Vitals und TypeScript). |
 | `tailwindcss` | Utility-CSS-Framework; die Styles werden über `@import "tailwindcss"` eingebunden. |

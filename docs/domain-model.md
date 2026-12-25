@@ -35,7 +35,7 @@ Protokolliert relevante Änderungen mit Akteur, Aktion, Objekt, Zeitpunkt und Ä
 3. Offene Intervalle werden für die Live-Anzeige bis jetzt berechnet, gehören aber nicht zum abgeschlossenen Konto.
 4. Beim Tagesabschluss werden Sollzeit, Istzeit, Differenz und Gutschriften atomar festgeschrieben.
 5. Tagesdifferenz in Minuten = anrechenbare Istzeit minus Sollzeit.
-6. Urlaub, Krankheit und Feiertage schreiben die für den Tag gültige Sollzeit gut, sofern keine abweichende Regel definiert ist.
+6. Urlaub, Krankheit, Feiertage und bezahlte freie Tage (`day_off`) schreiben die für den Tag gültige Sollzeit gut, sofern keine abweichende Regel definiert ist. Ein Gleittag (`flex_day`) schreibt nichts gut und belastet das Gleitzeitkonto mit der Sollzeit; eine Teilgutschrift ist dafür nicht möglich.
 7. Berufsschule schreibt standardmäßig 480 Minuten gut, unabhängig von Zusatzunterricht; Ausfall schreibt 0 Minuten gut.
 8. Jede Gutschrift erhält einen eindeutigen fachlichen Schlüssel, damit Wiederholungen keine Doppelbuchung erzeugen.
 9. Intervalle über Mitternacht werden anhand lokaler Kalendertage fachlich korrekt zugeordnet.
@@ -46,6 +46,7 @@ Protokolliert relevante Änderungen mit Akteur, Aktion, Objekt, Zeitpunkt und Ä
 - Ohne gültiges Arbeitszeitmodell ist die Sollzeit unbekannt (nicht 0) und der Abschluss nicht möglich.
 - Nach Tagesabschluss sind neue Buchungen und Bearbeitungen gesperrt. Der Saldo lässt sich mit Grund und Auditspur korrigieren.
 - Das Löschen einer Buchung, Abwesenheit, eines Berufsschultags oder Arbeitstags öffnet jeden davon berührten abgeschlossenen Tag wieder. Alle Ledger-Buchungen des Tages, auch Korrekturen, erhalten dabei Gegenbuchungen (`reversal`). Der nächste Abschluss bucht neu.
+- Kalendereinträge über mehrere Tage lassen belegte und abgeschlossene Tage aus. Der Zeitraum wird dafür in Teilzeiträume zerlegt.
 - Wird ein Tag aus einer mehrtägigen Abwesenheit gelöscht, bleibt der übrige Zeitraum erhalten.
 - Vergangene Tage mit Sollzeit, aber ohne Erfassung, werden ausgewiesen und erst durch den Abschluss gebucht.
 - Tagesabschluss muss transaktional und idempotent sein.

@@ -208,6 +208,7 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
           <div className="zeit-sidebar-label">ARBEITSPLATZ</div>
           <nav className="zeit-nav" aria-label="Hauptnavigation">
             <Link href="/" className="zeit-nav-link active"><Icon name="clock" /> <span>Übersicht</span></Link>
+            <Link href="/calendar" className="zeit-nav-link"><Icon name="calendar" /> <span>Kalender</span></Link>
             <Link href="/reports" className="zeit-nav-link"><Icon name="chart" /> <span>Auswertungen</span></Link>
             <Link href="/settings" className="zeit-nav-link"><Icon name="settings" /> <span>Einstellungen</span></Link>
             <Link href="/security" className="zeit-nav-link"><Icon name="shield" /> <span>Sicherheit</span></Link>
@@ -227,7 +228,7 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
             <div className="zeit-topbar-right"><span className="zeit-live-indicator"><i /> {online ? "Verbunden" : "Offline"}</span><span className="zeit-avatar">P</span></div>
           </header>
 
-          <nav className="zeit-mobile-nav" aria-label="Hauptnavigation"><Link href="/" className="active">Übersicht</Link><Link href="/reports">Auswertungen</Link><Link href="/settings">Einstellungen</Link><Link href="/security">Sicherheit</Link><Link href="/diagnostics">Fehlerbericht</Link></nav>
+          <nav className="zeit-mobile-nav" aria-label="Hauptnavigation"><Link href="/" className="active">Übersicht</Link><Link href="/calendar">Kalender</Link><Link href="/reports">Auswertungen</Link><Link href="/settings">Einstellungen</Link><Link href="/security">Sicherheit</Link><Link href="/diagnostics">Fehlerbericht</Link></nav>
 
           <div className="zeit-content">
             <section className="zeit-welcome">
@@ -249,10 +250,11 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
                   <div><strong>{onBreak ? "Zeit für eine Pause." : clockedIn ? "Du bist auf der Uhr." : "Bereit, wenn du es bist."}</strong><p>{clockedIn && startedAt ? "Gestartet um " + formatTime(startedAt, snapshot?.timezone) + " Uhr" : "Starte deine Erfassung mit einem Klick."}</p></div>
                 </div>
                 <div className="zeit-action-grid">
-                  {!clockedIn ? <button disabled={busy || loading} onClick={() => void act("clock_in")} className="zeit-action zeit-action-primary"><span>KOMMEN</span><small>Arbeitszeit starten <Icon name="arrow" size={15} /></small></button> : <button disabled={busy || onBreak} onClick={() => void act("clock_out")} className="zeit-action zeit-action-primary"><span>GEHEN</span><small>Arbeitszeit beenden <Icon name="arrow" size={15} /></small></button>}
+                  {!clockedIn ? <button disabled={busy || loading} onClick={() => void act("clock_in")} className="zeit-action zeit-action-in"><span>KOMMEN</span><small>Arbeitszeit starten <Icon name="arrow" size={15} /></small></button> : <button disabled={busy || onBreak} onClick={() => void act("clock_out")} className="zeit-action zeit-action-out"><span>GEHEN</span><small>Arbeitszeit beenden <Icon name="arrow" size={15} /></small></button>}
                   {clockedIn && (onBreak ? <button disabled={busy} onClick={() => void act("break_end")} className="zeit-action zeit-action-secondary"><span>PAUSE BEENDEN</span><small>Zurück an die Arbeit <Icon name="arrow" size={15} /></small></button> : <button disabled={busy} onClick={() => void act("break_start")} className="zeit-action zeit-action-secondary"><span>PAUSE STARTEN</span><small>Erholung gehört dazu <Icon name="arrow" size={15} /></small></button>)}
                 </div>
                 {!clockedIn && !waiting.length && <button disabled={busy || closing || loading} onClick={() => void closeDay()} className="zeit-close-day">{closing ? "Wird abgeschlossen …" : "Arbeitstag abschließen"} <Icon name="arrow" size={14} /></button>}
+                <Link href="/calendar" className="zeit-close-day">Urlaub, Krankheit oder freien Tag eintragen <Icon name="arrow" size={14} /></Link>
                 {message && <p role="status" className="zeit-feedback">{message}</p>}
                 {waiting.length > 0 && <p role="status" className="zeit-feedback">{waiting.length} Buchung(en) warten auf die Übertragung.</p>}
                 {refused.length > 0 && <div role="alert" className="zeit-feedback">

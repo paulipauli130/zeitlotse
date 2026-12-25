@@ -36,7 +36,7 @@ Zeitlotse ist eine persönliche, mobile-first Arbeitszeitverwaltung. Arbeitszeit
 |---|---|
 | Kommen-/Gehen-Buchungen, Live-Anzeige, Pausenerfassung und Tagesabschluss. | Tages-, Wochen- und Monatsauswertung, Gesamtsaldo und nachvollziehbare Korrekturen. |
 | **Abwesenheiten & Berufsschule** | **Sicherheit & Verfügbarkeit** |
-| Urlaub, Krankheit, Feiertage und Berufsschule mit passenden Zeitgutschriften. | Argon2id, E-Mail-Codes, TOTP, Passkeys (WebAuthn/FIDO2) und Offline-Warteschlange. |
+| Kalender für Urlaub, Krankheit, Feiertage, freie Tage und Berufsschule mit passenden Zeitgutschriften. | Argon2id, E-Mail-Codes, TOTP, Passkeys (WebAuthn/FIDO2) und Offline-Warteschlange. |
 
 ## Fachliche Grundsätze
 

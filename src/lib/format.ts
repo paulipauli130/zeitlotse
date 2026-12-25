@@ -13,3 +13,11 @@ export function formatCalendarDate(date: string): string {
 export function todayIn(timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
+
+/** Reads a duration typed as "8", "7:30" or "7,5"; null when it is not a duration of at most one day. */
+export function parseDuration(text: string): number | null {
+  const clock = /^(\d{1,2}):([0-5]\d)$/.exec(text.trim());
+  const decimal = /^\d{1,2}([.,]\d{1,2})?$/.exec(text.trim());
+  const minutes = clock ? Number(clock[1]) * 60 + Number(clock[2]) : decimal ? Math.round(Number(decimal[0].replace(",", ".")) * 60) : NaN;
+  return minutes <= 1440 ? minutes : null;
+}

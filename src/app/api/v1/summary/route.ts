@@ -1,58 +1,9 @@
-import { z } from "zod";
-import { pool } from "@/lib/auth";
-import { daysBetween } from "@/domain/time/calendar";
-import { calendarDateSchema } from "@/lib/date-validation";
-import { ApiError, readRoute } from "@/server/api";
-import { calculateDays } from "@/server/workdays";
+import { readRoute } from "@/server/api";
+import { loadSummary, parseReportRange } from "@/server/summary";
 
 export const runtime = "nodejs";
 
-const rangeSchema = z.object({ from: calendarDateSchema, to: calendarDateSchema }).refine((value) => value.to >= value.from);
-
 export const GET = readRoute("Auswertung konnte aufgrund eines Serverfehlers nicht geladen werden.", async ({ userId, query }) => {
-  const range = rangeSchema.safeParse({ from: query.get("from"), to: query.get("to") });
-  if (!range.success) throw new ApiError("Bitte einen gültigen Zeitraum mit from und to angeben.", 400);
-  const { from, to } = range.data;
-  if (daysBetween(from, to) > 365) throw new ApiError("Der Auswertungszeitraum darf höchstens 366 Kalendertage umfassen.", 400);
-
-  const [figures, stored, account] = await Promise.all([
-    calculateDays(pool, userId, from, to),
-    pool.query(
-      `SELECT w.local_date, w.target_minutes, w.actual_minutes, w.balance_minutes, w.status,
-         COALESCE((SELECT SUM(l.amount_minutes) FROM ledger_entries l WHERE l.user_id = w.user_id AND l.workday_id = w.id), 0)::int AS ledger_minutes
-       FROM workdays w WHERE w.user_id = $1 AND w.local_date BETWEEN $2::date AND $3::date`,
-      [userId, from, to],
-    ),
-    pool.query(
-      `SELECT (now() AT TIME ZONE u.timezone)::date AS today,
-         LEAST((u.created_at AT TIME ZONE u.timezone)::date, (SELECT MIN(local_date) FROM workdays WHERE user_id = u.id)) AS first_day,
-         (SELECT COALESCE(SUM(amount_minutes), 0)::int FROM ledger_entries WHERE user_id = u.id) AS balance
-       FROM app_users u WHERE u.id = $1`,
-      [userId],
-    ),
-  ]);
-  const { today, first_day: firstDay, balance } = account.rows[0];
-  const byDate = new Map(stored.rows.map((row) => [row.local_date as string, row]));
-
-  const days = figures.flatMap((day) => {
-    const row = byDate.get(day.localDate);
-    if (row?.status === "closed") {
-      return [{ local_date: day.localDate, status: "closed", targetMinutes: row.target_minutes, actualMinutes: row.actual_minutes, balanceMinutes: row.balance_minutes, ledgerMinutes: row.ledger_minutes }];
-    }
-    const recorded = day.hasWork || day.hasCredit || day.hasOpenEntry;
-    // Past working days without any booking still owe their target, so they must be visible.
-    const missing = day.localDate >= firstDay && day.localDate <= today && (day.targetMinutes ?? 0) > 0;
-    if (!recorded && !missing) return [];
-    const actualMinutes = day.workedMinutes + day.creditMinutes;
-    return [{
-      local_date: day.localDate, status: recorded ? "open" : "missing", targetMinutes: day.targetMinutes, actualMinutes,
-      balanceMinutes: day.targetMinutes === null ? null : actualMinutes - day.targetMinutes, ledgerMinutes: row?.ledger_minutes ?? 0,
-    }];
-  });
-  const totals = days.reduce((sum, day) => ({
-    targetMinutes: sum.targetMinutes + (day.targetMinutes ?? 0),
-    actualMinutes: sum.actualMinutes + day.actualMinutes,
-    balanceMinutes: sum.balanceMinutes + day.ledgerMinutes,
-  }), { targetMinutes: 0, actualMinutes: 0, balanceMinutes: 0 });
-  return { from, to, today, days, totals, lifetimeBalanceMinutes: balance };
+  const { from, to } = parseReportRange(query);
+  return loadSummary(userId, from, to);
 });

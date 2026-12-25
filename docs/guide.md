@@ -24,13 +24,14 @@ Dieser Guide beschreibt die Bedienung und die vorhandenen Funktionen von Zeitlot
 
 ## Funktionen und Bedienung
 
-Nach der Anmeldung öffnet sich die **Übersicht**. Die Hauptnavigation enthält vier Bereiche:
+Nach der Anmeldung öffnet sich die **Übersicht**. Die Hauptnavigation enthält fünf Bereiche:
 
 | Bereich | Zweck |
 |---|---|
 | Übersicht | Aktueller Arbeitstag, Stempeluhr, Live-Zeit, Gleitzeitsaldo und letzte Buchungen |
-| Auswertungen | Tagesjournal, Zeitraumsauswertung, CSV-Export, Tagesabschluss und Gleitzeitkorrekturen |
-| Einstellungen | Zeitzone, Arbeitszeitmodelle, manuelle Buchungen, Abwesenheiten, Berufsschule, Darstellung und Datenexport |
+| Kalender | Urlaub, Krankheit, Feiertage, freie Tage, Gleittage und Berufsschule eintragen, ändern und löschen |
+| Auswertungen | Tagesjournal, Zeitraumsauswertung, PDF- und CSV-Export, Tagesabschluss und Gleitzeitkorrekturen |
+| Einstellungen | Zeitzone, Arbeitszeitmodelle, manuelle Buchungen, Angaben für den Arbeitszeitnachweis, Darstellung und Datenexport |
 | Sicherheit | Passkeys, Authenticator-App (TOTP), E-Mail-Einmalcodes und Recovery-Codes |
 
 Die Oberfläche ist responsiv gestaltet. Auf schmalen Bildschirmen wird die Navigation als mobile Navigation dargestellt.
@@ -123,37 +124,44 @@ Das Ende muss nach dem Beginn liegen und darf nicht in der Zukunft liegen. Eine 
 
 Manuelle Nachträge sind nur für noch offene Arbeitstage möglich. Für bereits abgeschlossene Tage gibt es stattdessen die Gleitzeitkorrektur im Journal.
 
-## Abwesenheiten
+## Kalender
 
-Unter **Einstellungen → Abwesenheiten** kannst du einen Zeitraum folgender Art erfassen:
+Unter **Kalender** trägst du alles ein, was kein normaler Arbeitstag ist:
 
-- Urlaub
-- Krankheit
-- Feiertag
+| Art | Wirkung auf das Gleitzeitkonto |
+|---|---|
+| Urlaub, Krankheit, Feiertag | Die Sollzeit des Tages wird gutgeschrieben |
+| Freier Tag | Bezahlt frei, zum Beispiel Sonderurlaub: Die Sollzeit wird gutgeschrieben |
+| Gleittag | Keine Gutschrift: Die Sollzeit wird vom Gleitzeitkonto abgezogen |
+| Berufsschule | Die eingetragenen Stunden werden gutgeschrieben |
 
-Wähle Beginn und Ende des Zeitraums. Der Zeitraum darf sich nicht mit einer anderen bestätigten Abwesenheit oder einem Berufsschultag überschneiden.
+### Eintragen
 
-Bei der Berechnung wird eine bestätigte Abwesenheit grundsätzlich mit der Sollzeit des jeweiligen Tages gutgeschrieben. An Tagen ohne Sollzeit entsteht dadurch keine zusätzliche Zeitgutschrift. Eine Abwesenheit kann bearbeitet werden, solange keiner der betroffenen Tage bereits abgeschlossen ist. Das Löschen öffnet abgeschlossene Tage wieder.
+1. Tippe im Kalender auf einen Tag. Für mehrere Tage tippst du danach auf den letzten Tag. Alternativ füllst du **Von** und **Bis** aus.
+2. Wähle die Art und bei Bedarf eine Bezeichnung.
+3. Tippe auf **… eintragen**. Daneben steht, wie viele Arbeitstage der Eintrag umfasst.
 
-## Berufsschule
+Bereits belegte oder abgeschlossene Tage innerhalb des Zeitraums bleiben unverändert und werden nach dem Speichern genannt. Ein Feiertag mitten im Urlaub zählt deshalb nicht als Urlaubstag. An Tagen ohne Sollzeit entsteht keine Gutschrift. Ein Eintrag darf höchstens 367 Kalendertage umfassen.
 
-Unter **Einstellungen → Berufsschule** kannst du einzelne Schultage eintragen.
+### Ändern und löschen
+
+Tippe auf einen belegten Tag oder nutze die Liste unter dem Kalender. Bearbeiten ist möglich, solange keiner der betroffenen Tage abgeschlossen ist. Löschen öffnet abgeschlossene Tage wieder.
+
+**Dein Jahr** zählt die Tage je Art. Gezählt werden Tage mit Sollzeit, ohne Arbeitszeitmodell Montag bis Freitag.
+
+### Berufsschule
+
+Die Gutschrift gibst du in Stunden an, zum Beispiel `8:00`, `7:30` oder `7,5`. Voreingestellt sind 8 Stunden. Bei einem längeren Zeitraum kreuzt du die Wochentage an, an denen Unterricht ist. Zusatzunterricht erhöht die Gutschrift nicht automatisch.
 
 | Status | Bedeutung |
 |---|---|
-| Geplant | Der Schultag ist vorgesehen und wird bei der Tagesberechnung berücksichtigt |
-| Besucht | Der Schultag hat stattgefunden |
-| Ausgefallen | Keine Zeitgutschrift |
+| Geplant | Der Schultag liegt in der Zukunft und wird bei der Tagesberechnung berücksichtigt |
+| Besucht | Voreinstellung für heutige und vergangene Tage |
+| Ausgefallen | Keine Zeitgutschrift; über **Bearbeiten** einstellbar |
 
-Die Gutschrift wird in Minuten angegeben. Standardmäßig sind 480 Minuten (8 Stunden) vorbelegt. Du kannst einen anderen Wert für den einzelnen Tag eintragen. Zusatzunterricht erhöht die Standardgutschrift nicht automatisch; passe die Gutschrift nur dann manuell an, wenn dein tatsächliches Arbeitszeitmodell dies vorsieht.
+### Feiertage und Vorlagen
 
-### Wiederkehrende Berufsschulvorlagen
-
-Für regelmäßige Schultage kannst du eine Vorlage mit Wochentag, Gültigkeitsbeginn, optionalem Gültigkeitsende und Gutschrift speichern.
-
-Anschließend wählst du einen Zeitraum und klickst auf **Vorlagen in einzelne Tage umwandeln**. Zeitlotse erzeugt daraus geplante Schultage, soweit eine passende Vorlage gilt. Bereits vorhandene Einträge werden nicht überschrieben. Tage mit bestätigter Abwesenheit werden ausgelassen. Die Generierung ist auf höchstens 367 Kalendertage pro Vorgang begrenzt.
-
-Ein Schultag kann später auf **Besucht** oder **Ausgefallen** gesetzt werden. An einem abgeschlossenen Arbeitstag ist das nicht mehr möglich; das Löschen des Schultags öffnet den Tag wieder.
+Unter dem Kalender kannst du die gesetzlichen Feiertage deines Bundeslands für ein Jahr übernehmen und wiederkehrende Berufsschultage als Vorlage speichern. Einzelheiten stehen in der [Verwaltung von Arbeitszeitmodellen, Berufsschule und Feiertagen](settings-management.md).
 
 ## Auswertungen und Korrekturen
 
@@ -164,7 +172,15 @@ Ein Schultag kann später auf **Besucht** oder **Ausgefallen** gesetzt werden. A
 - Der Auswertungszeitraum darf höchstens 366 Kalendertage umfassen.
 - Vergangene Arbeitstage ohne jede Erfassung erscheinen als **Ohne Buchung**. Sie belasten das Gleitzeitkonto erst, wenn du sie abschließt.
 - Offene Tage zeigen den bisher erfassten Stand, der Tagessaldo wird erst mit dem Abschluss gebucht.
+- **Dieser Monat** und **Letzter Monat** setzen den Zeitraum mit einem Klick.
+- Über **PDF zum Ausdrucken** lädst du einen Arbeitszeitnachweis im Format A4 herunter, siehe unten.
 - Über **CSV exportieren** lädst du die angezeigten Tagesdaten herunter. Der Tagessaldo enthält auch spätere Korrekturen.
+
+### Arbeitszeitnachweis als PDF
+
+Das PDF enthält für den angezeigten Zeitraum jeden Kalendertag mit Kommen, Gehen, Pause, Ist, Soll, Saldo und Bemerkung, dazu die Summen und den Stand des Gleitzeitkontos. Der linke Rand ist breit genug zum Lochen und Abheften. Bei längeren Zeiträumen beginnt jeder Monat auf einer neuen Seite.
+
+Im Kopf stehen dein Name, der Arbeitgeber, die Personalnummer und die Zeitausweisnummer. Die letzten drei trägst du unter **Einstellungen → Angaben für den Arbeitszeitnachweis** ein; alle sind freiwillig. Noch nicht abgeschlossene Tage sind gekennzeichnet, ihre Werte sind vorläufig. Buchungen über Mitternacht werden auf beide Tage aufgeteilt und enden am ersten Tag um 24:00.
 
 ### Tagesabschluss aus dem Journal
 
@@ -206,7 +222,7 @@ Die Auswahl wird lokal in diesem Browser gespeichert. Sie ist geräte- bzw. brow
 
 ### Datenexport
 
-Unter **Einstellungen → Datenschutz und Datenexport** kannst du **Meine Daten exportieren (JSON)** aufrufen. Der Export enthält die deinem Konto zugeordneten Profildaten, Arbeitszeitmodelle, Arbeitstage, Zeitbuchungen, Abwesenheiten, Berufsschulvorlagen und -tage, Journalbuchungen sowie Audit-Ereignisse.
+Unter **Einstellungen → Datenschutz und Datenexport** kannst du **Meine Daten exportieren (JSON)** aufrufen. Der Export enthält die deinem Konto zugeordneten Profildaten einschließlich Arbeitgeber, Personal- und Zeitausweisnummer, Arbeitszeitmodelle, Arbeitstage, Zeitbuchungen, Abwesenheiten, Berufsschulvorlagen und -tage, Journalbuchungen sowie Audit-Ereignisse.
 
 Der Export ist ein Datenabzug und keine vollständige Server-Sicherung. Für eine vollständige Kontolöschung muss derzeit der Serverbetreiber kontaktiert werden; eine selbstständige Kontolöschung ist noch nicht implementiert.
 

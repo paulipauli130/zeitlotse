@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Project guidance lives in CLAUDE.md; keep "next dev" from writing its own AGENTS.md.
   agentRules: false,
+  // pdfmake reads its fonts from its own package folder at run time.
+  serverExternalPackages: ["pdfmake"],
+  outputFileTracingIncludes: { "/api/v1/summary/pdf": ["./node_modules/pdfmake/fonts/**/*"] },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
