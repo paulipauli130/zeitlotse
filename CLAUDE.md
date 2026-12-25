@@ -30,7 +30,7 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 - Schemaänderung: neue nummerierte Datei in `database/migrations/`. Bestehende nie ändern, der Runner prüft Checksummen.
 - Geänderte Laufzeit-Pakete: `node scripts/third-party-notices.mjs` ausführen.
 - Bei geändertem Verhalten Tests, passende Doku und `llms.txt` mitziehen.
-- Es gibt nur zwei Branches: `main` und `dev`. Immer auf `dev` entwickeln, keine weiteren Branches anlegen. Nach `main` erst übernehmen, wenn alles geprüft ist und der Nutzer zustimmt.
+- Es gibt nur zwei Branches: `main` und `dev`. Immer auf `dev` entwickeln, keine weiteren Branches anlegen, auch nicht durch Dependabot-Versions-Updates. Nach `main` erst übernehmen, wenn alles geprüft ist und der Nutzer zustimmt.
 
 ## Token sparen
 
