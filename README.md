@@ -34,9 +34,9 @@ Zeitlotse ist eine persönliche, mobile-first Arbeitszeitverwaltung. Arbeitszeit
 
 | <img src="public/favicon.svg" width="22" alt=""> Arbeitszeit | Gleitzeitkonto |
 |---|---|
-| Kommen-/Gehen-Buchungen, Live-Anzeige, Pausenerfassung und Tagesabschluss. | Tages-, Wochen- und Monatsauswertung, Gesamtsaldo und nachvollziehbare Korrekturen. |
+| Kommen-/Gehen-Buchungen, Live-Anzeige, Pausenerfassung, Feierabend-Anzeige und Tagesabschluss. | Tages-, Wochen- und Monatsauswertung, Gesamtsaldo und nachvollziehbare Korrekturen. |
 | **Abwesenheiten & Berufsschule** | **Sicherheit & Verfügbarkeit** |
-| Kalender für Urlaub, Krankheit, Feiertage, freie Tage und Berufsschule mit passenden Zeitgutschriften. | Argon2id, E-Mail-Codes, TOTP, Passkeys (WebAuthn/FIDO2) und Offline-Warteschlange. |
+| Kalender für Urlaub, Krankheit, Feiertage, freie Tage und Berufsschule mit passenden Zeitgutschriften und Resturlaub. | Argon2id, E-Mail-Codes, TOTP, Passkeys (WebAuthn/FIDO2) und Offline-Warteschlange. |
 
 ## Fachliche Grundsätze
 

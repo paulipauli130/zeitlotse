@@ -50,10 +50,14 @@ Protokolliert relevante Änderungen mit Akteur, Aktion, Objekt, Zeitpunkt und Ä
 - Kalendereinträge über mehrere Tage lassen belegte und abgeschlossene Tage aus. Der Zeitraum wird dafür in Teilzeiträume zerlegt.
 - Wird ein Tag aus einer mehrtägigen Abwesenheit gelöscht, bleibt der übrige Zeitraum erhalten.
 - Vergangene Tage mit Sollzeit, aber ohne Erfassung, werden ausgewiesen und erst durch den Abschluss gebucht.
+- Ein halber Urlaubstag (`absences.half_day`) gilt nur für einen einzelnen Tag und schreibt die halbe Sollzeit gut, bei ungeraden Minuten aufgerundet.
+- Urlaubsanspruch (`vacation_entitlements`): Ohne eigene Zeile gelten die Tage des letzten Jahres davor. Ist `carried_days` leer, ist der Übertrag der Rest des Vorjahrs, der auch negativ sein kann. Gezählt werden bestätigte Urlaubstage mit Sollzeit.
+- Hinweise zum Arbeitszeitgesetz (`src/domain/workday/labour-law.ts`) werden nur angezeigt und nie gespeichert. Sie prüfen Schichten statt Kalendertage: Eine Unterbrechung unter drei Stunden oder am selben Kalendertag gehört zur Schicht.
+- Notizen (`day_notes`) ändern keine Berechnung und sind deshalb auch an abgeschlossenen Tagen möglich.
 - `app_users.time_format` bestimmt nur die Darstellung von Dauern (`clock` oder `decimal`). Gespeichert und gerechnet wird immer in Minuten.
 - Der Einrichtungsassistent (`POST /api/v1/onboarding`) speichert alle Angaben in einer Transaktion und ist über seinen Idempotency Key wiederholbar. Den Startsaldo bucht er nur, solange das Gleitzeitkonto leer ist. `app_users.onboarded_at` merkt sich, dass er abgeschlossen oder übersprungen wurde.
 - Tagesabschluss muss transaktional und idempotent sein.
 - Wiederholte Requests (Doppeltippen oder Offline-Synchronisation) dürfen keine doppelten Einträge oder Ledger-Buchungen erzeugen.
 
 ## Vor Produktivsetzung zu spezifizieren
-Konkrete Pausenregel(n), Rundung, Schicht-/Nachtarbeitszuordnung, Feiertage je Bundesland, halbe Urlaubstage, untertägige Krankheit, mehrtägige Intervalle, Zeitzonenwechsel, Export und Aufbewahrung.
+Konkrete Pausenregel(n), Rundung, Schicht-/Nachtarbeitszuordnung, Feiertage je Bundesland, untertägige Krankheit, mehrtägige Intervalle, Zeitzonenwechsel, Export und Aufbewahrung.

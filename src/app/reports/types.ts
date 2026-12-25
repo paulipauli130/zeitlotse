@@ -1,3 +1,5 @@
+import type { LabourHint } from "@/domain/workday/labour-law";
+
 export type Day = {
   local_date: string;
   /** "missing" marks a past working day without any booking. */
@@ -9,6 +11,7 @@ export type Day = {
   actualMinutes: number;
   balanceMinutes: number | null;
   ledgerMinutes: number;
+  note: string | null;
 };
 
 export type Summary = {
@@ -18,4 +21,6 @@ export type Summary = {
   days: Day[];
   totals: { targetMinutes: number; actualMinutes: number; balanceMinutes: number };
   lifetimeBalanceMinutes: number;
+  /** Never part of the printed time sheet, which may go to the employer. */
+  hints: LabourHint[];
 };

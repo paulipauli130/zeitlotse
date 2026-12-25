@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { accountCode } from "@/lib/account-code";
 import { pool } from "@/lib/auth";
+import { lockAdminChanges } from "@/server/admin";
 import { adminReadRoute, adminWriteRoute } from "@/server/admin-api";
 import { ApiError, audit, withTransaction } from "@/server/api";
 
@@ -26,11 +27,10 @@ const schema = z.object({
 });
 
 export const POST = adminWriteRoute({ schema, invalid: "Ungültige Aktion.", failed: "Konto konnte nicht geändert werden." }, async ({ userId: adminId, value: { userId, action } }) => {
-  // Because nobody can act on their own account, at least one working administrator always remains.
+  // Because nobody can act on their own account here, at least one working administrator always remains.
   if (userId === adminId) throw new ApiError("Dein eigenes Konto kannst du hier nicht ändern.");
   return withTransaction(async (client) => {
-    // One administrator at a time, so that two of them cannot remove each other.
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('zeitlotse.admin_users'))");
+    await lockAdminChanges(client);
     const rows = (await client.query("SELECT id, role, locked_at FROM app_users WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE", [[adminId, userId]])).rows;
     const admin = rows.find((row) => row.id === adminId);
     if (admin?.role !== "admin" || admin.locked_at) throw new ApiError("Admin-Berechtigung erforderlich.", 403);

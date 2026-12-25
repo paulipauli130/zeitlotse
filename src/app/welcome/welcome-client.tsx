@@ -59,6 +59,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   const [balance, setBalance] = useState("0:00");
   const [minus, setMinus] = useState(false);
   const [details, setDetails] = useState({ employer: account.employer ?? "", personnelNumber: account.personnelNumber ?? "", timeCardNumber: account.timeCardNumber ?? "" });
+  const [minorUntil, setMinorUntil] = useState("");
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [deviceZone, setDeviceZone] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,7 +113,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   }
   const skip = () => send({ startsOn: today }, () => router.push("/"));
   const finish = () => send({
-    profile: { ...details, timeFormat, ...(timezone === account.timezone ? {} : { timezone }), ...(state ? { federalState: state } : {}) },
+    profile: { ...details, timeFormat, ...(timezone === account.timezone ? {} : { timezone }), ...(state ? { federalState: state } : {}), ...(apprentice && minorUntil ? { minorUntil } : {}) },
     ...(account.hasSchedule ? {} : { schedule: { name: "Arbeitszeitmodell", validFrom: startsOn, ...Object.fromEntries(dayKeys.map((key, index) => [key, minutes[index]])) } }),
     holidays,
     ...(school ? { school: { weekdays: schoolDays, creditMinutes, endsOn: schoolEnd } } : {}),
@@ -222,6 +223,8 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
                 </div>
                 {apprentice && (
                   <>
+                    <div className="mt-4 grid"><Field label="Nur unter 18: dein 18. Geburtstag (optional)" type="date" value={minorUntil} onChange={(event) => setMinorUntil(event.target.value)} /></div>
+                    <Hint>Bis dahin weist dich Zeitlotse auf die strengeren Arbeitszeitregeln für Jugendliche hin.</Hint>
                     <h2 className="mt-5 font-bold">Berufsschule</h2>
                     <Hint>Gehst du an festen Wochentagen zur Berufsschule?</Hint>
                     <div className="mt-4 grid gap-2 sm:grid-cols-2">

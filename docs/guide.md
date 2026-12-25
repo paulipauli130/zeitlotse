@@ -95,10 +95,15 @@ Das Dashboard zeigt:
 - **Arbeitszeit heute:** bereits geleistete Arbeitszeit des laufenden Arbeitseintrags, abzüglich erfasster Pausen.
 - **Gleitzeitkonto:** den fortlaufenden Saldo aus dem Gleitzeitjournal.
 - **Monat bisher:** Ist-Zeit und Soll-Zeit des laufenden Monats sowie den prozentualen Fortschritt.
-- **Dein Arbeitstag:** aktueller Zustand – nicht eingestempelt, Arbeitszeit läuft oder Pause läuft.
+- **Dein Arbeitstag:** aktueller Zustand – nicht eingestempelt, Arbeitszeit läuft oder Pause läuft. Während der Arbeit steht dort, um wie viel Uhr du dein Tagessoll erreichst. Spätere Pausen verschieben die Uhrzeit.
+- **Notiz zum Tag:** zum Beispiel Homeoffice oder Dienstreise, siehe [Auswertungen](#notiz-zum-tag).
 - **Letzte Buchungen:** die letzten Arbeits- und Pausenintervalle.
 
 Die Anzeige wird regelmäßig aktualisiert. Der Dashboard-Status zeigt außerdem, ob der Browser online oder offline ist.
+
+### Schnell stempeln mit QR-Code oder NFC
+
+Unter **Einstellungen → Schnell stempeln** erzeugst du einen QR-Code zum Ausdrucken oder kopierst den Link für einen NFC-Aufkleber. Er öffnet die Übersicht direkt bei **Kommen** und **Gehen**. Gebucht wird erst, wenn du auf den Knopf tippst. Der Link ist für alle Konten gleich und enthält keine persönlichen Daten. Auf dem iPhone öffnet er sich in Safari, nicht in der App auf dem Home-Bildschirm; dort meldest du dich einmal an.
 
 ### Kommen, Gehen und Pausen
 
@@ -180,6 +185,14 @@ Unter **Kalender** trägst du alles ein, was kein normaler Arbeitstag ist:
 
 Bereits belegte oder abgeschlossene Tage innerhalb des Zeitraums bleiben unverändert und werden nach dem Speichern genannt. Ein Feiertag mitten im Urlaub zählt deshalb nicht als Urlaubstag. An Tagen ohne Sollzeit entsteht keine Gutschrift. Ein Eintrag darf höchstens 367 Kalendertage umfassen.
 
+### Halber Urlaubstag
+
+Bei einem einzelnen Urlaubstag wählst du **Nur ein halber Tag**. Die halbe Sollzeit wird gutgeschrieben, die andere Hälfte arbeitest du. Der Tag zählt überall als 0,5 Urlaubstage.
+
+### Resturlaub
+
+Unter **Dein Urlaub** trägst du deinen Jahresanspruch ein und siehst Anspruch, Übertrag, genommene, geplante und übrige Tage. Der Anspruch gilt auch für die Folgejahre, bis du ihn änderst. Der Rest des Vorjahrs wird automatisch übernommen, wenn dort ein Anspruch bekannt ist; sonst trägst du den Übertrag selbst ein. Ob Resturlaub verfällt, prüft Zeitlotse nicht. Gezählt werden nur Tage mit Sollzeit.
+
 ### Ändern und löschen
 
 Tippe auf einen belegten Tag oder nutze die Liste unter dem Kalender. Bearbeiten ist möglich, solange keiner der betroffenen Tage abgeschlossen ist. Löschen öffnet abgeschlossene Tage wieder.
@@ -229,6 +242,23 @@ Unter dem Kalender kannst du die gesetzlichen Feiertage deines Bundeslands für 
 - Über **PDF zum Ausdrucken** lädst du einen Arbeitszeitnachweis im Format A4 herunter, siehe unten.
 - Über **CSV exportieren** lädst du die angezeigten Tagesdaten herunter. Der Tagessaldo enthält auch spätere Korrekturen.
 
+### Notiz zum Tag
+
+Über **Notiz** in der Tabelle schreibst du bis zu 200 Zeichen zu einem Tag, auch wenn er abgeschlossen ist. Für heute geht das auch auf der Übersicht. Notizen stehen im PDF in der Spalte Bemerkung und in der CSV-Datei. Ein leeres Feld löscht die Notiz.
+
+### Hinweise zum Arbeitszeitgesetz
+
+Zeitlotse weist auf der Übersicht und in den Auswertungen auf mögliche Verstöße hin:
+
+| Regel | Ab 18 | Unter 18 |
+|---|---|---|
+| Pause | 30 Minuten bei mehr als 6 Stunden, 45 Minuten bei mehr als 9 Stunden | 30 Minuten bei mehr als 4,5 Stunden, 60 Minuten bei mehr als 6 Stunden |
+| Am Stück ohne Pause | höchstens 6 Stunden | höchstens 4,5 Stunden |
+| Arbeitszeit am Tag | höchstens 10 Stunden | höchstens 8 Stunden |
+| Ruhezeit bis zum nächsten Arbeitsbeginn | 11 Stunden | 12 Stunden |
+
+Als Pause zählen Unterbrechungen ab 15 Minuten, auch Ausstempeln. Nachtschichten werden als Ganzes betrachtet. Die Hinweise sind unverbindlich: Es wird nichts abgezogen, und im PDF stehen sie nicht. Nicht geprüft werden Ausnahmen aus Tarifverträgen, der Ausgleich auf durchschnittlich 8 Stunden, Wochengrenzen, Nacht-, Sonn- und Feiertagsarbeit sowie Berufsschulzeiten. Unter **Einstellungen → Hinweise zum Arbeitszeitgesetz** schaltest du sie ab oder trägst für die Regeln unter 18 deinen 18. Geburtstag ein.
+
 ### Arbeitszeitnachweis als PDF
 
 Das PDF enthält für den angezeigten Zeitraum jeden Kalendertag mit Kommen, Gehen, Pause, Ist, Soll, Saldo und Bemerkung, dazu die Summen und den Stand des Gleitzeitkontos. Der linke Rand ist breit genug zum Lochen und Abheften. Bei längeren Zeiträumen beginnt jeder Monat auf einer neuen Seite.
@@ -266,7 +296,7 @@ Laufende Intervalle werden auf dem Dashboard live dargestellt. Sie werden erst b
 
 ### Benachrichtigungen
 
-Unter **Einstellungen → Benachrichtigungen** schaltest du Hinweise einzeln ein: für Tage ohne Erfassung, eine sehr lange laufende Arbeitszeit, Grenzwerte beim Gleitzeitkonto und jeden Tagesabschluss. Anfangs ist alles aus. Sie kommen per E-Mail und als Push-Nachricht auf jedes Gerät, auf dem du Push einschaltest. Auf dem iPhone geht das nur in der App auf dem Home-Bildschirm. Die Nachrichten enthalten keine Zeiten oder Salden. [Mehr dazu](notifications.md)
+Unter **Einstellungen → Benachrichtigungen** schaltest du Hinweise einzeln ein: für Tage ohne Erfassung, eine sehr lange laufende Arbeitszeit, Grenzwerte beim Gleitzeitkonto, das erreichte Tagessoll (Feierabend) und jeden Tagesabschluss. Anfangs ist alles aus. Sie kommen per E-Mail und als Push-Nachricht auf jedes Gerät, auf dem du Push einschaltest. Auf dem iPhone geht das nur in der App auf dem Home-Bildschirm. Die Nachrichten enthalten keine Zeiten oder Salden. [Mehr dazu](notifications.md)
 
 ### Darstellung
 
@@ -283,9 +313,13 @@ Unter **Einstellungen → Stundenanzeige** wählst du jederzeit zwischen **Norma
 
 ### Datenexport
 
-Unter **Einstellungen → Datenschutz und Datenexport** kannst du **Meine Daten exportieren (JSON)** aufrufen. Der Export enthält die deinem Konto zugeordneten Profildaten einschließlich Arbeitgeber, Personal- und Zeitausweisnummer, Arbeitszeitmodelle, Arbeitstage, Zeitbuchungen, Abwesenheiten, Berufsschulvorlagen und -tage, Journalbuchungen sowie Audit-Ereignisse.
+Unter **Einstellungen → Datenschutz und Datenexport** kannst du **Meine Daten exportieren (JSON)** aufrufen. Der Export enthält die deinem Konto zugeordneten Profildaten einschließlich Arbeitgeber, Personal- und Zeitausweisnummer, Arbeitszeitmodelle, Arbeitstage, Zeitbuchungen, Abwesenheiten, Berufsschulvorlagen und -tage, Journalbuchungen, Urlaubsansprüche, Notizen sowie Audit-Ereignisse.
 
-Der Export ist ein Datenabzug und keine vollständige Server-Sicherung. Für eine vollständige Kontolöschung nennst du dem Serverbetreiber deine Kontokennung aus **Einstellungen → Profil und Zeitzone**.
+Der Export ist ein Datenabzug und keine vollständige Server-Sicherung.
+
+### Konto löschen
+
+Ganz unten in den Einstellungen löschst du dein Konto mit deinem Passwort. Alle Daten sind sofort und endgültig weg, lade vorher Export und Nachweise herunter. Der einzige Administrator muss zuerst ein anderes Konto zum Administrator machen. In Backups des Betreibers bleiben die Daten, bis diese gelöscht werden.
 
 ### Software aktualisieren
 
@@ -452,7 +486,6 @@ Prüfe, ob die richtige `BACKUP_ENCRYPTION_PASSPHRASE` aus der gesicherten `.env
 
 ## Bekannte Grenzen und nicht implementierte Funktionen
 
-- Es gibt derzeit keine selbstständige Kontolöschung in der Benutzeroberfläche.
 - iCal-Links werden nicht automatisch abgeglichen, und Zeitlotse stellt selbst keinen iCal-Kalender bereit.
 - Nach dem Tagesabschluss sind neue Buchungen und Änderungen gesperrt. Möglich sind dann eine Journal-Korrektur oder das Löschen eines Eintrags, das den Tag wieder öffnet.
 - Offline werden Zeitaktionen gepuffert, nicht sämtliche Bereiche der Anwendung.

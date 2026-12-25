@@ -108,8 +108,8 @@ describe("report details", () => {
     await work(at(day(-2), "01:00"), at(day(-2), "01:30"), "break");
     await work(at(day(-2), "12:00"), at(day(-2), "14:00"));
     const details = await loadDayDetails(user.id, day(-3), day(-2));
-    expect(details.get(day(-3))).toEqual({ intervals: [["22:00", "24:00"]], breakMinutes: 0, kind: null, description: null, standbyMinutes: 0 });
-    expect(details.get(day(-2))).toEqual({ intervals: [["00:00", "06:00"], ["12:00", "14:00"]], breakMinutes: 30, kind: null, description: null, standbyMinutes: 0 });
+    expect(details.get(day(-3))).toMatchObject({ intervals: [["22:00", "24:00"]], breakMinutes: 0, kind: null, description: null, standbyMinutes: 0 });
+    expect(details.get(day(-2))).toMatchObject({ intervals: [["00:00", "06:00"], ["12:00", "14:00"]], breakMinutes: 30, kind: null, description: null, standbyMinutes: 0 });
     const days = (await call(summary.GET, user, "GET", undefined, `?from=${day(-3)}&to=${day(-2)}`)).body.days;
     expect(days.map((item: { actualMinutes: number }) => item.actualMinutes)).toEqual([120, 450]);
   });

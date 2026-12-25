@@ -220,6 +220,18 @@ Das Skript prüft die Compose-Konfiguration und die Erreichbarkeit von PostgreSQ
 bash scripts/backup.sh /sicherer/pfad/zeitlotse.dump.gpg
 ```
 
+### Automatisch jede Nacht
+
+```bash
+sudo bash scripts/enable-auto-backup.sh
+```
+
+Das Skript erstellt sofort ein Backup und richtet danach einen systemd-Timer für etwa 3:15 Uhr ein. War der Server aus, wird das Backup nachgeholt. Backups in `backups/`, die älter als 90 Tage sind, werden nach jedem erfolgreichen neuen Backup gelöscht, auch von Hand und vor Updates erstellte. Eine andere Frist trägst du in `.env` ein, zum Beispiel `BACKUP_KEEP_DAYS=30`. Dateien in anderen Ordnern bleiben unberührt.
+
+Unter **Administration → Version und Updates** steht das letzte Backup. Fehlt es länger als 36 Stunden, erscheint dort eine Warnung. Die Ursache zeigt `journalctl -u zeitlotse-backup`. Abschalten: `sudo bash scripts/enable-auto-backup.sh --disable`.
+
+### Kopien außerhalb des Servers
+
 Backups zusätzlich außerhalb des Servers aufbewahren (beispielsweise verschlüsselt auf einem anderen System). Ein Backup auf derselben Festplatte schützt nicht vor dem Ausfall des Servers oder Datenträgers. Die `.env`-Datei separat und sicher sichern; sie enthält die zur Datenbank passenden Zugangsdaten und den Anwendungsschlüssel. `backups/` ist in Git ignoriert.
 
 ## 10. Datenbank wiederherstellen
@@ -546,7 +558,7 @@ Jede Person verwendet ein eigenes Konto mit eigener E-Mail-Adresse und eigenem P
 
 ### Konto löschen
 
-Es gibt keine Löschfunktion in der Oberfläche. Der Betreiber entfernt ein Konto mit allen zugehörigen Daten unwiderruflich über die Datenbank. Vorher ein Backup erstellen und die Adresse genau prüfen:
+Jede Person löscht ihr Konto selbst unter **Einstellungen → Konto löschen**, Administratoren löschen andere Konten in der Nutzerverwaltung. Ist beides nicht möglich, entfernt der Betreiber ein Konto mit allen zugehörigen Daten unwiderruflich über die Datenbank. Vorher ein Backup erstellen und die Adresse genau prüfen:
 
 ```bash
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM app_users WHERE email = '"'"'person@example.de'"'"' RETURNING email"'

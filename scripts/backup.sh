@@ -2,6 +2,9 @@
 set -Eeuo pipefail
 APP_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$APP_DIR"
+# --prune: afterwards delete backups in the backup folder that are older than BACKUP_KEEP_DAYS.
+PRUNE=0
+if [[ "${1:-}" == "--prune" ]]; then PRUNE=1; shift; fi
 command -v docker >/dev/null 2>&1 || { echo "Docker ist nicht installiert." >&2; exit 1; }
 command -v gpg >/dev/null 2>&1 || { echo "GnuPG fehlt. Installiere gpg auf dem Server." >&2; exit 1; }
 docker compose config --quiet
@@ -9,6 +12,9 @@ docker compose exec -T db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB
 if [[ -z "${BACKUP_ENCRYPTION_PASSPHRASE:-}" && -f .env ]]; then
   BACKUP_ENCRYPTION_PASSPHRASE="$(sed -n 's/^BACKUP_ENCRYPTION_PASSPHRASE=//p' .env | tail -n 1)"
 fi
+if [[ -z "${BACKUP_KEEP_DAYS:-}" && -f .env ]]; then BACKUP_KEEP_DAYS="$(sed -n 's/^BACKUP_KEEP_DAYS=//p' .env | tail -n 1)"; fi
+BACKUP_KEEP_DAYS="${BACKUP_KEEP_DAYS:-90}"
+[[ "$BACKUP_KEEP_DAYS" =~ ^[1-9][0-9]{0,3}$ ]] || { echo "BACKUP_KEEP_DAYS muss eine ganze Zahl von 1 bis 9999 sein." >&2; exit 1; }
 [[ -n "${BACKUP_ENCRYPTION_PASSPHRASE:-}" ]] || { echo "BACKUP_ENCRYPTION_PASSPHRASE fehlt in .env." >&2; exit 1; }
 BACKUP_DIR="${BACKUP_DIR:-$APP_DIR/backups}"
 mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
@@ -28,4 +34,10 @@ gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --ciphe
 [[ -s "$TMP_ENCRYPTED" ]] || { echo "Verschlüsseltes Backup ist leer." >&2; exit 1; }
 mv "$TMP_ENCRYPTED" "$BACKUP_FILE"; chmod 600 "$BACKUP_FILE"; rm -f "$TMP_FILE"; trap - EXIT
 echo "Verschlüsseltes Backup erfolgreich: $BACKUP_FILE"
+# The administration page shows the time of this file. Without the right to write there it stays as it is.
+touch update-bridge/status/backup 2>/dev/null || true
+if [[ "$PRUNE" -eq 1 ]]; then
+  # Only reached after a complete new backup, so a failing one never removes the last good ones.
+  find "$BACKUP_DIR" -maxdepth 1 -type f -name 'zeitlotse-*.dump.gpg' ! -path "$BACKUP_FILE" -mmin "+$((BACKUP_KEEP_DAYS * 1440))" -printf 'Altes Backup gelöscht: %p\n' -delete
+fi
 echo "Wichtig: .env separat und sicher sichern. Ohne BACKUP_ENCRYPTION_PASSPHRASE ist das Backup nicht wiederherstellbar."

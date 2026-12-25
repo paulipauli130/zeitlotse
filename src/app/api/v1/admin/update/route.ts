@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { adminReadRoute, adminWriteRoute } from "@/server/admin-api";
 import { audit, withUserTransaction } from "@/server/api";
-import { checkForUpdate, getUpdateStatus, installedVersion, requestUpdate } from "@/server/updates";
+import { checkForUpdate, getBackupStatus, getUpdateStatus, installedVersion, requestUpdate } from "@/server/updates";
 
 export const runtime = "nodejs";
 
@@ -10,6 +10,7 @@ export const GET = adminReadRoute("Versionsstand konnte nicht geladen werden.", 
   ...installedVersion(),
   ...(query.has("check") ? { check: await checkForUpdate(query.get("check") === "dev" ? "dev" : "main") } : {}),
   update: await getUpdateStatus(),
+  backup: await getBackupStatus(),
 }));
 
 const schema = z.object({

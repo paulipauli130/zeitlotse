@@ -39,6 +39,10 @@
 - [x] Einrichtungsassistent für die Installation mit Vorgaben für neue Konten und Testmail.
 - [x] Push-Nachrichten je Gerät, auch ohne Mailserver ([Details](notifications.md)).
 - [x] E-Mail-Benachrichtigungen mit Outbox, Schwellenwerten und Abmeldelink ([Details](notifications.md)).
+- [x] Resturlaub mit Übertrag und halbe Urlaubstage.
+- [x] Hinweise zum Arbeitszeitgesetz, auch für unter 18-Jährige.
+- [x] Feierabend-Anzeige mit Benachrichtigung, Notizen zum Tag, QR-Code und NFC-Link zum Stempeln.
+- [x] Eigenes Konto löschen.
 - [x] Nutzerverwaltung ohne personenbezogene Daten.
 - [x] Versionsprüfung und Update über die Weboberfläche, auf Wunsch auf die Entwicklungsversion.
 - [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).
@@ -65,7 +69,7 @@
 - [ ] Server-Bestandsaufnahme.
 - [ ] Docker-Deployment auf dem Zielserver (isoliert von bestehenden Diensten).
 - [ ] Caddy-Routing, Domain und HTTPS nach Prüfung.
-- [x] Backup- und Restore-Skripte.
+- [x] Backup- und Restore-Skripte, tägliches Backup mit Aufbewahrungsfrist.
 - [ ] Automatisierter Restore-Test, Monitoring und Sicherheitsreview.
 - [ ] Sicherheitsreview vor Produktivbetrieb.
 

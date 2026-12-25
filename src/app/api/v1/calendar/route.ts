@@ -18,13 +18,13 @@ export const GET = readRoute("Kalender konnte nicht geladen werden.", async ({ u
   if (daysBetween(from, to) > 400) throw new ApiError("Der Kalenderzeitraum darf höchstens 401 Tage umfassen.", 400);
   const [entries, closed, figures] = await Promise.all([
     pool.query(
-      `SELECT id, absence_type AS kind, starts_on AS "startsOn", ends_on AS "endsOn", description, partial_credit_minutes AS "creditMinutes", NULL::integer AS "durationMinutes", status
+      `SELECT id, absence_type AS kind, starts_on AS "startsOn", ends_on AS "endsOn", description, partial_credit_minutes AS "creditMinutes", NULL::integer AS "durationMinutes", status, half_day AS "halfDay"
          FROM absences WHERE user_id = $1 AND starts_on <= $3::date AND ends_on >= $2::date
        UNION ALL
-       SELECT id, 'school', local_date, local_date, NULL, credit_minutes, NULL, status
+       SELECT id, 'school', local_date, local_date, NULL, credit_minutes, NULL, status, false
          FROM school_days WHERE user_id = $1 AND local_date BETWEEN $2::date AND $3::date
        UNION ALL
-       SELECT id, 'standby', local_date, local_date, description, credit_minutes, duration_minutes, 'confirmed'
+       SELECT id, 'standby', local_date, local_date, description, credit_minutes, duration_minutes, 'confirmed', false
          FROM standby_days WHERE user_id = $1 AND local_date BETWEEN $2::date AND $3::date
        ORDER BY 3, 2`,
       [userId, from, to],

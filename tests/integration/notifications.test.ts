@@ -8,7 +8,7 @@ import { deliverNotifications, planNotifications, runNotifications } from "@/ser
 import { planAccount, type NotificationSettings } from "@/server/notifications";
 import { call, configureSmtp, createUser, day, mails, ORIGIN, pool, type TestUser } from "./helpers";
 
-const off: NotificationSettings = { missingDay: false, openInterval: false, openIntervalMinutes: 600, balance: false, balanceAboveMinutes: 1200, balanceBelowMinutes: -600, dayClosed: false, email: true };
+const off: NotificationSettings = { missingDay: false, openInterval: false, openIntervalMinutes: 600, balance: false, balanceAboveMinutes: 1200, balanceBelowMinutes: -600, dayClosed: false, targetReached: false, email: true };
 const noon = (date: string) => new Date(date + "T12:00:00Z");
 const outbox = async (user: TestUser) => (await pool.query("SELECT event, local_date, status, attempts, last_error FROM notification_outbox WHERE user_id = $1 ORDER BY event, local_date", [user.id])).rows;
 const save = async (user: TestUser, value: Partial<NotificationSettings>) => { const result = await call(notifications.PATCH, user, "PATCH", { ...off, ...value }); expect(result.status).toBe(200); };

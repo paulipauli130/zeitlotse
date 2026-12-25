@@ -5,11 +5,16 @@ import { useHours, useTimeFormat } from "@/components/time-format";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { applyPendingClockActions, discardClockAction, enqueueClockAction, listPendingClockActions, syncPendingClockActions, type PendingClockAction } from "@/lib/offline-queue";
+import { DayNote } from "@/components/day-note";
+import { LabourHints } from "@/components/labour-hints";
+import type { LabourHint } from "@/domain/workday/labour-law";
+import { addDays } from "@/domain/time/calendar";
 import { Icon } from "@/components/icon";
 
 type Summary = {
   totals: { targetMinutes: number; actualMinutes: number; balanceMinutes: number };
   lifetimeBalanceMinutes: number;
+  hints: LabourHint[];
 };
 type Snapshot = {
   open_work: { id: string; starts_at: string } | null;
@@ -17,6 +22,10 @@ type Snapshot = {
   timezone: string;
   balance_minutes: number;
   live_work_minutes: number;
+  today: string;
+  note: string | null;
+  missing_minutes: number | null;
+  target_reached_at: string | null;
   recent_entries: Array<{ id: string; entry_type: string; starts_at: string; ends_at: string | null; note: string | null }> | null;
 };
 
@@ -165,6 +174,11 @@ export function Dashboard({ userId }: { userId: string }) {
   const startedAt = queue.findLast((item) => item.action === "clock_in" && !item.rejection)?.occurredAt ?? snapshot?.open_work?.starts_at;
   const waiting = queue.filter((item) => !item.rejection);
   const refused = queue.filter((item) => item.rejection);
+  // Bookings that still wait here are unknown to the server, so its forecast would be wrong.
+  const missing = clockedIn && snapshot?.open_work && !waiting.length ? snapshot.missing_minutes : null;
+  const endOfWork = missing === null ? "" : missing <= 0 ? "Dein Soll für heute ist erreicht."
+    : snapshot?.target_reached_at ? "Um " + formatTime(snapshot.target_reached_at, snapshot.timezone) + " Uhr hast du dein Soll erreicht, ohne weitere Pausen."
+    : "Bis zum Soll fehlen noch " + hours(missing) + " h.";
   const monthProgress = useMemo(() => {
     if (!summary?.totals.targetMinutes) return 0;
     return Math.min(100, Math.max(0, Math.round(summary.totals.actualMinutes / summary.totals.targetMinutes * 100)));
@@ -188,11 +202,11 @@ export function Dashboard({ userId }: { userId: string }) {
       </section>
 
       <div className="zeit-workspace-grid">
-        <section className="zeit-panel zeit-clock-panel">
+        <section id="stempeln" className="zeit-panel zeit-clock-panel scroll-mt-24">
           <div className="zeit-panel-heading"><div><h2>Dein Arbeitstag</h2></div><span className="zeit-panel-date"><Icon name="sun" size={15} /> Heute</span></div>
           <div className="zeit-clock-state">
             <div className={"zeit-state-mark " + (onBreak ? "is-break" : clockedIn ? "is-running" : "")}><Icon name={onBreak ? "sun" : "clock"} size={21} /></div>
-            <div><strong>{onBreak ? "Zeit für eine Pause." : clockedIn ? "Du bist auf der Uhr." : "Bereit, wenn du es bist."}</strong><p>{clockedIn && startedAt ? "Gestartet um " + formatTime(startedAt, snapshot?.timezone) + " Uhr" : "Starte deine Erfassung mit einem Klick."}</p></div>
+            <div><strong>{onBreak ? "Zeit für eine Pause." : clockedIn ? "Du bist auf der Uhr." : "Bereit, wenn du es bist."}</strong><p>{clockedIn && startedAt ? "Gestartet um " + formatTime(startedAt, snapshot?.timezone) + " Uhr" : "Starte deine Erfassung mit einem Klick."}</p>{endOfWork && <p>{endOfWork}</p>}</div>
           </div>
           <div className="zeit-action-grid">
             {!clockedIn ? <button disabled={busy || loading} onClick={() => void act("clock_in")} className="zeit-action zeit-action-in"><span>Kommen</span><small>Arbeitszeit starten <Icon name="arrow" size={15} /></small></button> : <button disabled={busy || onBreak} onClick={() => void act("clock_out")} className="zeit-action zeit-action-out"><span>Gehen</span><small>Arbeitszeit beenden <Icon name="arrow" size={15} /></small></button>}
@@ -200,6 +214,7 @@ export function Dashboard({ userId }: { userId: string }) {
           </div>
           {!clockedIn && !waiting.length && <button disabled={busy || closing || loading} onClick={() => void closeDay()} className="zeit-close-day">{closing ? "Wird abgeschlossen …" : "Arbeitstag abschließen"} <Icon name="arrow" size={14} /></button>}
           <Link href="/calendar" className="zeit-close-day">Urlaub, Krankheit oder freien Tag eintragen <Icon name="arrow" size={14} /></Link>
+          {snapshot && <div className="mt-4"><DayNote key={snapshot.today} localDate={snapshot.today} note={snapshot.note} onSaved={(note) => setSnapshot({ ...snapshot, note })} /></div>}
           {message && <p role="status" className="zeit-feedback">{message}</p>}
           {waiting.length > 0 && <p role="status" className="zeit-feedback">{waiting.length} Buchung(en) warten auf die Übertragung.</p>}
           {refused.length > 0 && <div role="alert" className="zeit-feedback">
@@ -217,6 +232,8 @@ export function Dashboard({ userId }: { userId: string }) {
           <a href="/reports" className="zeit-text-link">Zum vollständigen Journal <Icon name="arrow" size={15} /></a>
         </section>
       </div>
+
+      {summary && snapshot && <LabourHints hints={summary.hints.filter((hint) => hint.date >= addDays(snapshot.today, -1))} />}
 
       <footer className="zeit-footer"><span>ZEITLOTSE {process.env.APP_VERSION} <b>·</b> Deine Zeit. Dein Überblick.</span><span>{timeFormat === "decimal" ? "Dauern in Dezimalstunden · 7,50 h sind 7 Stunden und 30 Minuten" : "Alle Zeiten in Stunden und Minuten · Keine Rundung auf Dezimalstunden"}</span></footer>
     </main>

@@ -6,8 +6,8 @@ import { eachDay, isoWeekday } from "@/domain/calendar/entries";
 import type { DayDetail } from "./report-details";
 import { remark, renderReport, reportFileName } from "./report-pdf";
 
-const none: DayDetail = { intervals: [], breakMinutes: 0, kind: null, description: null, standbyMinutes: 0 };
-const closed = (date: string, actual = 495): Day => ({ local_date: date, status: "closed", targetMinutes: 480, scheduledMinutes: 480, actualMinutes: actual, balanceMinutes: actual - 480, ledgerMinutes: actual - 480 });
+const none: DayDetail = { intervals: [], breakMinutes: 0, kind: null, description: null, halfDay: false, note: null, standbyMinutes: 0 };
+const closed = (date: string, actual = 495): Day => ({ local_date: date, status: "closed", targetMinutes: 480, scheduledMinutes: 480, actualMinutes: actual, balanceMinutes: actual - 480, ledgerMinutes: actual - 480, note: null });
 
 function sample(from: string, to: string) {
   const details = new Map<string, DayDetail>();
@@ -22,7 +22,7 @@ function sample(from: string, to: string) {
   }
   const sum = (pick: (day: Day) => number) => days.reduce((total, day) => total + pick(day), 0);
   return {
-    summary: { from, to, today: to, days, totals: { actualMinutes: sum((day) => day.actualMinutes), targetMinutes: sum((day) => day.targetMinutes ?? 0), balanceMinutes: sum((day) => day.ledgerMinutes) }, lifetimeBalanceMinutes: 754 },
+    summary: { from, to, today: to, days, totals: { actualMinutes: sum((day) => day.actualMinutes), targetMinutes: sum((day) => day.targetMinutes ?? 0), balanceMinutes: sum((day) => day.ledgerMinutes) }, lifetimeBalanceMinutes: 754, hints: [] },
     details,
     person: { name: "Łucja Müller-Yılmaz", employer: "Beispielwerke GmbH & Co. KG", personnelNumber: "0012345", timeCardNumber: "Z-998877", timezone: "Europe/Berlin", timeFormat: "clock" as TimeFormat },
   };
@@ -61,6 +61,7 @@ describe("PDF time sheet", () => {
     expect(remark({ ...closed("2026-12-01"), ledgerMinutes: 0 }, none, formatMinutes)).toBe("Saldo korrigiert");
     expect(remark({ ...closed("2026-12-01"), status: "open" }, { ...none, kind: "vacation" }, formatMinutes)).toBe("Urlaub, noch offen");
     expect(remark(closed("2026-12-01"), { ...none, standbyMinutes: 900 }, formatMinutes)).toBe("Bereitschaft 15:00 h");
+    expect(remark(closed("2026-12-01"), { ...none, kind: "vacation", halfDay: true, note: "Homeoffice" }, formatMinutes)).toBe("Urlaub halbtags, Homeoffice");
     expect(remark(undefined, undefined, formatMinutes)).toBe("");
   });
 });

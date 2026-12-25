@@ -22,6 +22,7 @@ export type DayFigures = {
  * midnight, and overlapping breaks count once because they are merged before being subtracted.
  * A flex day earns no credit, so its target is taken from the flextime account. Standby adds only the
  * credited part of its hours and may coincide with work or an absence. Unpaid leave lowers the target.
+ * Half a day of vacation credits half the target, so the other half is still to be worked.
  */
 export async function calculateDays(db: Queryable, userId: string, from: string, to: string): Promise<DayFigures[]> {
   const result = await db.query(
@@ -43,7 +44,7 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
      )
      SELECT day.local_date, s.id AS schedule_id, s.target_minutes,
        COALESCE((SELECT sum(EXTRACT(EPOCH FROM upper(part) - lower(part)) / 60) FROM unnest(w.intervals) AS part), 0)::int AS worked_minutes,
-       COALESCE(school.credit_minutes, CASE WHEN absence.absence_type NOT IN ('flex_day', 'leave_unpaid') THEN COALESCE(absence.partial_credit_minutes, s.target_minutes, 0) END, 0)::int + COALESCE(standby.credit_minutes, 0) AS credit_minutes,
+       COALESCE(school.credit_minutes, CASE WHEN absence.absence_type NOT IN ('flex_day', 'leave_unpaid') THEN COALESCE(absence.partial_credit_minutes, CASE WHEN absence.half_day THEN (s.target_minutes + 1) / 2 ELSE s.target_minutes END, 0) END, 0)::int + COALESCE(standby.credit_minutes, 0) AS credit_minutes,
        (school.id IS NULL AND absence.absence_type IS NOT DISTINCT FROM 'leave_unpaid') AS unpaid,
        COALESCE(w.has_work, false) AS has_work, COALESCE(w.has_open, false) AS has_open,
        (school.id IS NOT NULL OR absence.id IS NOT NULL OR standby.credit_minutes > 0) AS has_credit
@@ -60,7 +61,7 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
      ) s ON true
      LEFT JOIN school_days school ON school.user_id = $1 AND school.local_date = day.local_date AND school.status <> 'cancelled'
      LEFT JOIN LATERAL (
-       SELECT id, absence_type, partial_credit_minutes FROM absences
+       SELECT id, absence_type, partial_credit_minutes, half_day FROM absences
        WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= day.local_date AND ends_on >= day.local_date
        ORDER BY created_at LIMIT 1
      ) absence ON true
@@ -79,6 +80,30 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
     hasCredit: row.has_credit,
     hasOpenEntry: row.has_open,
   }));
+}
+
+export type TodayProgress = { today: string; working: boolean; onBreak: boolean; liveMinutes: number; /** Work needed to reach today's target; null when nothing is owed. */ neededMinutes: number | null };
+
+/** Today including the running booking. */
+export async function loadTodayProgress(db: Queryable, userId: string): Promise<TodayProgress> {
+  const row = (await db.query(
+    `SELECT (now() AT TIME ZONE u.timezone)::date AS today,
+       EXISTS (SELECT 1 FROM time_entries WHERE user_id = $1 AND entry_type = 'work' AND ends_at IS NULL) AS working,
+       EXISTS (SELECT 1 FROM time_entries WHERE user_id = $1 AND entry_type = 'break' AND ends_at IS NULL) AS on_break,
+       (SELECT COALESCE(sum(EXTRACT(EPOCH FROM upper(part) - lower(part)) / 60), 0)::int FROM unnest((
+         SELECT COALESCE(range_agg(span) FILTER (WHERE entry_type = 'work'), '{}') - COALESCE(range_agg(span) FILTER (WHERE entry_type = 'break'), '{}')
+         FROM (
+           SELECT entry_type, tstzrange(starts_at, GREATEST(starts_at, COALESCE(ends_at, date_trunc('minute', now()))))
+             * tstzrange(date_trunc('day', now() AT TIME ZONE u.timezone) AT TIME ZONE u.timezone, NULL) AS span
+           FROM time_entries WHERE user_id = $1 AND entry_type IN ('work', 'break') AND COALESCE(ends_at, now()) > now() - interval '2 days'
+         ) entries
+       )) AS part) AS live_minutes
+     FROM app_users u WHERE u.id = $1`,
+    [userId],
+  )).rows[0];
+  const [day] = await calculateDays(db, userId, row.today, row.today);
+  const needed = day.targetMinutes === null || day.targetMinutes !== day.scheduledMinutes ? 0 : day.targetMinutes - day.creditMinutes;
+  return { today: row.today, working: row.working, onBreak: row.on_break, liveMinutes: row.live_minutes, neededMinutes: needed > 0 ? needed : null };
 }
 
 /** Creates the day if needed. The stored target is provisional; closing the day fixes the final value. */

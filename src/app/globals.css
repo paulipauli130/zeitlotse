@@ -327,6 +327,7 @@ button:disabled { cursor: not-allowed; }
   .zeit-dashboard { display: flex; flex-direction: column; gap: 12px; }
   .zeit-workspace-grid { display: contents; }
   .zeit-clock-panel { order: 1; }
+  .zeit-labour-hints { order: 1; }
   .zeit-stat-grid { order: 2; grid-template-columns: 1fr 1fr; gap: 12px; }
   .zeit-entries-panel { order: 3; }
   .zeit-footer { order: 4; flex-direction: column; gap: 4px; line-height: 1.5; }

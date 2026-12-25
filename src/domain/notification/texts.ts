@@ -10,6 +10,7 @@ const texts: Record<NotificationEvent, { name: string; subject: string; text: st
   open_interval: { name: "Laufende Arbeitszeit", subject: "Deine Arbeitszeit läuft noch", text: "Du bist ungewöhnlich lange eingestempelt. Prüfe, ob du das Ausstempeln vergessen hast." },
   balance: { name: "Gleitzeitkonto", subject: "Hinweis zu deinem Gleitzeitkonto", text: "Dein Gleitzeitkonto hat einen von dir festgelegten Grenzwert überschritten oder unterschritten." },
   day_closed: { name: "Tagesabschluss", subject: "Arbeitstag abgeschlossen", text: "Ein Arbeitstag wurde in deinem Konto abgeschlossen. Warst du das nicht, prüfe deine Anmeldungen unter „Sicherheit“." },
+  target_reached: { name: "Feierabend", subject: "Dein Tagessoll ist erreicht", text: "Du hast deine Sollzeit für heute geschafft. Denk ans Ausstempeln, wenn du Feierabend machst." },
 };
 
 export const eventName = (event: NotificationEvent) => texts[event].name;

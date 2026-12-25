@@ -8,12 +8,13 @@ import { countsAsWorkday } from "@/domain/calendar/count";
 import { addMonths, eachDay, entryKinds, kindLabels, type EntryKind } from "@/domain/calendar/entries";
 import { addDays } from "@/domain/time/calendar";
 import { apiFetch, errorText } from "@/lib/api-client";
-import { formatCalendarDate, parseDuration, todayIn } from "@/lib/format";
+import { formatCalendarDate, formatDays, parseDuration, todayIn } from "@/lib/format";
 import { CalendarImport } from "./calendar-import";
-import { emptyForm, EntryForm, type FormValues } from "./entry-form";
+import { emptyForm, EntryForm, isHalfDay, type FormValues } from "./entry-form";
 import { HolidayImport } from "./holiday-import";
 import { MonthGrid } from "./month-grid";
 import { SchoolTemplates } from "./school-templates";
+import { VacationAccount } from "./vacation-account";
 import type { CalendarData, CalendarEntry, Period } from "./types";
 
 const monthTitle = (month: string) => new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(month + "-01T00:00:00Z"));
@@ -64,7 +65,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
   const totals = useMemo(() => {
     const counts = new Map<EntryKind, number>();
     for (const [date, entry] of [...byDate, ...standby]) {
-      if (date.startsWith(year) && countsAsWorkday(entry.kind, date, days.get(date)?.targetMinutes ?? null)) counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + 1);
+      if (date.startsWith(year) && countsAsWorkday(entry.kind, date, days.get(date)?.targetMinutes ?? null)) counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + (entry.halfDay ? 0.5 : 1));
     }
     return counts;
   }, [byDate, standby, days, year]);
@@ -86,7 +87,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
   function reset(date: string) {
     setEditing(null);
     setFirstTap(null);
-    setValues({ ...values, description: "", status: emptyForm.status, ...(values.kind === "standby" ? {} : { weekdays: emptyForm.weekdays }) });
+    setValues({ ...values, description: "", halfDay: false, status: emptyForm.status, ...(values.kind === "standby" ? {} : { weekdays: emptyForm.weekdays }) });
     setPeriod({ startsOn: date, endsOn: date });
   }
 
@@ -94,7 +95,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
     setEditing(entry);
     setFirstTap(null);
     setPeriod({ startsOn: entry.startsOn, endsOn: entry.endsOn });
-    setValues({ ...emptyForm, kind: entry.kind, description: entry.description ?? "", credit: entry.creditMinutes ? hours(entry.creditMinutes) : hours(480), duration: hours(entry.durationMinutes ?? 0), counted: hours(entry.creditMinutes ?? 0), status: entry.kind === "school" ? entry.status : "scheduled" });
+    setValues({ ...emptyForm, kind: entry.kind, description: entry.description ?? "", halfDay: entry.halfDay, credit: entry.creditMinutes ? hours(entry.creditMinutes) : hours(480), duration: hours(entry.durationMinutes ?? 0), counted: hours(entry.creditMinutes ?? 0), status: entry.kind === "school" ? entry.status : "scheduled" });
     formRef.current?.scrollIntoView({ block: "center" });
   }
 
@@ -103,17 +104,18 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
     const description = values.description.trim() || null;
     const duty = values.kind === "standby";
     const creditMinutes = duty ? parseDuration(values.counted) ?? 0 : parseDuration(values.credit) ?? 480;
+    const halfDay = isHalfDay(values, period);
     const durationMinutes = parseDuration(values.duration) ?? 0;
     if (editing) {
       if (school) await apiFetch("/api/v1/school-days", { method: "PATCH", body: { id: editing.id, localDate: period.startsOn, status: values.status, creditMinutes } });
       else if (duty) await apiFetch("/api/v1/standby-days", { method: "PATCH", body: { id: editing.id, localDate: period.startsOn, durationMinutes, creditMinutes, description } });
-      else await apiFetch("/api/v1/absences", { method: "PATCH", body: { id: editing.id, absenceType: values.kind, ...period, description, ...(values.kind === "flex_day" || values.kind === "leave_unpaid" || period.startsOn !== period.endsOn ? { partialCreditMinutes: null } : {}) } });
+      else await apiFetch("/api/v1/absences", { method: "PATCH", body: { id: editing.id, absenceType: values.kind, ...period, description, halfDay, ...(halfDay || values.kind === "flex_day" || values.kind === "leave_unpaid" || period.startsOn !== period.endsOn ? { partialCreditMinutes: null } : {}) } });
       reset(period.startsOn);
       await load();
       return "Eintrag geändert.";
     }
     const several = period.startsOn !== period.endsOn;
-    const body = { kind: values.kind, ...period, ...(school || duty ? { creditMinutes, ...(several ? { weekdays: values.weekdays } : {}) } : {}), ...(school ? {} : { description }), ...(duty ? { durationMinutes } : {}) };
+    const body = { kind: values.kind, ...period, ...(school || duty ? { creditMinutes, ...(several ? { weekdays: values.weekdays } : {}) } : {}), ...(school ? {} : { description }), ...(halfDay ? { halfDay } : {}), ...(duty ? { durationMinutes } : {}) };
     const content = JSON.stringify(body);
     if (requestRef.current.content !== content) requestRef.current = { content, key: crypto.randomUUID() };
     const result = await apiFetch<{ repeated: boolean; skipped: Array<{ date: string; reason: string }> }>("/api/v1/calendar", { method: "POST", body: { ...body, idempotencyKey: requestRef.current.key } });
@@ -161,9 +163,11 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
         </div>
       </Section>
 
+      <VacationAccount key={"vacation" + year} year={year} data={data} busy={busy} run={run} />
+
       <Section title={"Dein Jahr " + year}>
         <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {entryKinds.map((kind) => <li key={kind} className={"zeit-kind-" + kind + " flex items-center gap-2"}><i className="zeit-kind-dot" />{kindLabels[kind]}<strong className="ml-auto tabular-nums">{totals.get(kind) ?? 0}{kind === "standby" && standbyMinutes > 0 && " (" + hours(standbyMinutes) + " h)"}</strong></li>)}
+          {entryKinds.map((kind) => <li key={kind} className={"zeit-kind-" + kind + " flex items-center gap-2"}><i className="zeit-kind-dot" />{kindLabels[kind]}<strong className="ml-auto tabular-nums">{formatDays(totals.get(kind) ?? 0)}{kind === "standby" && standbyMinutes > 0 && " (" + hours(standbyMinutes) + " h)"}</strong></li>)}
         </ul>
         <p className="mt-3 text-xs text-[var(--muted)]">Gezählt werden Tage mit Sollzeit laut Arbeitszeitmodell, ohne Modell Montag bis Freitag.</p>
       </Section>
@@ -173,7 +177,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
           {monthEntries.map((entry) => (
             <li key={entry.id} className={rowClass + " zeit-kind-" + entry.kind}>
               <span className="flex items-center gap-2"><i className="zeit-kind-dot" /><span>
-                <strong>{entry.description || kindLabels[entry.kind]}</strong> · {periodText(entry)}
+                <strong>{entry.description || kindLabels[entry.kind]}</strong>{entry.halfDay && " (halber Tag)"} · {periodText(entry)}
                 {entry.durationMinutes !== null ? " · " + hours(entry.durationMinutes) + " h" + (entry.creditMinutes ? ", davon " + hours(entry.creditMinutes) + " h angerechnet" : "") : entry.creditMinutes !== null && " · " + hours(entry.creditMinutes) + " h"}
                 {entry.kind === "school" ? " · " + statusText[entry.status] : entry.status === "cancelled" && " · storniert"}
               </span></span>

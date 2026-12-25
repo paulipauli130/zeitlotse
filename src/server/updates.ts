@@ -34,6 +34,14 @@ export async function getUpdateStatus(now = Date.now()): Promise<UpdateStatus> {
   return { enabled: true, state, changedAt, log: messages.slice(-12) };
 }
 
+export type BackupStatus = { automatic: boolean; lastAt: string | null; overdue: boolean };
+
+/** scripts/backup.sh leaves the time of the last backup in the status folder, if it may write there. */
+export async function getBackupStatus(now = Date.now()): Promise<BackupStatus> {
+  const [automatic, last] = await Promise.all([exists("status/auto-backup"), exists("status/backup")]);
+  return { automatic: Boolean(automatic), lastAt: last?.mtime.toISOString() ?? null, overdue: Boolean(automatic) && now - (last ?? automatic)!.mtimeMs > 36 * 60 * 60_000 };
+}
+
 /** "main" is the normal version, "dev" the unfinished one an administrator has to confirm. */
 export type UpdateSource = "main" | "dev";
 

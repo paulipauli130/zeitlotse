@@ -10,8 +10,8 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
 
   const userId = session.user.id;
-  const [profile, schedules, workdays, entries, absences, templates, schoolDays, ledger, audit, sessions, passkeys, standbyDays, calendarLinks, notificationSettings, notifications, pushDevices] = await Promise.all([
-    pool.query("SELECT id, name, email, timezone, federal_state, employer, personnel_number, time_card_number, time_format, role, email_verified, two_factor_enabled, onboarded_at, created_at, updated_at FROM app_users WHERE id = $1", [userId]),
+  const [profile, schedules, workdays, entries, absences, templates, schoolDays, ledger, audit, sessions, passkeys, standbyDays, calendarLinks, notificationSettings, notifications, pushDevices, vacationEntitlements, dayNotes] = await Promise.all([
+    pool.query("SELECT id, name, email, timezone, federal_state, employer, personnel_number, time_card_number, time_format, role, email_verified, two_factor_enabled, onboarded_at, labour_hints, minor_until, created_at, updated_at FROM app_users WHERE id = $1", [userId]),
     pool.query("SELECT * FROM work_schedules WHERE user_id = $1 ORDER BY valid_from", [userId]),
     pool.query("SELECT * FROM workdays WHERE user_id = $1 ORDER BY local_date", [userId]),
     pool.query("SELECT * FROM time_entries WHERE user_id = $1 ORDER BY starts_at", [userId]),
@@ -28,6 +28,8 @@ export async function GET() {
     pool.query("SELECT * FROM notification_settings WHERE user_id = $1", [userId]),
     pool.query("SELECT event, local_date, status, attempts, created_at, finished_at FROM notification_outbox WHERE user_id = $1 ORDER BY created_at", [userId]),
     pool.query("SELECT created_at FROM push_subscriptions WHERE user_id = $1 ORDER BY created_at", [userId]),
+    pool.query("SELECT year, days, carried_days FROM vacation_entitlements WHERE user_id = $1 ORDER BY year", [userId]),
+    pool.query("SELECT local_date, note, updated_at FROM day_notes WHERE user_id = $1 ORDER BY local_date", [userId]),
   ]);
 
   const payload = {
@@ -45,6 +47,8 @@ export async function GET() {
     notificationSettings: notificationSettings.rows[0] ?? null,
     notifications: notifications.rows,
     pushDevices: pushDevices.rows,
+    vacationEntitlements: vacationEntitlements.rows,
+    dayNotes: dayNotes.rows,
     ledgerEntries: ledger.rows,
     auditEvents: audit.rows,
     sessions: sessions.rows,

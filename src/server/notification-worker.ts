@@ -25,7 +25,7 @@ const mailConfigured = async () => Boolean(await getRuntimeSmtpConfig().catch((e
 export async function planNotifications(now = new Date(), mail = true): Promise<void> {
   const users = await pool.query(
     `SELECT s.user_id FROM notification_settings s JOIN app_users u ON u.id = s.user_id
-     WHERE (s.missing_day OR s.open_interval OR s.balance) AND u.email_verified AND u.locked_at IS NULL
+     WHERE (s.missing_day OR s.open_interval OR s.balance OR s.target_reached) AND u.email_verified AND u.locked_at IS NULL
        AND (s.email AND $1::boolean OR EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = s.user_id)) ORDER BY s.user_id`,
     [mail],
   );

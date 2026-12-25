@@ -12,6 +12,8 @@ export const calendarEntrySchema = z.object({
   startsOn: calendarDateSchema,
   endsOn: calendarDateSchema,
   description: z.string().trim().max(200).nullable().optional(),
+  /** Only for a single day of vacation. */
+  halfDay: z.boolean().optional(),
   // Only for school and standby: ISO weekdays used within a longer period, and the minutes per day.
   weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
   creditMinutes: z.number().int().min(0).max(1440).optional(),
@@ -55,6 +57,7 @@ export async function addCalendarEntry(client: PoolClient, userId: string, entry
   const { kind, startsOn, endsOn, idempotencyKey } = entry;
   if (endsOn < startsOn) throw new ApiError("Das Enddatum liegt vor dem Startdatum.", 400);
   if (daysBetween(startsOn, endsOn) > 366) throw new ApiError("Ein Eintrag darf höchstens 367 Kalendertage umfassen.", 400);
+  if (entry.halfDay && (kind !== "vacation" || startsOn !== endsOn)) throw new ApiError("Halbtags geht nur bei einem einzelnen Urlaubstag.", 400);
   const credit = entry.creditMinutes ?? (kind === "school" ? 480 : 0);
   if (kind === "standby" && !entry.durationMinutes) throw new ApiError("Bitte die Stunden der Bereitschaft angeben.", 400);
   if (kind === "standby" && credit > entry.durationMinutes!) throw new ApiError("Es können nicht mehr Stunden angerechnet werden, als die Bereitschaft dauert.", 400);
@@ -98,8 +101,8 @@ export async function addCalendarEntry(client: PoolClient, userId: string, entry
     dates = periods.flatMap((period) => eachDay(period.startsOn, period.endsOn));
     for (const [index, period] of periods.entries()) {
       await client.query(
-        "INSERT INTO absences (user_id, absence_type, starts_on, ends_on, description, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6)",
-        [userId, kind, period.startsOn, period.endsOn, entry.description || null, index ? randomUUID() : idempotencyKey],
+        "INSERT INTO absences (user_id, absence_type, starts_on, ends_on, description, idempotency_key, half_day) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        [userId, kind, period.startsOn, period.endsOn, entry.description || null, index ? randomUUID() : idempotencyKey, entry.halfDay ?? false],
       );
     }
   }

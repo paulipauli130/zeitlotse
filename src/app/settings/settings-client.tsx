@@ -5,8 +5,11 @@ import Link from "next/link";
 import { useTimeFormat } from "@/components/time-format";
 import { ThemeSettings } from "@/components/theme-settings";
 import { apiFetch, errorText } from "@/lib/api-client";
+import { DeleteAccountSection } from "./sections/delete-account-section";
 import { InfoSections } from "./sections/info-sections";
+import { LabourHintsSection } from "./sections/labour-hints-section";
 import { ProfileSection } from "./sections/profile-section";
+import { QuickStampSection } from "./sections/quick-stamp-section";
 import { ReportDetailsSection } from "./sections/report-details-section";
 import { ScheduleSection } from "./sections/schedule-section";
 import { TimeEntrySection } from "./sections/time-entry-section";
@@ -47,12 +50,15 @@ export function SettingsClient({ timezone }: { timezone: string }) {
       </Section>
       {/* A new form, so its hours follow a changed display. */}
       <ScheduleSection key={timeFormat} {...props} />
+      {profile && <LabourHintsSection {...props} profile={profile} />}
       <TimeEntrySection {...props} />
+      <QuickStampSection {...props} />
       <Section title="Urlaub, Feiertage, freie Tage und Berufsschule">
         <Hint>Alle freien Tage trägst du direkt im Kalender ein, auch Krankheit, Berufsschule und gesetzliche Feiertage.</Hint>
         <Link href="/calendar" className={"mt-4 inline-flex text-sm " + primaryButton}>Kalender öffnen</Link>
       </Section>
       <InfoSections />
+      <DeleteAccountSection {...props} />
     </main>
   );
 }

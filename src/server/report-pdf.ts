@@ -4,7 +4,7 @@ import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interface
 import type { Day, Summary } from "@/app/reports/types";
 import { countsAsWorkday } from "@/domain/calendar/count";
 import { eachDay, entryKinds, isoWeekday, kindLabels } from "@/domain/calendar/entries";
-import { formatCalendarDate, formatHours, todayIn } from "@/lib/format";
+import { formatCalendarDate, formatDays, formatHours, todayIn } from "@/lib/format";
 import type { DayDetail, Person } from "@/server/report-details";
 
 const fontFile = (name: string) => join(process.cwd(), "node_modules", "pdfmake", "fonts", "Roboto", name);
@@ -37,13 +37,14 @@ export const reportFileName = ({ from, to }: { from: string; to: string }) =>
 export function remark(day: Day | undefined, detail: DayDetail | undefined, hours: Hours): string {
   const parts: string[] = [];
   if (detail?.kind) {
-    const label = kindLabels[detail.kind];
+    const label = kindLabels[detail.kind] + (detail.halfDay ? " halbtags" : "");
     parts.push(!detail.description ? label : detail.kind === "public_holiday" ? detail.description : label + " (" + detail.description + ")");
   }
   if (detail?.standbyMinutes) parts.push("Bereitschaft " + hours(detail.standbyMinutes) + " h");
   if (day?.status === "closed" && day.balanceMinutes !== day.ledgerMinutes) parts.push("Saldo korrigiert");
   if (day?.status === "open") parts.push("noch offen");
   if (day?.status === "missing") parts.push("ohne Buchung");
+  if (detail?.note) parts.push(detail.note);
   return parts.join(", ");
 }
 
@@ -114,8 +115,8 @@ export function buildReport({ summary, details, person }: ReportData): TDocument
   const created = longDate(todayIn(person.timezone));
   const provisional = summary.days.filter((day) => day.status !== "closed").length;
   const counts = entryKinds.flatMap((kind) => {
-    const count = summary.days.filter((day) => details.get(day.local_date)?.kind === kind && countsAsWorkday(kind, day.local_date, kind === "leave_unpaid" ? day.scheduledMinutes : day.targetMinutes)).length;
-    return count ? [kindLabels[kind] + ": " + count] : [];
+    const count = summary.days.filter((day) => details.get(day.local_date)?.kind === kind && countsAsWorkday(kind, day.local_date, kind === "leave_unpaid" ? day.scheduledMinutes : day.targetMinutes)).reduce((sum, day) => sum + (details.get(day.local_date)?.halfDay ? 0.5 : 1), 0);
+    return count ? [kindLabels[kind] + ": " + formatDays(count)] : [];
   });
   const standby = [...details.values()].filter((detail) => detail.standbyMinutes);
   const standbyText = standby.length ? "Bereitschaft: " + standby.length + (standby.length === 1 ? " Tag, " : " Tage, ") + hours(standby.reduce((sum, detail) => sum + detail.standbyMinutes, 0)) + " h\n" : "";

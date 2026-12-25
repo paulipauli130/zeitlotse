@@ -10,7 +10,7 @@ test("notification settings can be changed on a phone and stay saved", async ({ 
 
   await page.goto("/settings/notifications");
   const switches = page.getByRole("switch");
-  await expect(switches).toHaveCount(5);
+  await expect(switches).toHaveCount(6);
   for (const item of await switches.all()) await item.setChecked(false);
 
   await page.getByRole("switch", { name: "Gleitzeitkonto" }).check();

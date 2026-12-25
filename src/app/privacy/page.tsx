@@ -59,7 +59,7 @@ export default async function PrivacyPage() {
       {privacy.retention && <Entry>{privacy.retention}</Entry>}
       <p>Arbeitszeit- und Buchungsdaten sollten nicht länger als für den festgelegten Zweck und gesetzliche Pflichten erforderlich gespeichert werden. Backups unterliegen einem eigenen Löschzyklus.</p>
       <h2 className="text-xl font-bold">7. Rechte betroffener Personen</h2>
-      <p>Betroffene können im gesetzlichen Rahmen Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch verlangen sowie sich bei einer Datenschutzaufsichtsbehörde beschweren. Ein Datenexport steht in den Einstellungen bereit. Ein Konto löscht der Betreiber auf Anfrage nach der Betriebsanleitung. Wende dich dafür an den oben genannten Kontakt.</p>
+      <p>Betroffene können im gesetzlichen Rahmen Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch verlangen sowie sich bei einer Datenschutzaufsichtsbehörde beschweren. Ein Datenexport steht in den Einstellungen bereit. Dein Konto löschst du dort auch selbst, mit allen Daten. Wende dich sonst an den oben genannten Kontakt.</p>
       {privacy.authority && <><h3 className="font-bold">Zuständige Aufsichtsbehörde</h3><Entry>{privacy.authority}</Entry></>}
     </section>
   </main>;

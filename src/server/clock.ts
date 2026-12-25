@@ -1,7 +1,8 @@
 import type { PoolClient } from "pg";
+import { localClock } from "@/domain/notification/rules";
 import { pool } from "@/lib/auth";
 import { ApiError } from "@/server/api";
-import { assertDaysOpen, ensureWorkday, localDateSpan } from "@/server/workdays";
+import { assertDaysOpen, ensureWorkday, loadTodayProgress, localDateSpan } from "@/server/workdays";
 
 export type ClockAction = "clock_in" | "clock_out" | "break_start" | "break_end";
 
@@ -72,23 +73,28 @@ export async function applyClockAction(client: PoolClient, userId: string, actio
 }
 
 export async function getClockSnapshot(userId: string) {
-  const result = await pool.query(
+  const [result, progress] = await Promise.all([pool.query(
     `SELECT
        (SELECT row_to_json(w) FROM (SELECT id, starts_at FROM time_entries WHERE user_id = $1 AND entry_type = 'work' AND ends_at IS NULL LIMIT 1) w) AS open_work,
        (SELECT row_to_json(b) FROM (SELECT id, starts_at FROM time_entries WHERE user_id = $1 AND entry_type = 'break' AND ends_at IS NULL LIMIT 1) b) AS open_break,
-       (SELECT COALESCE(sum(EXTRACT(EPOCH FROM upper(part) - lower(part)) / 60), 0)::int FROM unnest((
-         SELECT COALESCE(range_agg(span) FILTER (WHERE entry_type = 'work'), '{}') - COALESCE(range_agg(span) FILTER (WHERE entry_type = 'break'), '{}')
-         FROM (
-           SELECT entry_type, tstzrange(starts_at, GREATEST(starts_at, COALESCE(ends_at, date_trunc('minute', now()))))
-             * tstzrange(date_trunc('day', now() AT TIME ZONE u.timezone) AT TIME ZONE u.timezone, NULL) AS span
-           FROM time_entries WHERE user_id = $1 AND entry_type IN ('work', 'break') AND COALESCE(ends_at, now()) > now() - interval '2 days'
-         ) entries
-       )) AS part) AS live_work_minutes,
        u.timezone,
+       (SELECT note FROM day_notes WHERE user_id = $1 AND local_date = (now() AT TIME ZONE u.timezone)::date) AS note,
        (SELECT COALESCE(SUM(amount_minutes), 0)::int FROM ledger_entries WHERE user_id = $1) AS balance_minutes,
        (SELECT json_agg(row_to_json(e)) FROM (SELECT id, entry_type, starts_at, ends_at, note FROM time_entries WHERE user_id = $1 ORDER BY starts_at DESC LIMIT 10) e) AS recent_entries
      FROM app_users u WHERE u.id = $1`,
     [userId],
-  );
-  return result.rows[0];
+  ), loadTodayProgress(pool, userId)]);
+  const { timezone } = result.rows[0];
+  const missing = progress.neededMinutes === null ? null : progress.neededMinutes - progress.liveMinutes;
+  const reachedAt = new Date((Math.floor(Date.now() / 60_000) + (missing ?? 0)) * 60_000);
+  return {
+    ...result.rows[0],
+    today: progress.today,
+    live_work_minutes: progress.liveMinutes,
+    /** Work left until today's target; zero or less once it is reached, null when nothing is owed. */
+    missing_minutes: missing,
+    target_reached_at: missing !== null && missing > 0 && progress.working && !progress.onBreak
+      // Work after midnight belongs to the next day, so today's target would not be reached then.
+      && localClock(reachedAt, timezone).date === progress.today ? reachedAt.toISOString() : null,
+  };
 }

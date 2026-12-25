@@ -17,6 +17,8 @@ const schema = z.object({
   balanceAboveMinutes: threshold,
   balanceBelowMinutes: threshold,
   dayClosed: z.boolean(),
+  // Pages opened before the update do not send it yet.
+  targetReached: z.boolean().default(false),
   email: z.boolean(),
 }).refine((value) => !value.balance || value.balanceAboveMinutes !== null || value.balanceBelowMinutes !== null)
   .refine((value) => value.balanceAboveMinutes === null || value.balanceBelowMinutes === null || value.balanceBelowMinutes < value.balanceAboveMinutes);

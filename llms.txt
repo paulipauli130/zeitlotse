@@ -130,7 +130,7 @@ The operator's details for the public privacy page (`/privacy`) are entered in `
 
 The account IANA timezone controls local-day assignment. It must be selected before the first workday, absence or school-day record; the application rejects later changes to protect historical grouping. Manual datetime-local entries are interpreted in the account timezone, not the browser timezone. A same-day close requires completed work or a valid absence/school credit when the day's target is positive. A zero-target day may be closed without entries; historical days may also be closed without entries.
 
-Vacation, sickness, public holidays, paid days off, flex days, paid and unpaid leave and vocational school are entered on the calendar page (`/calendar`), not in the settings. A flex day earns no credit and reduces the flextime balance. Unpaid leave lowers the day's target instead, so the balance stays the same. Days already taken or closed within a period are skipped. Standby duty (Bereitschaft) has freely chosen hours and a separately chosen credited part, and may coincide with other entries. Events can be imported from iCal files or stored public https/webcal links after a preview; there is no automatic sync. Administrators manage accounts under `/admin` by account code only; names, e-mail addresses and time data are not shown. The reports page offers a printable PDF time sheet and a CSV export; employer, personnel number and time card number for the PDF are optional and set under Einstellungen.
+Vacation, sickness, public holidays, paid days off, flex days, paid and unpaid leave and vocational school are entered on the calendar page (`/calendar`), not in the settings. A flex day earns no credit and reduces the flextime balance. Unpaid leave lowers the day's target instead, so the balance stays the same. Days already taken or closed within a period are skipped. Standby duty (Bereitschaft) has freely chosen hours and a separately chosen credited part, and may coincide with other entries. Events can be imported from iCal files or stored public https/webcal links after a preview; there is no automatic sync. Administrators manage accounts under `/admin` by account code only; names, e-mail addresses and time data are not shown. Vacation can be a half day, and the calendar page shows the remaining vacation once a yearly entitlement is entered. Hints on the German working time rules (breaks, daily hours, rest) are informational only and never deduct time. Each day can carry a note, which appears in PDF and CSV. Everyone can delete their own account at the bottom of the settings; the only administrator must appoint another one first. The reports page offers a printable PDF time sheet and a CSV export; employer, personnel number and time card number for the PDF are optional and set under Einstellungen.
 
 ## Authentication URL and Passkeys
 
@@ -174,6 +174,7 @@ Run these commands from the `zeitlotse` directory:
 | Follow database logs | `docker compose logs -f db` |
 | Update application | `bash scripts/update.sh` |
 | Create encrypted database backup | `bash scripts/backup.sh` |
+| Daily automatic backup | `sudo bash scripts/enable-auto-backup.sh` |
 | Restore a backup | `bash scripts/restore.sh backups/FILE.dump.gpg` |
 
 ### Update procedure
@@ -189,6 +190,8 @@ Run `bash scripts/update.sh` on the server in the original repository checkout, 
 ### Backup and restore
 
 `bash scripts/backup.sh` creates a PostgreSQL custom-format dump and encrypts it with OpenPGP/AES-256. The passphrase is stored as `BACKUP_ENCRYPTION_PASSPHRASE` in the protected `.env`. Preserve a copy of the `.env` and backup-encryption passphrase securely and separately from the server. Keep encrypted backups off-host as well.
+
+`sudo bash scripts/enable-auto-backup.sh` (once, requires systemd; `--disable` reverts it) creates a backup every night and deletes backups in `backups/` older than `BACKUP_KEEP_DAYS` in `.env` (default 90) after each successful run. This includes manual and update backups in that folder.
 
 Restore imports the backup into a new database, switches only after success and keeps the previous database as `zeitlotse_before_*`. Run `bash scripts/restore.sh backups/FILE.dump.gpg` and enter `RESTORE` when prompted. Never guess a backup passphrase.
 
@@ -277,6 +280,7 @@ Use these documents as the source of truth. If this LLM reference conflicts with
 - [Environment template](.env.example)
 - [Update script](scripts/update.sh)
 - [Backup script](scripts/backup.sh)
+- [Automatic backups](scripts/enable-auto-backup.sh)
 - [Restore script](scripts/restore.sh)
 
 ## Instructions for AI assistants

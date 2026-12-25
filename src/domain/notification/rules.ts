@@ -1,4 +1,4 @@
-export const notificationEvents = ["missing_day", "open_interval", "balance", "day_closed"] as const;
+export const notificationEvents = ["missing_day", "open_interval", "balance", "day_closed", "target_reached"] as const;
 export type NotificationEvent = typeof notificationEvents[number];
 
 /** Yesterday is complete only once the morning has begun: phones may still deliver offline bookings. */

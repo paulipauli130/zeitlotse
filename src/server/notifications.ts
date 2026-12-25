@@ -3,7 +3,7 @@ import { addDays } from "@/domain/time/calendar";
 import { balanceZone, entersZone, isOpenTooLong, localClock, missingDays, MISSING_DAY_LOOKBACK, type BalanceZone, type NotificationEvent } from "@/domain/notification/rules";
 import { pool } from "@/lib/db-pool";
 import { withUserTransaction } from "@/server/api";
-import { calculateDays } from "@/server/workdays";
+import { calculateDays, loadTodayProgress, type TodayProgress } from "@/server/workdays";
 
 type Queryable = Pool | PoolClient;
 
@@ -16,18 +16,19 @@ export type NotificationSettings = {
   balanceAboveMinutes: number | null;
   balanceBelowMinutes: number | null;
   dayClosed: boolean;
+  targetReached: boolean;
   /** Send by e-mail. Devices with push messages are independent of this. */
   email: boolean;
 };
 
 const DEFAULTS: NotificationSettings = {
-  missingDay: false, openInterval: false, openIntervalMinutes: 600, balance: false, balanceAboveMinutes: 1200, balanceBelowMinutes: -600, dayClosed: false, email: true,
+  missingDay: false, openInterval: false, openIntervalMinutes: 600, balance: false, balanceAboveMinutes: 1200, balanceBelowMinutes: -600, dayClosed: false, targetReached: false, email: true,
 };
 
 export async function getNotificationSettings(db: Queryable, userId: string): Promise<NotificationSettings> {
   return (await db.query(
     `SELECT missing_day AS "missingDay", open_interval AS "openInterval", open_interval_minutes AS "openIntervalMinutes", balance,
-       balance_above_minutes AS "balanceAboveMinutes", balance_below_minutes AS "balanceBelowMinutes", day_closed AS "dayClosed", email
+       balance_above_minutes AS "balanceAboveMinutes", balance_below_minutes AS "balanceBelowMinutes", day_closed AS "dayClosed", target_reached AS "targetReached", email
      FROM notification_settings WHERE user_id = $1`,
     [userId],
   )).rows[0] ?? DEFAULTS;
@@ -35,20 +36,20 @@ export async function getNotificationSettings(db: Queryable, userId: string): Pr
 
 export async function saveNotificationSettings(client: PoolClient, userId: string, value: NotificationSettings): Promise<void> {
   await client.query(
-    `INSERT INTO notification_settings AS s (user_id, missing_day, missing_day_since, open_interval, open_interval_minutes, balance, balance_above_minutes, balance_below_minutes, day_closed, email)
-     SELECT id, $2, (now() AT TIME ZONE timezone)::date, $3, $4, $5, $6, $7, $8, $9 FROM app_users WHERE id = $1
+    `INSERT INTO notification_settings AS s (user_id, missing_day, missing_day_since, open_interval, open_interval_minutes, balance, balance_above_minutes, balance_below_minutes, day_closed, email, target_reached)
+     SELECT id, $2, (now() AT TIME ZONE timezone)::date, $3, $4, $5, $6, $7, $8, $9, $10 FROM app_users WHERE id = $1
      ON CONFLICT (user_id) DO UPDATE SET
        missing_day_since = CASE WHEN s.missing_day THEN s.missing_day_since ELSE EXCLUDED.missing_day_since END,
        balance_zone = CASE WHEN s.balance AND (s.balance_above_minutes, s.balance_below_minutes) IS NOT DISTINCT FROM (EXCLUDED.balance_above_minutes, EXCLUDED.balance_below_minutes)
          THEN s.balance_zone ELSE 'inside' END,
        missing_day = EXCLUDED.missing_day, open_interval = EXCLUDED.open_interval, open_interval_minutes = EXCLUDED.open_interval_minutes, balance = EXCLUDED.balance,
-       balance_above_minutes = EXCLUDED.balance_above_minutes, balance_below_minutes = EXCLUDED.balance_below_minutes, day_closed = EXCLUDED.day_closed, email = EXCLUDED.email, updated_at = now()`,
-    [userId, value.missingDay, value.openInterval, value.openIntervalMinutes, value.balance, value.balanceAboveMinutes, value.balanceBelowMinutes, value.dayClosed, value.email],
+       balance_above_minutes = EXCLUDED.balance_above_minutes, balance_below_minutes = EXCLUDED.balance_below_minutes, day_closed = EXCLUDED.day_closed, email = EXCLUDED.email, target_reached = EXCLUDED.target_reached, updated_at = now()`,
+    [userId, value.missingDay, value.openInterval, value.openIntervalMinutes, value.balance, value.balanceAboveMinutes, value.balanceBelowMinutes, value.dayClosed, value.email, value.targetReached],
   );
 }
 
 /** Column of the switch per event. Only these fixed names ever reach the SQL text. */
-const switches: Record<NotificationEvent, string> = { missing_day: "missing_day", open_interval: "open_interval", balance: "balance", day_closed: "day_closed" };
+const switches: Record<NotificationEvent, string> = { missing_day: "missing_day", open_interval: "open_interval", balance: "balance", day_closed: "day_closed", target_reached: "target_reached" };
 
 export async function turnOffNotifications(client: PoolClient, userId: string, events: readonly NotificationEvent[]): Promise<void> {
   await client.query("UPDATE notification_settings SET " + events.map((event) => switches[event] + " = false").join(", ") + ", updated_at = now() WHERE user_id = $1", [userId]);
@@ -89,6 +90,8 @@ async function findMissingDays(db: Queryable, userId: string, from: string, to: 
 const openWork = async (db: Queryable, userId: string): Promise<Date | null> =>
   (await db.query("SELECT starts_at FROM time_entries WHERE user_id = $1 AND entry_type = 'work' AND ends_at IS NULL", [userId])).rows[0]?.starts_at ?? null;
 
+const targetReached = (progress: TodayProgress) => progress.working && !progress.onBreak && progress.neededMinutes !== null && progress.liveMinutes >= progress.neededMinutes;
+
 /** Checks one account and fills its outbox. The user row is locked, so parallel workers take turns. */
 export function planAccount(userId: string, now = new Date(), mail = true): Promise<void> {
   return withUserTransaction(userId, async (client) => {
@@ -105,6 +108,10 @@ export function planAccount(userId: string, now = new Date(), mail = true): Prom
       const startsAt = await openWork(client, userId);
       // Dated by its beginning: passing midnight does not make it a new event.
       if (startsAt && isOpenTooLong(startsAt, now, row.open_interval_minutes)) await enqueueNotification(client, userId, "open_interval", localClock(startsAt, row.timezone).date, mail);
+    }
+    if (row.target_reached) {
+      const progress = await loadTodayProgress(client, userId);
+      if (targetReached(progress)) await enqueueNotification(client, userId, "target_reached", progress.today, mail);
     }
     if (row.balance) {
       const { balance } = (await client.query("SELECT COALESCE(SUM(amount_minutes), 0)::int AS balance FROM ledger_entries WHERE user_id = $1", [userId])).rows[0];
@@ -126,6 +133,10 @@ export async function stillApplies(userId: string, event: NotificationEvent, loc
   if (event === "open_interval") {
     const startsAt = await openWork(pool, userId);
     return startsAt !== null && localClock(startsAt, row.timezone).date === localDate;
+  }
+  if (event === "target_reached") {
+    const progress = await loadTodayProgress(pool, userId);
+    return progress.today === localDate && targetReached(progress);
   }
   return true;
 }

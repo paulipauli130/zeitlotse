@@ -19,6 +19,7 @@ Die Nachrichten laufen über den Push-Dienst des Browserherstellers (Apple, Goog
 | Fehlende Erfassung | Vergangener Tag mit Sollzeit ohne Arbeitszeit, Abwesenheit, Berufsschule, Bereitschaftsgutschrift oder Abschluss. Geprüft ab 8 Uhr am Folgetag, bis zu 7 Tage zurück und nur ab dem Tag des Einschaltens | der fehlende Tag | – |
 | Laufende Arbeitszeit | Seit dem Einstempeln ist mindestens die eingestellte Zeit vergangen. Pausen zählen mit | Tag des Einstempelns | 1 bis 48 Stunden, Standard 10 |
 | Gleitzeitkonto | Der gebuchte Saldo überschreitet den oberen oder unterschreitet den unteren Grenzwert. Der Grenzwert selbst löst nicht aus | Tag der Feststellung | je Richtung, leer für aus; Standard +20 und −10 Stunden |
+| Feierabend | Während der Arbeit ist die Sollzeit für heute erreicht, Gutschriften eingerechnet. Nicht während einer Pause | der heutige Tag | – |
 | Tagesabschluss | Der heutige oder gestrige Tag wurde abgeschlossen; ältere Tage lösen keine E-Mail aus | der abgeschlossene Tag | – |
 
 - Alle Tage richten sich nach der Zeitzone des Kontos. Die laufende Zeit wird aus Zeitpunkten berechnet und stimmt deshalb auch über Mitternacht und bei der Zeitumstellung.

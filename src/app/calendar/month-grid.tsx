@@ -13,7 +13,7 @@ export function MonthGrid({ month, today, entries, standby, period, onSelect }: 
       {monthWeeks(month).flat().map((date) => {
         const duty = standby.get(date);
         const entry = entries.get(date) ?? duty;
-        const labels = [entries.get(date), duty].flatMap((item) => item ? [item.kind === "standby" ? "Bereitschaft " + hours(item.durationMinutes ?? 0) + " h" : item.description || kindLabels[item.kind]] : []);
+        const labels = [entries.get(date), duty].flatMap((item) => item ? [item.kind === "standby" ? "Bereitschaft " + hours(item.durationMinutes ?? 0) + " h" : (item.description || kindLabels[item.kind]) + (item.halfDay ? " (halber Tag)" : "")] : []);
         const classes = ["zeit-calendar-day", entry && "zeit-kind-" + entry.kind, isoWeekday(date) > 5 && "is-weekend", date === today && "is-today", !date.startsWith(month) && "is-outside"];
         return (
           <button
@@ -24,7 +24,7 @@ export function MonthGrid({ month, today, entries, standby, period, onSelect }: 
             onClick={() => onSelect(date)}
           >
             <span className="zeit-calendar-number">{Number(date.slice(8))}</span>
-            {entry && <span className="zeit-calendar-label">{shortLabels[entry.kind]}</span>}
+            {entry && <span className="zeit-calendar-label">{entry.halfDay && "½ "}{shortLabels[entry.kind]}</span>}
             {duty && entry !== duty && <span className="zeit-calendar-duty zeit-kind-standby" />}
           </button>
         );

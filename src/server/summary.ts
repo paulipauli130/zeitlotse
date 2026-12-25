@@ -4,6 +4,7 @@ import { daysBetween } from "@/domain/time/calendar";
 import { pool } from "@/lib/auth";
 import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError } from "@/server/api";
+import { loadLabourHints } from "@/server/labour-hints";
 import { calculateDays } from "@/server/workdays";
 
 const rangeSchema = z.object({ from: calendarDateSchema, to: calendarDateSchema }).refine((value) => value.to >= value.from);
@@ -17,7 +18,7 @@ export function parseReportRange(query: URLSearchParams): { from: string; to: st
 
 /** The figures of the report page; the PDF time sheet uses the same ones. */
 export async function loadSummary(userId: string, from: string, to: string): Promise<Summary> {
-  const [figures, stored, account] = await Promise.all([
+  const [figures, stored, account, notes, hints] = await Promise.all([
     calculateDays(pool, userId, from, to),
     pool.query(
       `SELECT w.local_date, w.target_minutes, w.actual_minutes, w.balance_minutes, w.status,
@@ -32,14 +33,17 @@ export async function loadSummary(userId: string, from: string, to: string): Pro
        FROM app_users u WHERE u.id = $1`,
       [userId],
     ),
+    pool.query("SELECT local_date, note FROM day_notes WHERE user_id = $1 AND local_date BETWEEN $2::date AND $3::date", [userId, from, to]),
+    loadLabourHints(userId, from, to),
   ]);
   const { today, first_day: firstDay, balance } = account.rows[0];
+  const noteOf = new Map(notes.rows.map((row) => [row.local_date as string, row.note as string]));
   const byDate = new Map(stored.rows.map((row) => [row.local_date as string, row]));
 
   const days = figures.flatMap((day): Day[] => {
     const row = byDate.get(day.localDate);
     if (row?.status === "closed") {
-      return [{ local_date: day.localDate, status: "closed", targetMinutes: row.target_minutes, scheduledMinutes: day.scheduledMinutes, actualMinutes: row.actual_minutes, balanceMinutes: row.balance_minutes, ledgerMinutes: row.ledger_minutes }];
+      return [{ local_date: day.localDate, status: "closed", targetMinutes: row.target_minutes, scheduledMinutes: day.scheduledMinutes, actualMinutes: row.actual_minutes, balanceMinutes: row.balance_minutes, ledgerMinutes: row.ledger_minutes, note: noteOf.get(day.localDate) ?? null }];
     }
     const recorded = day.hasWork || day.hasCredit || day.hasOpenEntry;
     // Past working days without any booking still owe their target, so they must be visible.
@@ -48,7 +52,7 @@ export async function loadSummary(userId: string, from: string, to: string): Pro
     const actualMinutes = day.workedMinutes + day.creditMinutes;
     return [{
       local_date: day.localDate, status: recorded ? "open" : "missing", targetMinutes: day.targetMinutes, scheduledMinutes: day.scheduledMinutes, actualMinutes,
-      balanceMinutes: day.targetMinutes === null ? null : actualMinutes - day.targetMinutes, ledgerMinutes: row?.ledger_minutes ?? 0,
+      balanceMinutes: day.targetMinutes === null ? null : actualMinutes - day.targetMinutes, ledgerMinutes: row?.ledger_minutes ?? 0, note: noteOf.get(day.localDate) ?? null,
     }];
   });
   const totals = days.reduce((sum, day) => ({
@@ -56,5 +60,5 @@ export async function loadSummary(userId: string, from: string, to: string): Pro
     actualMinutes: sum.actualMinutes + day.actualMinutes,
     balanceMinutes: sum.balanceMinutes + day.ledgerMinutes,
   }), { targetMinutes: 0, actualMinutes: 0, balanceMinutes: 0 });
-  return { from, to, today, days, totals, lifetimeBalanceMinutes: balance };
+  return { from, to, today, days, totals, lifetimeBalanceMinutes: balance, hints };
 }

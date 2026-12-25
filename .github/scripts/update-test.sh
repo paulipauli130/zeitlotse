@@ -111,6 +111,22 @@ healthy
 [[ -z "$(git status --porcelain)" ]]
 docker compose exec -T app grep -rlq "$next" .next/server
 
+step "Automatic backups"
+mkdir -p backups
+touch -d '91 days ago' backups/zeitlotse-old.dump.gpg backups/eigene-datei.txt
+touch -d '89 days ago' backups/zeitlotse-recent.dump.gpg
+# A failing backup must not delete anything.
+if BACKUP_ENCRYPTION_PASSPHRASE=x bash scripts/backup.sh --prune /nonexistent/x.dump.gpg; then echo "An impossible backup was reported as successful"; exit 1; fi
+[[ -e backups/zeitlotse-old.dump.gpg ]]
+sudo bash scripts/enable-auto-backup.sh || { sudo journalctl -u zeitlotse-backup --no-pager | tail -30; exit 1; }
+[[ ! -e backups/zeitlotse-old.dump.gpg && -e backups/eigene-datei.txt && -e backups/zeitlotse-recent.dump.gpg ]]
+[[ -n "$(find backups -name 'zeitlotse-2*.dump.gpg' -mmin -5 -size +0)" ]]
+systemctl is-active zeitlotse-backup.timer
+docker compose exec -T app sh -c 'test -e update-bridge/status/auto-backup && test -e update-bridge/status/backup'
+[[ -z "$(git status --porcelain)" ]]
+sudo bash scripts/enable-auto-backup.sh --disable
+if systemctl is-active zeitlotse-backup.timer; then echo "The timer is still active"; exit 1; fi
+
 step "The development version is installed only on request"
 git checkout --quiet --detach
 git commit --quiet --allow-empty --message "Development version"
