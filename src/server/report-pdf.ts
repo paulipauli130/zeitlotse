@@ -38,6 +38,7 @@ export function remark(day: Day | undefined, detail: DayDetail | undefined): str
     const label = kindLabels[detail.kind];
     parts.push(!detail.description ? label : detail.kind === "public_holiday" ? detail.description : label + " (" + detail.description + ")");
   }
+  if (detail?.standbyMinutes) parts.push("Bereitschaft " + formatMinutes(detail.standbyMinutes) + " h");
   if (day?.status === "closed" && day.balanceMinutes !== day.ledgerMinutes) parts.push("Saldo korrigiert");
   if (day?.status === "open") parts.push("noch offen");
   if (day?.status === "missing") parts.push("ohne Buchung");
@@ -113,6 +114,8 @@ export function buildReport({ summary, details, person }: ReportData): TDocument
     const count = summary.days.filter((day) => details.get(day.local_date)?.kind === kind && countsAsWorkday(kind, day.local_date, day.targetMinutes)).length;
     return count ? [kindLabels[kind] + ": " + count] : [];
   });
+  const standby = [...details.values()].filter((detail) => detail.standbyMinutes);
+  const standbyText = standby.length ? "Bereitschaft: " + standby.length + (standby.length === 1 ? " Tag, " : " Tage, ") + formatMinutes(standby.reduce((sum, detail) => sum + detail.standbyMinutes, 0)) + " h\n" : "";
   const field = (label: string, value: string | null): Content => ({
     stack: [{ text: label, fontSize: 7.5, color: MUTED }, { text: value || "–", fontSize: 10, bold: true, margin: [0, 1.5, 0, 0] }],
   });
@@ -155,6 +158,7 @@ export function buildReport({ summary, details, person }: ReportData): TDocument
           },
           { fontSize: 8, color: MUTED, margin: [0, 7, 0, 0], text: [
             ...(counts.length ? ["Arbeitstage nach Art: " + counts.join("  ·  ") + "\n"] : []),
+            standbyText,
             provisional ? provisional + (provisional === 1 ? " Tag ist" : " Tage sind") + " noch nicht abgeschlossen, die Werte sind vorläufig. " : "",
             "Alle Zeiten in Stunden und Minuten.",
           ] },

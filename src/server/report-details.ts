@@ -8,6 +8,8 @@ export type DayDetail = {
   breakMinutes: number;
   kind: EntryKind | null;
   description: string | null;
+  /** Hours on call, whether or not they count as working time. */
+  standbyMinutes: number;
 };
 
 export async function loadPerson(userId: string): Promise<Person> {
@@ -27,7 +29,7 @@ export async function loadDayDetails(userId: string, from: string, to: string): 
        WHERE u.id = $1
      )
      SELECT day.local_date, work.intervals, COALESCE(breaks.minutes, 0)::int AS break_minutes,
-       CASE WHEN school.id IS NOT NULL THEN 'school' ELSE absence.absence_type END AS kind, absence.description
+       CASE WHEN school.id IS NOT NULL THEN 'school' ELSE absence.absence_type END AS kind, absence.description, COALESCE(standby.duration_minutes, 0) AS standby_minutes
      FROM days day
      LEFT JOIN LATERAL (
        SELECT json_agg(json_build_array(
@@ -50,10 +52,11 @@ export async function loadDayDetails(userId: string, from: string, to: string): 
        SELECT absence_type, description FROM absences
        WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= day.local_date AND ends_on >= day.local_date
        ORDER BY created_at LIMIT 1
-     ) absence ON true`,
+     ) absence ON true
+     LEFT JOIN standby_days standby ON standby.user_id = $1 AND standby.local_date = day.local_date`,
     [userId, from, to],
   );
   return new Map(result.rows.map((row) => [row.local_date as string, {
-    intervals: row.intervals ?? [], breakMinutes: row.break_minutes, kind: row.kind, description: row.description,
+    intervals: row.intervals ?? [], breakMinutes: row.break_minutes, kind: row.kind, description: row.description, standbyMinutes: row.standby_minutes,
   }]));
 }

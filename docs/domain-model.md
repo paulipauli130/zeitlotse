@@ -46,6 +46,7 @@ Protokolliert relevante Änderungen mit Akteur, Aktion, Objekt, Zeitpunkt und Ä
 - Ohne gültiges Arbeitszeitmodell ist die Sollzeit unbekannt (nicht 0) und der Abschluss nicht möglich.
 - Nach Tagesabschluss sind neue Buchungen und Bearbeitungen gesperrt. Der Saldo lässt sich mit Grund und Auditspur korrigieren.
 - Das Löschen einer Buchung, Abwesenheit, eines Berufsschultags oder Arbeitstags öffnet jeden davon berührten abgeschlossenen Tag wieder. Alle Ledger-Buchungen des Tages, auch Korrekturen, erhalten dabei Gegenbuchungen (`reversal`). Der nächste Abschluss bucht neu.
+- Bereitschaft (`standby_days`) hat höchstens einen Eintrag je Datum und schließt andere Einträge nicht aus. `duration_minutes` dokumentiert die Stunden, nur `credit_minutes` zählt zur Ist-Zeit. Ohne Anrechnung verändert sie keinen Tag und ist deshalb auch an abgeschlossenen Tagen möglich.
 - Kalendereinträge über mehrere Tage lassen belegte und abgeschlossene Tage aus. Der Zeitraum wird dafür in Teilzeiträume zerlegt.
 - Wird ein Tag aus einer mehrtägigen Abwesenheit gelöscht, bleibt der übrige Zeitraum erhalten.
 - Vergangene Tage mit Sollzeit, aber ohne Erfassung, werden ausgewiesen und erst durch den Abschluss gebucht.

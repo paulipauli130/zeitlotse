@@ -1,4 +1,4 @@
-export type Profile = { name: string; email: string; timezone: string; federal_state: string | null; employer: string | null; personnel_number: string | null; time_card_number: string | null };
+export type Profile = { id: string; name: string; email: string; timezone: string; federal_state: string | null; employer: string | null; personnel_number: string | null; time_card_number: string | null };
 export type Schedule = {
   id: string; name: string; valid_from: string; valid_until: string | null;
   monday_minutes: number; tuesday_minutes: number; wednesday_minutes: number; thursday_minutes: number;

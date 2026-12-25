@@ -18,6 +18,7 @@ Diese Pakete werden für den Betrieb der Anwendung benötigt.
 | `postgres` | postgres.js-Treiber für die Startskripte `scripts/migrate.mjs` und `scripts/start.mjs`. |
 | `nodemailer` | Versand von Verifizierungs-, Passwort-Reset- und E-Mail-OTP-Nachrichten über SMTP. |
 | `pdfmake` | Erzeugung des Arbeitszeitnachweises als PDF auf dem Server, mit den mitgelieferten Roboto-Schriften. |
+| `ical.js` | Lesen von iCal-Kalendern einschließlich Serienterminen, nur im Browser. |
 | `qrcode` | Erzeugung von QR-Codes für die Einrichtung eines TOTP-Authenticators. |
 | `zod` | Serverseitige Validierung von API-Eingaben und Datenstrukturen. |
 

@@ -27,9 +27,9 @@ export async function readLimitedBody(request: Request | Response, maxBytes = MA
 }
 
 /** Parses a size-limited JSON body. Invalid or oversized bodies yield null and fail validation. */
-export async function readJson(request: Request): Promise<unknown> {
+export async function readJson(request: Request, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
   try {
-    const body = await readLimitedBody(request);
+    const body = await readLimitedBody(request, maxBytes);
     return body ? JSON.parse(new TextDecoder().decode(body)) : null;
   } catch {
     return null;

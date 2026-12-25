@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - name: Validate shell scripts
         run: |
-          for script in install.sh scripts/backup.sh scripts/restore.sh scripts/update.sh; do bash -n "$script"; done
+          for script in install.sh scripts/*.sh; do bash -n "$script"; done
           shellcheck --severity=warning install.sh scripts/*.sh .github/scripts/*.sh
           for script in scripts/*.mjs; do node --check "$script"; done
       - name: Setup Node.js
@@ -131,6 +131,16 @@ jobs:
             exit 1
           fi
           echo "Real installer, database migrations, bootstrap key, first admin, session login and admin API passed."
+
+          echo "::group::Calendar links from inside the container"
+          api() { curl --silent --show-error --max-time 30 --cookie /tmp/zeitlotse-cookies.txt --request POST --header 'Origin: http://localhost:3180' --header 'Content-Type: application/json' --data "$2" "http://127.0.0.1:3180/api/v1/calendar/links$1"; }
+          fetch_link() { id="$(api "" "{\"name\":\"$1\",\"url\":\"$2\"}" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')"; api /fetch "{\"id\":\"$id\"}"; }
+          fixture="$GITHUB_REPOSITORY/$GITHUB_SHA/tests/fixtures/calendar.ics"
+          fetch_link Direkt "https://raw.githubusercontent.com/$fixture" | grep -q 'BEGIN:VCALENDAR'
+          fetch_link Weiterleitung "https://github.com/$GITHUB_REPOSITORY/raw/$GITHUB_SHA/tests/fixtures/calendar.ics" | grep -q 'BEGIN:VCALENDAR'
+          # This public name resolves to 127.0.0.1 and must be refused.
+          fetch_link Intern "https://localtest.me/a.ics" | grep -q 'nicht abgerufen'
+          echo "::endgroup::"
 
           echo "::group::Restricted database role"
           app_sql() { docker compose exec -T app node -e '

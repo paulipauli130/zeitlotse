@@ -4,8 +4,8 @@ import { eachDay, entryKinds, isoWeekday, kindLabels, type EntryKind } from "@/d
 import { formatCalendarDate, formatMinutes, parseDuration } from "@/lib/format";
 import type { CalendarDay, CalendarEntry, Period } from "./types";
 
-export type FormValues = { kind: EntryKind; description: string; credit: string; weekdays: number[]; status: string };
-export const emptyForm: FormValues = { kind: "vacation", description: "", credit: "8:00", weekdays: [1, 2, 3, 4, 5], status: "scheduled" };
+export type FormValues = { kind: EntryKind; description: string; credit: string; duration: string; counted: string; weekdays: number[]; status: string };
+export const emptyForm: FormValues = { kind: "vacation", description: "", credit: "8:00", duration: "", counted: "0:00", weekdays: [1, 2, 3, 4, 5], status: "scheduled" };
 
 const explanations: Record<EntryKind, string> = {
   vacation: "Sollzeit wird gutgeschrieben",
@@ -14,52 +14,66 @@ const explanations: Record<EntryKind, string> = {
   day_off: "Bezahlt frei, z. B. Sonderurlaub",
   flex_day: "Baut Überstunden ab",
   school: "Stunden selbst festlegen",
+  standby: "Eigene Stunden, auch zusätzlich zum Arbeitstag",
 };
 
 type Props = {
   period: Period; values: FormValues; editing: CalendarEntry | null; busy: boolean;
-  entries: Map<string, CalendarEntry>; days: Map<string, CalendarDay>;
+  entries: Map<string, CalendarEntry>; standby: Map<string, CalendarEntry>; days: Map<string, CalendarDay>;
   onPeriod: (period: Period) => void; onValues: (values: FormValues) => void;
   onSave: () => void; onCancel: () => void; onEdit: (entry: CalendarEntry) => void; onDelete: (entry: CalendarEntry) => void;
 };
 
-export function EntryForm({ period, values, editing, busy, entries, days, onPeriod, onValues, onSave, onCancel, onEdit, onDelete }: Props) {
+export function EntryForm({ period, values, editing, busy, entries, standby, days, onPeriod, onValues, onSave, onCancel, onEdit, onDelete }: Props) {
   const { startsOn, endsOn } = period;
   const school = values.kind === "school";
   const validPeriod = Boolean(startsOn && endsOn && startsOn <= endsOn);
   const severalDays = validPeriod && startsOn !== endsOn;
-  const existing = startsOn === endsOn ? entries.get(startsOn) : undefined;
-  // An entry can become another kind only within its own table.
-  const kinds = entryKinds.filter((kind) => !editing || (kind === "school") === (editing.kind === "school"));
+  const duty = values.kind === "standby";
+  const singleDate = editing?.kind === "school" || editing?.kind === "standby";
+  const existing = startsOn === endsOn && !editing ? [entries.get(startsOn), standby.get(startsOn)].flatMap((entry) => entry ?? []) : [];
+  // School and standby are records of their own; only the other kinds can be turned into each other.
+  const kinds = entryKinds.filter((kind) => editing
+    ? kind === editing.kind || (!singleDate && kind !== "school" && kind !== "standby")
+    : !existing.some((entry) => (entry.kind === "standby") === (kind === "standby")));
+  const duration = parseDuration(values.duration);
+  const counted = parseDuration(values.counted);
   const selected = validPeriod ? eachDay(startsOn, endsOn).slice(0, 367) : [];
   const count = selected.filter((date) => {
-    const taken = entries.get(date);
-    if ((taken && taken.id !== editing?.id) || days.get(date)?.closed) return false;
-    return school ? !severalDays || values.weekdays.includes(isoWeekday(date)) : countsAsWorkday(values.kind, date, days.get(date)?.targetMinutes ?? null);
+    const taken = (duty ? standby : entries).get(date);
+    const closed = days.get(date)?.closed && (!duty || counted);
+    if ((taken && taken.id !== editing?.id) || closed) return false;
+    return school || duty ? !severalDays || values.weekdays.includes(isoWeekday(date)) : countsAsWorkday(values.kind, date, days.get(date)?.targetMinutes ?? null);
   }).length;
-  const creditValid = !school || parseDuration(values.credit) !== null;
+  const hoursValid = school ? parseDuration(values.credit) !== null : !duty || (Boolean(duration) && counted !== null && counted <= (duration ?? 0));
+  const countText = school ? ["Schultag", "Schultage"] : duty ? ["Tag", "Tage"] : ["Arbeitstag", "Arbeitstage"];
+  const dayHours = school ? parseDuration(values.credit) : duty ? duration : null;
 
-  if (existing && !editing) {
-    return (
-      <div className={"zeit-kind-" + existing.kind + " mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] p-4 text-sm"}>
-        <span className="flex items-center gap-2"><i className="zeit-kind-dot" /><span><strong>{existing.description || kindLabels[existing.kind]}</strong> · {formatCalendarDate(existing.startsOn)}{existing.endsOn !== existing.startsOn && " – " + formatCalendarDate(existing.endsOn)}</span></span>
-        <span className="flex gap-4"><button onClick={() => onEdit(existing)} className={editLink}>Bearbeiten</button><button disabled={busy} onClick={() => onDelete(existing)} className={deleteLink}>Löschen</button></span>
-      </div>
-    );
+  const cards = existing.map((entry) => (
+    <div key={entry.id} className={"zeit-kind-" + entry.kind + " mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] p-4 text-sm"}>
+      <span className="flex items-center gap-2"><i className="zeit-kind-dot" /><span><strong>{entry.description || kindLabels[entry.kind]}</strong> · {formatCalendarDate(entry.startsOn)}{entry.endsOn !== entry.startsOn && " – " + formatCalendarDate(entry.endsOn)}{entry.durationMinutes !== null && " · " + formatMinutes(entry.durationMinutes) + " h"}</span></span>
+      <span className="flex gap-4"><button onClick={() => onEdit(entry)} className={editLink}>Bearbeiten</button><button disabled={busy} onClick={() => onDelete(entry)} className={deleteLink}>Löschen</button></span>
+    </div>
+  ));
+  if (!kinds.length) return <>{cards}</>;
+  if (!kinds.includes(values.kind)) {
+    // The day already has an entry of the chosen kind, so only the remaining kinds are offered.
+    return <>{cards}<button type="button" onClick={() => onValues({ ...values, kind: kinds[0] })} className={"mt-4 text-sm " + secondaryButton}>{kinds.length === 1 ? kindLabels[kinds[0]] + " zusätzlich eintragen" : "Weiteren Eintrag hinzufügen"}</button></>;
   }
 
   return (
+    <>{cards}
     <form className="mt-5" onSubmit={(event) => { event.preventDefault(); onSave(); }}>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={editing && school ? "Datum" : "Von"} type="date" required value={startsOn} onChange={(event) => onPeriod({ startsOn: event.target.value, endsOn: (editing && school) || event.target.value > endsOn ? event.target.value : endsOn })} />
-        {!(editing && school) && <Field label="Bis" type="date" required min={startsOn} value={endsOn} onChange={(event) => onPeriod({ startsOn, endsOn: event.target.value })} />}
+        <Field label={singleDate ? "Datum" : "Von"} type="date" required value={startsOn} onChange={(event) => onPeriod({ startsOn: event.target.value, endsOn: singleDate || event.target.value > endsOn ? event.target.value : endsOn })} />
+        {!singleDate && <Field label="Bis" type="date" required min={startsOn} value={endsOn} onChange={(event) => onPeriod({ startsOn, endsOn: event.target.value })} />}
       </div>
       <fieldset className="mt-4">
         <legend className="text-sm font-semibold">Was möchtest du eintragen?</legend>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {kinds.map((kind) => (
             <label key={kind} className={"zeit-kind-tile zeit-kind-" + kind}>
-              <input type="radio" name="kind" className="sr-only" checked={values.kind === kind} onChange={() => onValues({ ...values, kind })} />
+              <input type="radio" name="kind" className="sr-only" checked={values.kind === kind} onChange={() => onValues({ ...values, kind, weekdays: kind === "standby" ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5] })} />
               <i className="zeit-kind-dot" /><span>{kindLabels[kind]}<small>{explanations[kind]}</small></span>
             </label>
           ))}
@@ -67,10 +81,19 @@ export function EntryForm({ period, values, editing, busy, entries, days, onPeri
       </fieldset>
       {school ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <Field label="Gutschrift pro Tag (Stunden, z. B. 8:00)" inputMode="text" required aria-invalid={!creditValid} disabled={values.status === "cancelled"} value={values.credit} onChange={(event) => onValues({ ...values, credit: event.target.value })} />
+          <Field label="Gutschrift pro Tag (Stunden, z. B. 8:00)" inputMode="text" required aria-invalid={!hoursValid} disabled={values.status === "cancelled"} value={values.credit} onChange={(event) => onValues({ ...values, credit: event.target.value })} />
           {editing && <Select label="Status" value={values.status} onChange={(event) => onValues({ ...values, status: event.target.value })} options={[["scheduled", "Geplant"], ["attended", "Besucht"], ["cancelled", "Ausgefallen"]]} />}
-          {!editing && severalDays && (
-            <fieldset className="sm:col-span-2">
+        </div>
+      ) : duty ? (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="Bereitschaft pro Tag (Stunden, z. B. 15:00)" inputMode="text" required aria-invalid={values.duration !== "" && !duration} value={values.duration} onChange={(event) => onValues({ ...values, duration: event.target.value })} />
+          <Field label="Davon als Arbeitszeit angerechnet" inputMode="text" required aria-invalid={counted === null || counted > (duration ?? 1440)} value={values.counted} onChange={(event) => onValues({ ...values, counted: event.target.value })} />
+          <p className="text-xs text-[var(--muted)] sm:col-span-2">Bei 0:00 wird die Bereitschaft nur dokumentiert und verändert dein Gleitzeitkonto nicht. Einsätze während der Bereitschaft stempelst du wie normale Arbeitszeit.</p>
+          <div className="grid sm:col-span-2"><Field label="Bezeichnung (optional)" maxLength={200} placeholder="z. B. Winterdienst" value={values.description} onChange={(event) => onValues({ ...values, description: event.target.value })} /></div>
+        </div>
+      ) : <div className="mt-4 grid"><Field label="Bezeichnung (optional)" maxLength={200} placeholder={values.kind === "day_off" ? "z. B. Umzug" : ""} value={values.description} onChange={(event) => onValues({ ...values, description: event.target.value })} /></div>}
+          {(school || duty) && !editing && severalDays && (
+            <fieldset className="mt-4">
               <legend className="text-sm font-semibold">An diesen Wochentagen</legend>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
                 {weekdays.map((name, index) => (
@@ -81,17 +104,15 @@ export function EntryForm({ period, values, editing, busy, entries, days, onPeri
               </div>
             </fieldset>
           )}
-        </div>
-      ) : <div className="mt-4 grid"><Field label="Bezeichnung (optional)" maxLength={200} placeholder={values.kind === "day_off" ? "z. B. Umzug" : ""} value={values.description} onChange={(event) => onValues({ ...values, description: event.target.value })} /></div>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button disabled={busy || !validPeriod || !creditValid || (school && !editing && severalDays && !values.weekdays.length)} className={primaryButton}>{editing ? "Änderungen speichern" : (values.kind === "day_off" ? "Freien Tag" : kindLabels[values.kind]) + " eintragen"}</button>
+        <button disabled={busy || !validPeriod || !hoursValid || ((school || duty) && !editing && severalDays && !values.weekdays.length)} className={primaryButton}>{editing ? "Änderungen speichern" : (values.kind === "day_off" ? "Freien Tag" : kindLabels[values.kind]) + " eintragen"}</button>
         {editing && <button type="button" onClick={onCancel} className={secondaryButton}>Abbrechen</button>}
         <span className="text-sm text-[var(--muted)]">
-          {validPeriod ? count + (school ? (count === 1 ? " Schultag" : " Schultage") : count === 1 ? " Arbeitstag" : " Arbeitstage") : "Bitte einen gültigen Zeitraum wählen."}
-          {school && creditValid && values.status !== "cancelled" && " je " + formatMinutes(parseDuration(values.credit) ?? 0) + " h"}
+          {validPeriod ? count + " " + countText[count === 1 ? 0 : 1] : "Bitte einen gültigen Zeitraum wählen."}
+          {dayHours !== null && !(school && values.status === "cancelled") && " je " + formatMinutes(dayHours) + " h"}
         </span>
       </div>
       {!editing && severalDays && <p className="mt-2 text-xs text-[var(--muted)]">Bereits belegte Tage, zum Beispiel Feiertage im Urlaub, bleiben unverändert.</p>}
-    </form>
+    </form></>
   );
 }

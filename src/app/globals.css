@@ -203,6 +203,7 @@ a { color: inherit; text-decoration: none; }
 .zeit-kind-day_off { --kind: #1199b5; }
 .zeit-kind-flex_day { --kind: #d08a1d; }
 .zeit-kind-school { --kind: #3486dc; }
+.zeit-kind-standby { --kind: #c24a98; }
 .zeit-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .zeit-calendar-head { padding: 4px 0; text-align: center; color: var(--muted); font-size: 11px; font-weight: 700; }
 .zeit-settings-page .zeit-calendar-day { display: flex; min-height: 54px; flex-direction: column; align-items: flex-start; gap: 3px; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); padding: 5px 4px; color: var(--foreground); text-align: left; }
@@ -213,7 +214,8 @@ a { color: inherit; text-decoration: none; }
 .zeit-settings-page .zeit-calendar-day:focus-visible { outline: 3px solid var(--foreground); outline-offset: 1px; }
 .zeit-calendar-number { font-size: 13px; font-weight: 700; line-height: 1; }
 .zeit-calendar-day.is-today .zeit-calendar-number { border-radius: 99px; background: var(--brand-dark); margin: -3px; padding: 3px 6px; color: #fff; }
-.zeit-calendar-label { max-width: 100%; overflow: hidden; font-size: 10px; font-weight: 650; line-height: 1.2; }
+.zeit-calendar-label { max-width: 100%; overflow: hidden; font-size: 10px; font-weight: 650; letter-spacing: -.03em; line-height: 1.2; }
+.zeit-calendar-duty { width: 100%; height: 5px; margin-top: auto; border-radius: 3px; background: var(--kind); }
 .zeit-kind-dot { display: inline-block; width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; background: var(--kind); }
 .zeit-settings-page .zeit-kind-tile { display: flex; min-height: 58px; cursor: pointer; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; color: var(--foreground); }
 .zeit-settings-page .zeit-kind-tile:has(input:checked) { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 18%, var(--surface)); box-shadow: 0 0 0 1px var(--kind) inset; }
@@ -236,6 +238,7 @@ a { color: inherit; text-decoration: none; }
 html[data-theme="dark"] { background: #081321; color-scheme: dark; }
 html[data-theme="dark"] body { background: #081321; color: #e6edf6; }
 html[data-theme="dark"] .zeit-app { background: #081321; color: #e6edf6; }
+html[data-theme="dark"] .zeit-app :is(.text-red-600, .text-red-700) { color: #ff9aa2; }
 html[data-theme="dark"] .zeit-topbar { background: rgba(13, 28, 46, .92); border-color: #26364a; }
 html[data-theme="dark"] .zeit-mobile-nav { background: #101f32; border-color: #26364a; }
 html[data-theme="dark"] .zeit-mobile-nav a { color: #9aacc1; }

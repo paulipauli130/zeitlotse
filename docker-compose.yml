@@ -56,8 +56,13 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-Zeitlotse <noreply@example.invalid>}
       APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Berlin}
+      UPDATE_BRIDGE_DIR: /app/update-bridge
     ports:
       - "127.0.0.1:${APP_PORT:-3180}:3000"
+    # The app can only ask for an update here; see scripts/enable-web-update.sh.
+    volumes:
+      - ./update-bridge/request:/app/update-bridge/request
+      - ./update-bridge/status:/app/update-bridge/status:ro
     tmpfs:
       - /tmp
       - /app/.next/cache:uid=1001,gid=1001

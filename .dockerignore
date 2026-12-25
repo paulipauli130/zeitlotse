@@ -1,12 +1,19 @@
 node_modules
 .next
-.git
+# Only the names of the current branch and commit, for the version shown to administrators.
+.git/*
+!.git/HEAD
+!.git/packed-refs
+!.git/refs
+.git/refs/*
+!.git/refs/heads
 .env
 .env.*
 !.env.example
 npm-debug.log*
 coverage
 backups
+update-bridge
 .zeitlotse-restore.*
 .vitest
 test-results

@@ -126,7 +126,7 @@ SMTP_FROM=Zeitlotse <noreply@your-domain.example>
 
 The account IANA timezone controls local-day assignment. It must be selected before the first workday, absence or school-day record; the application rejects later changes to protect historical grouping. Manual datetime-local entries are interpreted in the account timezone, not the browser timezone. A same-day close requires completed work or a valid absence/school credit when the day's target is positive. A zero-target day may be closed without entries; historical days may also be closed without entries.
 
-Vacation, sickness, public holidays, paid days off, flex days and vocational school are entered on the calendar page (`/calendar`), not in the settings. A flex day earns no credit and reduces the flextime balance. Days already taken or closed within a period are skipped. The reports page offers a printable PDF time sheet and a CSV export; employer, personnel number and time card number for the PDF are optional and set under Einstellungen.
+Vacation, sickness, public holidays, paid days off, flex days and vocational school are entered on the calendar page (`/calendar`), not in the settings. A flex day earns no credit and reduces the flextime balance. Days already taken or closed within a period are skipped. Standby duty (Bereitschaft) has freely chosen hours and a separately chosen credited part, and may coincide with other entries. Events can be imported from iCal files or stored public https/webcal links after a preview; there is no automatic sync. Administrators manage accounts under `/admin` by account code only; names, e-mail addresses and time data are not shown. The reports page offers a printable PDF time sheet and a CSV export; employer, personnel number and time card number for the PDF are optional and set under Einstellungen.
 
 ## Authentication URL and Passkeys
 
@@ -173,6 +173,8 @@ Run these commands from the `zeitlotse` directory:
 | Restore a backup | `bash scripts/restore.sh backups/FILE.dump.gpg` |
 
 ### Update procedure
+
+Administrators can check for a new version under Administration (`/admin`, "Version und Updates"). To allow starting updates there, run `sudo bash scripts/enable-web-update.sh` once on the server (requires systemd; `--disable` reverts it). The app only drops an empty request file into `update-bridge/request`; a host service then runs `scripts/update.sh --yes`. The app never gets Docker or host access.
 
 When describing same-day closure, mention that today's workday requires at least one completed work interval or an active absence/school credit before it can be closed. Past workdays can still be closed without entries.
 

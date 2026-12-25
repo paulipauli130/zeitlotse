@@ -1,5 +1,5 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { pool } from "@/lib/db-pool";
+import { decryptSecret, encryptSecret } from "@/server/secrets";
 
 export type AdminSettings = {
   smtpHost: string;
@@ -46,22 +46,6 @@ export async function getAdminSettings(): Promise<AdminSettings> {
   };
 }
 
-function decryptAdminSecret(value: string): string {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret || secret.length < 32) throw new Error("AUTH_SECRET ist nicht ausreichend konfiguriert.");
-  const [prefix, version, ivValue, tagValue, encryptedValue] = value.split(":");
-  if (prefix !== "enc" || version !== "v1" || !ivValue || !tagValue || !encryptedValue) {
-    throw new Error("Das gespeicherte SMTP-Passwort hat ein ungültiges Verschlüsselungsformat.");
-  }
-  const key = createHash("sha256").update(secret).digest();
-  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivValue, "base64"));
-  decipher.setAuthTag(Buffer.from(tagValue, "base64"));
-  return Buffer.concat([
-    decipher.update(Buffer.from(encryptedValue, "base64")),
-    decipher.final(),
-  ]).toString("utf8");
-}
-
 export type RuntimeSmtpConfig = {
   host: string;
   port: number;
@@ -81,7 +65,7 @@ export async function getRuntimeSmtpConfig(): Promise<RuntimeSmtpConfig | null> 
   const user = values.get("smtp_user") ?? process.env.SMTP_USER ?? "";
   const storedPassword = values.get("smtp_password");
   const password = storedPassword
-    ? decryptAdminSecret(storedPassword)
+    ? decryptSecret(storedPassword)
     : process.env.SMTP_PASSWORD ?? "";
   if (!host || !user || !password) return null;
 
@@ -100,22 +84,6 @@ export async function getRuntimeSmtpConfig(): Promise<RuntimeSmtpConfig | null> 
   };
 }
 
-function encryptAdminSecret(value: string): string {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret || secret.length < 32) throw new Error("AUTH_SECRET ist nicht ausreichend konfiguriert.");
-  const key = createHash("sha256").update(secret).digest();
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
-  const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
-  return [
-    "enc",
-    "v1",
-    iv.toString("base64"),
-    cipher.getAuthTag().toString("base64"),
-    encrypted.toString("base64"),
-  ].join(":");
-}
-
 export async function saveAdminSettings(
   values: Record<string, string>,
   updatedBy: string,
@@ -126,7 +94,7 @@ export async function saveAdminSettings(
     await client.query("BEGIN");
     for (const [key, value] of Object.entries(values)) {
       if (!/^[a-z_]+$/.test(key) || key === "smtp_password" && !value) continue;
-      const storedValue = key === "smtp_password" ? encryptAdminSecret(value) : value;
+      const storedValue = key === "smtp_password" ? encryptSecret(value) : value;
       await client.query(
         `INSERT INTO app_settings (key, value, updated_at, updated_by)
          VALUES ($1, $2, now(), $3)

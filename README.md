@@ -72,7 +72,7 @@ cd zeitlotse
 bash install.sh
 ```
 
-Für spätere Updates im Projektverzeichnis genügt `bash scripts/update.sh`. Die vorhandene Konfiguration und Datenbank bleiben erhalten.
+Für spätere Updates im Projektverzeichnis genügt `bash scripts/update.sh`. Nach einmaligem `sudo bash scripts/enable-web-update.sh` startest du Updates auch in der Administration. Die vorhandene Konfiguration und Datenbank bleiben erhalten.
 
 Die Anwendung bindet standardmäßig ausschließlich an `127.0.0.1:3180`. Domain, TLS und Reverse Proxy werden separat nach Prüfung der Zielserver-Konfiguration eingerichtet.
 

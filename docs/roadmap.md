@@ -32,6 +32,10 @@
 - [x] CSV-Export der Tagesauswertung mit deutschem Excel-kompatiblem Trennzeichen.
 - [x] Arbeitszeitnachweis als PDF (A4 mit Heftrand) mit Arbeitgeber, Personal- und Zeitausweisnummer.
 - [x] Kalender für Urlaub, Krankheit, Feiertage, freie Tage, Gleittage und Berufsschule.
+- [x] Bereitschaft mit freien Stunden und eigener Anrechnung.
+- [x] iCal-Import aus Dateien und gespeicherten Links mit Vorschau.
+- [x] Nutzerverwaltung ohne personenbezogene Daten.
+- [x] Versionsprüfung und Update über die Weboberfläche.
 - [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).
 - [x] Gleitzeitkorrekturen mit Begründung und append-only Journal.
 - [x] Arbeitszeitmodelle mit Gültigkeitszeiträumen anlegen.
