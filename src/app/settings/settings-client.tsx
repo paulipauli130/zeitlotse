@@ -33,6 +33,7 @@ export function SettingsClient({ timezone }: { timezone: string }) {
       <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Dashboard</Link>
       <p className="mt-8 text-sm font-semibold text-[var(--brand)]">VERWALTUNG</p>
       <h1 className="mt-2 text-3xl font-bold">Einstellungen</h1>
+      <p className="mt-2 text-sm"><Link href="/welcome" className="text-[var(--brand)] underline">Einrichtungsassistent öffnen</Link></p>
       <ThemeSettings />
       {/* Sticky, because the forms are far below the top of this long page. */}
       {message && <p role="status" className="sticky top-2 z-10 mt-4 rounded-xl border border-[var(--line)] bg-slate-50 p-3 text-sm shadow-sm">{message}</p>}

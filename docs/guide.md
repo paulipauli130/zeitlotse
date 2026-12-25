@@ -48,6 +48,20 @@ Die Oberfläche ist responsiv gestaltet. Auf schmalen Bildschirmen wird die Navi
 
 SMTP-Zugangsdaten können in der Administration hinterlegt werden. Das SMTP-Passwort wird verschlüsselt in PostgreSQL gespeichert und für Passwort-Resets sowie E-Mail-MFA verwendet. Weitere Benutzerkonten sind standardmäßig deaktiviert. Wenn du die Registrierung in `/admin` freischaltest, benötigen neue Konten einen funktionierenden SMTP-Versand und eine E-Mail-Bestätigung.
 
+### Einrichtungsassistent
+
+Nach der ersten Anmeldung führt dich ein Assistent durch die wichtigsten Angaben:
+
+| Schritt | Was eingetragen wird |
+|---|---|
+| Arbeitszeit | Wochenstunden und Arbeitstage, auf Wunsch mit eigenen Stunden je Tag |
+| Feiertage | Gesetzliche Feiertage deines Bundeslands für dieses und das nächste Jahr |
+| Berufsschule | Feste Schultage pro Woche bis zum Ende des Schuljahrs |
+| Startwerte | Bisheriger Gleitzeitsaldo und Angaben für den Arbeitszeitnachweis |
+| Prüfen | Übersicht; erst hier wird alles zusammen gespeichert |
+
+Mit **Später einrichten** überspringst du den Assistenten. Du findest ihn jederzeit oben in den **Einstellungen**. Bis dahin gilt für neue Konten ein Standardmodell mit 40 Stunden von Montag bis Freitag, das der Assistent ersetzt. Ein eigenes Arbeitszeitmodell und ein bereits benutztes Gleitzeitkonto ändert er nicht. Feiertage und Schultage werden ab dem Tag eingetragen, ab dem deine Arbeitszeit gilt. Schulferien kennt Zeitlotse nicht; diese Tage löschst du im Kalender. Ist der Feiertagsdienst nicht erreichbar, wird alles andere trotzdem gespeichert.
+
 ### Anmelden und Passwort zurücksetzen
 
 Melde dich unter `/login` mit E-Mail-Adresse und Passwort an. Über **Passwort vergessen?** kannst du eine Reset-E-Mail anfordern. Der Link ist zeitlich begrenzt. Ein neues Passwort muss mindestens 12 Zeichen lang sein.

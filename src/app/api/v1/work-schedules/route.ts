@@ -1,67 +1,18 @@
-import type { PoolClient } from "pg";
 import { z } from "zod";
 import { pool } from "@/lib/auth";
-import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError, audit, readRoute, writeRoute } from "@/server/api";
+import { checkRange, createSchedule, scheduleFields as fields, scheduleValues as values } from "@/server/schedules";
 
 export const runtime = "nodejs";
 
-const minutes = z.number().int().min(0).max(1440);
-const fields = z.object({
-  name: z.string().trim().min(2).max(100),
-  validFrom: calendarDateSchema,
-  validUntil: calendarDateSchema.nullable().optional(),
-  mondayMinutes: minutes, tuesdayMinutes: minutes, wednesdayMinutes: minutes, thursdayMinutes: minutes,
-  fridayMinutes: minutes, saturdayMinutes: minutes, sundayMinutes: minutes,
-});
 const updateSchema = fields.extend({ id: z.string().uuid() });
 const idSchema = z.object({ id: z.string().uuid() });
-
-const values = (value: z.infer<typeof fields>) => [
-  value.name, value.validFrom, value.validUntil || null, value.mondayMinutes, value.tuesdayMinutes, value.wednesdayMinutes,
-  value.thursdayMinutes, value.fridayMinutes, value.saturdayMinutes, value.sundayMinutes,
-];
-
-function checkRange(value: { validFrom: string; validUntil?: string | null }) {
-  if (value.validUntil && value.validUntil <= value.validFrom) throw new ApiError("Das Enddatum muss nach dem Startdatum liegen.", 400);
-}
-
-const COPIED = "name, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes, saturday_minutes, sunday_minutes";
-
-/** Ends the model valid at the start; a temporary model gives way to it again afterwards. */
-async function interruptPredecessor(client: PoolClient, userId: string, validFrom: string, validUntil: string | null) {
-  const previous = (await client.query(
-    "SELECT id, valid_until FROM work_schedules WHERE user_id = $1 AND valid_from < $2::date AND (valid_until IS NULL OR valid_until > $2::date) FOR UPDATE",
-    [userId, validFrom],
-  )).rows[0];
-  if (!previous) return;
-  await client.query("UPDATE work_schedules SET valid_until = $3 WHERE id = $1 AND user_id = $2", [previous.id, userId, validFrom]);
-  if (validUntil && (previous.valid_until === null || previous.valid_until > validUntil)) {
-    await client.query(
-      `INSERT INTO work_schedules (user_id, valid_from, valid_until, ${COPIED}) SELECT user_id, $3, $4, ${COPIED} FROM work_schedules WHERE id = $1 AND user_id = $2`,
-      [previous.id, userId, validUntil, previous.valid_until],
-    );
-  }
-}
 
 export const GET = readRoute("Arbeitszeitmodelle konnten nicht geladen werden.", async ({ userId }) =>
   (await pool.query("SELECT * FROM work_schedules WHERE user_id = $1 ORDER BY valid_from DESC", [userId])).rows);
 
 export const POST = writeRoute({ schema: fields, invalid: "Ungültige Sollzeitangaben.", failed: "Arbeitszeitmodell konnte nicht gespeichert werden." }, async ({ client, userId, value }) => {
-  checkRange(value);
-  const conflict = await client.query(
-    "SELECT 1 FROM work_schedules WHERE user_id = $1 AND valid_from >= $2::date AND valid_from < COALESCE($3::date, 'infinity') LIMIT 1",
-    [userId, value.validFrom, value.validUntil || null],
-  );
-  if (conflict.rowCount) throw new ApiError("Der Gültigkeitszeitraum überschneidet sich mit einem vorhandenen Arbeitszeitmodell.");
-  await interruptPredecessor(client, userId, value.validFrom, value.validUntil || null);
-  const created = (await client.query(
-    `INSERT INTO work_schedules (user_id, name, valid_from, valid_until, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes, saturday_minutes, sunday_minutes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
-    [userId, ...values(value)],
-  )).rows[0];
-  await audit(client, userId, { action: "work_schedule.created", entityType: "work_schedule", entityId: created.id, details: value });
-  return { body: created, status: 201 };
+  return { body: await createSchedule(client, userId, value), status: 201 };
 });
 
 export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültige Modelldaten.", failed: "Arbeitszeitmodell konnte nicht geändert werden." }, async ({ client, userId, value: { id, ...value } }) => {

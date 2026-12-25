@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { pool } from "@/lib/auth";
-import { ApiError, audit, readRoute, writeRoute } from "@/server/api";
+import { readRoute, writeRoute } from "@/server/api";
+import { bookAdjustment } from "@/server/balance-adjustments";
 
 export const runtime = "nodejs";
 
-const PREFIX = "account-adjustment:";
 const schema = z.object({
   amountMinutes: z.number().int().min(-1_000_000).max(1_000_000).refine((value) => value !== 0),
   reason: z.string().trim().min(5).max(500),
@@ -22,16 +22,6 @@ export const GET = readRoute("Kontoanpassungen konnten nicht geladen werden.", a
   )).rows);
 
 export const POST = writeRoute({ schema, invalid: "Bitte ganze Minuten ungleich null und eine Begründung mit mindestens fünf Zeichen angeben.", failed: "Gleitzeitkonto konnte nicht geändert werden." }, async ({ client, userId, value }) => {
-  const sourceKey = PREFIX + value.idempotencyKey;
-  const existing = (await client.query("SELECT * FROM ledger_entries WHERE user_id = $1 AND source_key = $2", [userId, sourceKey])).rows[0];
-  if (existing) {
-    if (existing.amount_minutes !== value.amountMinutes || existing.reason !== value.reason) throw new ApiError("Der Buchungsschlüssel wurde bereits für eine andere Anpassung verwendet.");
-    return { body: existing };
-  }
-  const entry = (await client.query(
-    "INSERT INTO ledger_entries (user_id, workday_id, entry_type, amount_minutes, source_key, reason) VALUES ($1, NULL, 'manual_adjustment', $2, $3, $4) RETURNING *",
-    [userId, value.amountMinutes, sourceKey, value.reason],
-  )).rows[0];
-  await audit(client, userId, { action: "account.adjusted", entityType: "ledger_entry", entityId: entry.id, reason: value.reason, details: { amountMinutes: value.amountMinutes } });
-  return { body: entry, status: 201 };
+  const { entry, created } = await bookAdjustment(client, userId, value);
+  return { body: entry, status: created ? 201 : 200 };
 });

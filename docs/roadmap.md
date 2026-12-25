@@ -34,6 +34,7 @@
 - [x] Kalender für Urlaub, Krankheit, Feiertage, freie Tage, Gleittage und Berufsschule.
 - [x] Bereitschaft mit freien Stunden und eigener Anrechnung.
 - [x] iCal-Import aus Dateien und gespeicherten Links mit Vorschau.
+- [x] Einrichtungsassistent für neue Konten.
 - [x] Nutzerverwaltung ohne personenbezogene Daten.
 - [x] Versionsprüfung und Update über die Weboberfläche.
 - [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).

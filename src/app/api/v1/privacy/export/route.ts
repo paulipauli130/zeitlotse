@@ -11,7 +11,7 @@ export async function GET() {
 
   const userId = session.user.id;
   const [profile, schedules, workdays, entries, absences, templates, schoolDays, ledger, audit, sessions, passkeys, standbyDays, calendarLinks] = await Promise.all([
-    pool.query("SELECT id, name, email, timezone, federal_state, employer, personnel_number, time_card_number, role, email_verified, two_factor_enabled, created_at, updated_at FROM app_users WHERE id = $1", [userId]),
+    pool.query("SELECT id, name, email, timezone, federal_state, employer, personnel_number, time_card_number, role, email_verified, two_factor_enabled, onboarded_at, created_at, updated_at FROM app_users WHERE id = $1", [userId]),
     pool.query("SELECT * FROM work_schedules WHERE user_id = $1 ORDER BY valid_from", [userId]),
     pool.query("SELECT * FROM workdays WHERE user_id = $1 ORDER BY local_date", [userId]),
     pool.query("SELECT * FROM time_entries WHERE user_id = $1 ORDER BY starts_at", [userId]),

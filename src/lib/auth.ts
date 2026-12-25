@@ -1,4 +1,5 @@
 
+import { DEFAULT_SCHEDULE_NAME } from "@/domain/schedule/week";
 import nodemailer from "nodemailer";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -170,10 +171,10 @@ export const auth = betterAuth({
           await pool.query("UPDATE app_users SET timezone = $2 WHERE id = $1", [user.id, (await getAdminSettings()).defaultTimezone]);
           await pool.query(
             `INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes)
-             SELECT $1, 'Standard – 40 Stunden', (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
+             SELECT $1, $2, (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
              FROM app_users WHERE id = $1
              ON CONFLICT (user_id, valid_from) DO NOTHING`,
-            [user.id],
+            [user.id, DEFAULT_SCHEDULE_NAME],
           );
         },
       },
