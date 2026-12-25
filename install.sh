@@ -57,7 +57,6 @@ if ! command -v openssl >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || 
   as_root apt-get install -y openssl curl gnupg
 fi
 
-ADMIN_SETUP_KEY_CREATED=0
 if [[ -e .env ]]; then
   log "Vorhandene .env erkannt – bestehende Zugangsdaten werden nicht überschrieben."
 else
@@ -68,7 +67,6 @@ else
   AUTH_SECRET="$(openssl rand -hex 48)"
   BACKUP_ENCRYPTION_PASSPHRASE="$(openssl rand -hex 32)"
   ADMIN_SETUP_KEY="$(openssl rand -hex 32)"
-  ADMIN_SETUP_KEY_CREATED=1
   cat > .env <<EOF
 APP_PORT=3180
 APP_TIMEZONE=Europe/Berlin
@@ -98,7 +96,6 @@ fi
 if ! grep -q '^BOOTSTRAP_TOKEN=.' .env; then
   ADMIN_SETUP_KEY="$(openssl rand -hex 32)"
   printf '\nBOOTSTRAP_TOKEN=%s\n' "$ADMIN_SETUP_KEY" >> .env
-  ADMIN_SETUP_KEY_CREATED=1
 else
   # Read only the hex token value; never source the .env file as shell code.
   ADMIN_SETUP_KEY="$(awk -F= '$1 == "BOOTSTRAP_TOKEN" { print $2; exit }' .env)"
@@ -141,7 +138,7 @@ docker compose up -d --build
 log "Warte auf den lokalen HTTP-Endpunkt."
 APP_PORT_VALUE="$(awk -F= '$1 == "APP_PORT" {print $2}' .env | tail -n1)"
 APP_PORT_VALUE="${APP_PORT_VALUE:-3180}"
-for attempt in $(seq 1 60); do
+for _ in $(seq 1 60); do
   if curl --fail --silent --output /dev/null "http://127.0.0.1:${APP_PORT_VALUE}/api/health"; then
     log "Zeitlotse wurde gestartet."
     # The migration runner executes before the health endpoint becomes available.

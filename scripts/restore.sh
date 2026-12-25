@@ -87,8 +87,7 @@ SWITCHED=1
 echo "Starte die Anwendung (ältere Backups werden dabei auf das aktuelle Schema gebracht) ..."
 PORT="$(sed -n 's/^APP_PORT=//p' .env | tail -n 1)"
 healthy() {
-  local attempt
-  for attempt in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     if curl --fail --silent --max-time 3 "http://127.0.0.1:${PORT:-3180}/api/health" >/dev/null 2>&1; then return 0; fi
     sleep 2
   done

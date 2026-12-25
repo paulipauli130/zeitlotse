@@ -14,9 +14,9 @@ PREVIOUS_COMMIT=""
 BACKUP_FILE=""
 
 wait_healthy() {
-  local port attempt
+  local port
   port="$(env_value APP_PORT)"
-  for attempt in $(seq 1 60); do
+  for _ in $(seq 1 60); do
     if curl --fail --silent --max-time 3 "http://127.0.0.1:${port:-3180}/api/health" >/dev/null 2>&1; then return 0; fi
     sleep 2
   done
