@@ -27,7 +27,7 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 - Wiederholbare Schreiboperationen (Offline-Sync) bleiben über Idempotency Keys idempotent.
 - Schemaänderung: neue nummerierte Datei in `database/migrations/`. Bestehende nie ändern, der Runner prüft Checksummen.
 - Bei geändertem Verhalten Tests, passende Doku und `llms.txt` mitziehen.
-- Entwicklungsbranch ist `dev`; `main` enthält nur Releases.
+- Es gibt nur zwei Branches: `main` und `dev`. Immer auf `dev` entwickeln, keine weiteren Branches anlegen. Nach `main` erst übernehmen, wenn alles geprüft ist und der Nutzer zustimmt.
 
 ## Token sparen
 
