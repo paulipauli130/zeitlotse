@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import type { RenderedMail } from "@/lib/mail-layout";
+import { MAIL_LOGO_CID, MAIL_LOGO_PNG } from "@/lib/mail-logo";
 import { getRuntimeSmtpConfig } from "@/server/admin-settings";
 
 export async function sendMail(to: string, { subject, text, html }: RenderedMail, { timeoutMs, messageId }: { timeoutMs?: number; messageId?: string } = {}) {
@@ -15,7 +16,11 @@ export async function sendMail(to: string, { subject, text, html }: RenderedMail
     auth: { user: smtp.user, pass: smtp.password },
     ...(timeoutMs ? { connectionTimeout: timeoutMs, greetingTimeout: timeoutMs, socketTimeout: timeoutMs } : {}),
   });
-  await transport.sendMail({ from: smtp.from, to, subject, text, html, ...(messageId ? { messageId } : {}) });
+  await transport.sendMail({
+    from: smtp.from, to, subject, text, html,
+    attachments: [{ filename: "zeitlotse.png", content: Buffer.from(MAIL_LOGO_PNG, "base64"), contentType: "image/png", contentDisposition: "inline", cid: MAIL_LOGO_CID }],
+    ...(messageId ? { messageId } : {}),
+  });
 }
 
 /** Tells the administrator what to correct, without repeating the server's answer. */

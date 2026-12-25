@@ -7,5 +7,6 @@ it("shows the same content as text and HTML, escapes it and loads nothing", () =
   expect(text).toBe('Eins & <b>zwei</b>\n\nCode: 123456\n\nÖffnen: https://a.example/?x=1&y="\n\nHinweis\nWeg: https://a.example/#t');
   expect(html).toContain("Eins &#38; &#60;b&#62;zwei");
   expect(html).toContain('href="https://a.example/?x=1&#38;y=&#34;"');
-  expect(html).not.toMatch(/<img|<script|src=|url\(|undefined/);
+  expect(html.match(/src="[^"]*"/g)).toEqual(['src="cid:logo@zeitlotse"']);
+  expect(html).not.toMatch(/<script|url\(|undefined/);
 });

@@ -20,7 +20,7 @@ Die Berechnung von Arbeitszeit und Saldo ist unverändert; die Prüfung liest nu
 
 ## Inhalt und Abmeldung
 
-Die E-Mails nennen weder Datum, Dauer, Saldo noch Namen. Bilder oder Zählpixel gibt es nicht. Alle E-Mails von Zeitlotse nutzen dasselbe Layout aus `src/lib/mail-layout.ts`.
+Die E-Mails nennen weder Datum, Dauer, Saldo noch Namen. Alle E-Mails von Zeitlotse nutzen dasselbe Layout aus `src/lib/mail-layout.ts`. Das Logo steckt als kleines PNG in der E-Mail selbst (`src/lib/mail-logo.ts`). Beim Öffnen wird nichts von einem Server geladen, Zählpixel gibt es nicht.
 
 Jede Benachrichtigung enthält einen Abmeldelink, der ohne Anmeldung funktioniert. Er ist mit einem aus `AUTH_SECRET` abgeleiteten HMAC signiert, gilt unbegrenzt und kann nur Benachrichtigungen dieses Kontos abschalten. Wird `AUTH_SECRET` geändert, werden alte Links ungültig.
 

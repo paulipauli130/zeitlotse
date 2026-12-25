@@ -1,3 +1,5 @@
+import { MAIL_LOGO_CID } from "./mail-logo";
+
 export type MailContent = {
   subject: string;
   title: string;
@@ -17,7 +19,8 @@ const table = 'role="presentation" width="100%" cellpadding="0" cellspacing="0" 
 
 /**
  * The one look of all mails. Mail programs need tables and inline styles; the style block only adds
- * the dark view. Nothing is loaded from a server, so opening a mail tells nobody about it.
+ * the dark view. The logo is attached by `sendMail`; nothing is loaded from a server, so opening a
+ * mail tells nobody about it. Name and slogan are text and stay when a program hides images.
  */
 export function renderMail({ subject, title, text, code, action, note, noteLink }: MailContent): RenderedMail {
   const paragraph = (content: string) => `<p class="text" style="margin:0 0 16px;${FONT};font-size:16px;line-height:1.6;color:#40546b">${escape(content)}</p>`;
@@ -46,7 +49,12 @@ export function renderMail({ subject, title, text, code, action, note, noteLink 
 <div style="display:none;max-height:0;overflow:hidden">${escape(text[0])}</div>
 <table ${table} class="page" style="background:#f3f5f8"><tr><td align="center" style="padding:32px 16px">
 <table ${table} style="max-width:520px">
-<tr><td class="head" style="background:#0a1d37;border-radius:16px 16px 0 0;border-bottom:4px solid #1677d2;padding:20px 32px;${FONT};font-size:20px;font-weight:700;letter-spacing:-.02em;color:#ffffff">Zeitlotse</td></tr>
+<tr><td class="head" style="background:#0a1d37;border-radius:16px 16px 0 0;background-image:linear-gradient(135deg,#12365d,#071a33);border-bottom:4px solid #1677d2;padding:22px 32px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="padding-right:14px"><img src="cid:${MAIL_LOGO_CID}" width="52" height="52" alt="" style="display:block;border:0"></td>
+<td style="${FONT};color:#ffffff"><span style="display:block;font-size:23px;line-height:1.2;font-weight:800;letter-spacing:-.04em">Zeitlotse</span><span style="display:block;margin-top:3px;font-size:13px;line-height:1.3;color:#b9cbe0">Deine Zeit. Dein Überblick.</span></td>
+</tr></table>
+</td></tr>
 <tr><td class="card cell" style="background:#ffffff;border:1px solid #e4e9f0;border-top:0;border-radius:0 0 16px 16px;padding:32px">
 <h1 class="title" style="margin:0 0 12px;${FONT};font-size:24px;line-height:1.3;font-weight:700;letter-spacing:-.02em;color:#10233f">${escape(title)}</h1>
 ${text.map(paragraph).join("\n")}
