@@ -9,9 +9,12 @@ import { findUntouchedDefault } from "@/server/schedules";
 import { requireAdminApi } from "@/server/admin-api";
 import { confirmPassword } from "@/server/reauth";
 import { isKnownTimezone } from "@/server/timezone";
+import { privacyFields, type PrivacyDetails } from "@/lib/privacy-details";
 import { getAdminSettings, saveAdminSettings } from "@/server/admin-settings";
 
 export const runtime = "nodejs";
+const privacy = z.object(Object.fromEntries(privacyFields.map(({ key, max }) => [key, z.string().trim().max(max)])) as Record<keyof PrivacyDetails, z.ZodString>)
+  .extend({ email: z.union([z.literal(""), z.string().trim().max(255).email()]) });
 const schema = z.object({
   smtpHost: z.string().trim().max(255).regex(/^[A-Za-z0-9.:_-]*$/),
   smtpPort: z.number().int().min(1).max(65535),
@@ -25,6 +28,7 @@ const schema = z.object({
   defaultFederalState: z.enum(["", ...states]).optional(),
   defaultWeekMinutes: z.number().int().min(60).max(7200).optional(),
   defaultTimeFormat: z.enum(["clock", "decimal"]).optional(),
+  privacy: privacy.optional(),
   completeSetup: z.literal(true).optional(),
   currentPassword: z.string().min(1).max(128),
 });
@@ -50,7 +54,7 @@ export async function PATCH(request: Request) {
   if (confirmation === "invalid") return NextResponse.json({ error: "Das aktuelle Passwort ist falsch." }, { status: 403 });
 
   const current = await getAdminSettings();
-  const changed = (Object.keys(value) as Array<keyof typeof value>).filter((key) => value[key] !== undefined && value[key] !== current[key]);
+  const changed = (Object.keys(value) as Array<keyof typeof value>).filter((key) => value[key] !== undefined && JSON.stringify(value[key]) !== JSON.stringify(current[key]));
   // The stored SMTP password must not be sent to a server chosen later without knowing it.
   const connectionChanged = changed.some((key) => ["smtpHost", "smtpPort", "smtpSecure", "smtpUser"].includes(key));
   if (connectionChanged && value.smtpHost && current.smtpPasswordConfigured && !smtpPassword) {
@@ -70,6 +74,7 @@ export async function PATCH(request: Request) {
     ...(value.defaultFederalState === undefined ? {} : { default_federal_state: value.defaultFederalState }),
     ...(value.defaultWeekMinutes === undefined ? {} : { default_week_minutes: String(value.defaultWeekMinutes) }),
     ...(value.defaultTimeFormat === undefined ? {} : { default_time_format: value.defaultTimeFormat }),
+    ...(value.privacy === undefined ? {} : { privacy_details: JSON.stringify(value.privacy) }),
     ...(completeSetup ? { setup_completed: "true" } : {}),
   }, admin.userId, [...changed, ...(smtpPassword ? ["smtpPassword"] : [])]);
 

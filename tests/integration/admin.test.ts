@@ -1,3 +1,4 @@
+import { emptyPrivacyDetails, missingPrivacyDetails } from "@/lib/privacy-details";
 import { getAdminSettings } from "@/server/admin-settings";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as adminSetup from "@/app/api/v1/admin/setup/route";
@@ -46,6 +47,22 @@ describe("admin configuration", () => {
     const audit = await pool.query("SELECT details FROM audit_events WHERE user_id = $1 AND action = 'admin_settings.updated'", [admin.id]);
     expect(audit.rows[0].details.fields).toContain("smtpHost");
     expect(JSON.stringify(audit.rows)).not.toContain("geheim");
+  });
+
+  it("stores the operator's details for the privacy page and keeps them when other values are saved", async () => {
+    const admin = await createUser({ role: "admin" });
+    const privacy = { ...emptyPrivacyDetails, name: "Beispiel GmbH", address: "Musterweg 1\n12345 Musterstadt", email: "datenschutz@example.test" };
+    const patch = (value: object) => call(config.PATCH, admin, "PATCH", { ...settings, smtpPassword: "geheim", ...value });
+    expect((await patch({ privacy: { ...privacy, email: "keine Adresse" } })).status).toBe(400);
+    expect((await patch({ privacy: { ...privacy, name: "x".repeat(201) } })).status).toBe(400);
+    expect((await patch({ privacy })).status).toBe(200);
+    expect((await patch({})).status).toBe(200);
+    expect((await getAdminSettings()).privacy).toEqual(privacy);
+    expect(missingPrivacyDetails(privacy)).toEqual(["Rechtsgrundlage der Verarbeitung", "Speicherdauer und Löschung", "Eingesetzte Dienstleister"]);
+    const audit = await pool.query("SELECT details FROM audit_events WHERE user_id = $1 AND action = 'admin_settings.updated'", [admin.id]);
+    expect(audit.rows.filter((row) => row.details.fields.includes("privacy"))).toHaveLength(1);
+    expect(JSON.stringify(audit.rows)).not.toContain("Musterweg");
+    await pool.query("DELETE FROM app_settings WHERE key = 'privacy_details'");
   });
 
   it("does not send the stored SMTP password to a new server", async () => {

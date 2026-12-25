@@ -60,6 +60,8 @@ Der Assistent erscheint dem Administrator einer neuen Installation nach der erst
 
 Danach kannst du dir eine Testmail schicken. Die Vorgaben gelten für Konten, die danach entstehen, und für dein eigenes, solange du es noch nicht eingerichtet hast. Jede Person kann sie für sich ändern. Mit **Später einrichten** überspringst du den Assistenten. Du findest ihn und alle Werte jederzeit unter **Administration**.
 
+Unter **Administration → Angaben für die Datenschutzseite** trägst du Name, Anschrift und Kontakt des Betreibers, Rechtsgrundlage, Speicherdauer und eingesetzte Dienstleister ein, auf Wunsch auch Telefon, Datenschutzbeauftragte und Aufsichtsbehörde. Die Angaben stehen öffentlich unter `/privacy`. Solange etwas Nötiges fehlt, nennt die Seite es. Ob der Text für deinen Einsatz ausreicht, musst du rechtlich selbst prüfen.
+
 SMTP-Zugangsdaten können in der Administration hinterlegt werden. Das SMTP-Passwort wird verschlüsselt in PostgreSQL gespeichert und für Passwort-Resets sowie E-Mail-MFA verwendet. Weitere Benutzerkonten sind standardmäßig deaktiviert. Wenn du die Registrierung in `/admin` freischaltest, benötigen neue Konten einen funktionierenden SMTP-Versand und eine E-Mail-Bestätigung.
 
 ### Einrichtungsassistent

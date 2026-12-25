@@ -562,7 +562,7 @@ Backups werden mit OpenPGP/AES-256 verschlüsselt. `BACKUP_ENCRYPTION_PASSPHRASE
 
 ## 17. Datenschutz und Betreiberpflichten
 
-Zeitlotse stellt technische Schutzmaßnahmen bereit, garantiert aber nicht automatisch DSGVO-Konformität. Vor öffentlichem Betrieb muss der Betreiber insbesondere Verantwortlichen und Kontakt, Rechtsgrundlage, Aufbewahrungsfristen, Auftragsverarbeitungsverträge, Hosting-/E-Mail-Anbieter, Löschkonzept, Auskunfts- und Exportprozesse sowie gegebenenfalls eine Datenschutz-Folgenabschätzung prüfen und dokumentieren. Die Seite `/privacy` ist ein technischer Hinweistext und muss mit den tatsächlichen Betreiberangaben vervollständigt werden.
+Zeitlotse stellt technische Schutzmaßnahmen bereit, garantiert aber nicht automatisch DSGVO-Konformität. Vor öffentlichem Betrieb muss der Betreiber insbesondere Verantwortlichen und Kontakt, Rechtsgrundlage, Aufbewahrungsfristen, Auftragsverarbeitungsverträge, Hosting-/E-Mail-Anbieter, Löschkonzept, Auskunfts- und Exportprozesse sowie gegebenenfalls eine Datenschutz-Folgenabschätzung prüfen und dokumentieren. Die Seite `/privacy` beschreibt die technische Verarbeitung. Die Betreiberangaben trägst du unter **Administration → Angaben für die Datenschutzseite** ein; ob der Text insgesamt ausreicht, muss rechtlich geprüft werden.
 
 ## 18. Sicherheits- und Betriebsgrenzen
 

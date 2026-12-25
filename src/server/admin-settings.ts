@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { pool } from "@/lib/db-pool";
 import type { TimeFormat } from "@/lib/format";
+import { emptyPrivacyDetails, type PrivacyDetails } from "@/lib/privacy-details";
 import { decryptSecret, encryptSecret } from "@/server/secrets";
 
 export type AdminSettings = {
@@ -21,6 +22,8 @@ export type AdminSettings = {
   defaultFederalState: string;
   defaultWeekMinutes: number;
   defaultTimeFormat: TimeFormat;
+  /** Shown to everyone on the privacy page. */
+  privacy: PrivacyDetails;
   /** The administrator finished or skipped the assistant for the installation. */
   setupCompleted: boolean;
 };
@@ -41,6 +44,7 @@ const DEFAULTS: AdminSettings = {
   defaultFederalState: "",
   defaultWeekMinutes: 2400,
   defaultTimeFormat: "clock",
+  privacy: emptyPrivacyDetails,
   setupCompleted: false,
 };
 
@@ -61,6 +65,7 @@ export async function getAdminSettings(db: Pool | PoolClient = pool): Promise<Ad
     defaultFederalState: values.get("default_federal_state") ?? DEFAULTS.defaultFederalState,
     defaultWeekMinutes: Number(values.get("default_week_minutes") ?? DEFAULTS.defaultWeekMinutes),
     defaultTimeFormat: values.get("default_time_format") === "decimal" ? "decimal" : "clock",
+    privacy: { ...emptyPrivacyDetails, ...JSON.parse(values.get("privacy_details") ?? "{}") },
     setupCompleted: values.get("setup_completed") === "true",
   };
 }

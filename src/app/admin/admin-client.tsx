@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { federalStates } from "@/app/calendar/holiday-import";
-import { Field, secondaryButton, Select } from "@/app/settings/ui";
+import { Field, inputClass, secondaryButton, Select } from "@/app/settings/ui";
 import { apiFetch, errorText } from "@/lib/api-client";
 import { formatPlainHours, parseHours, type TimeFormat } from "@/lib/format";
+import { missingPrivacyDetails, privacyFields } from "@/lib/privacy-details";
 import type { AdminSettings } from "@/server/admin-settings";
 import { UpdateSection } from "./update-section";
 import { UserSection } from "./user-section";
@@ -17,6 +18,8 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
   const [message, setMessage] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [week, setWeek] = useState(() => formatPlainHours(initialSettings.defaultWeekMinutes));
+
+  const missing = missingPrivacyDetails(settings.privacy);
 
   function update<K extends keyof AdminSettings>(key: K, value: AdminSettings[K]) {
     setSettings((current) => ({ ...current, [key]: value }));
@@ -44,6 +47,7 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
           defaultFederalState: settings.defaultFederalState,
           defaultWeekMinutes,
           defaultTimeFormat: settings.defaultTimeFormat,
+          privacy: settings.privacy,
           ...(smtpPassword ? { smtpPassword } : {}),
           currentPassword,
         }),
@@ -119,6 +123,26 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
             <Select label="Bundesland für Feiertage" value={settings.defaultFederalState} onChange={(e) => update("defaultFederalState", e.target.value)} options={[["", "Keine Vorgabe"], ...federalStates]} />
             <Field label="Arbeitgeber (optional, steht im PDF)" maxLength={120} value={settings.defaultEmployer} onChange={(e) => update("defaultEmployer", e.target.value)} />
             <Select label="Dauern anzeigen als" value={settings.defaultTimeFormat} onChange={(e) => update("defaultTimeFormat", e.target.value as TimeFormat)} options={[["clock", "Stunden und Minuten (7:30)"], ["decimal", "Dezimalstunden (7,50)"]]} />
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--line)] p-5">
+          <h2 className="text-lg font-bold">Angaben für die Datenschutzseite</h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">Diese Angaben stehen öffentlich auf der Seite <Link href="/privacy" className="text-[var(--brand)] underline">Datenschutzhinweise</Link>, auch ohne Anmeldung. Ob sie für deinen Einsatz ausreichen, musst du rechtlich selbst prüfen.</p>
+          {missing.length > 0 && <p className="mt-3 text-sm"><strong>Es fehlt noch:</strong> {missing.join(", ")}</p>}
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {privacyFields.map((field) => {
+              const props = {
+                maxLength: field.max, value: settings.privacy[field.key], className: inputClass,
+                onChange: (event: { target: { value: string } }) => update("privacy", { ...settings.privacy, [field.key]: event.target.value }),
+              };
+              return (
+                <label key={field.key} className={"text-sm" + ("lines" in field ? " sm:col-span-2" : "")}>{field.label}{"required" in field ? "" : " (optional)"}
+                  {"lines" in field ? <textarea rows={3} {...props} /> : <input type={field.key === "email" ? "email" : "text"} {...props} />}
+                  {"hint" in field && <span className="mt-1 block text-xs text-[var(--muted)]">{field.hint}</span>}
+                </label>
+              );
+            })}
           </div>
         </section>
 
