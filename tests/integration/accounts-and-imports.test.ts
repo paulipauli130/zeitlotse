@@ -170,7 +170,15 @@ describe("web update", () => {
       expect((await start()).status).toBe(409);
       await writeFile(join(directory, "status/state"), "failed " + new Date().toISOString() + "\n");
       expect((await state()).state).toBe("failed");
+      const development = (confirmDevelopment?: boolean) => call(update.POST, admin, "POST", { currentPassword: PASSWORD, source: "dev", confirmDevelopment });
+      expect((await development()).status).toBe(400);
+      expect(await readdir(join(directory, "request"))).toEqual([]);
+      expect((await development(true)).status).toBe(200);
+      expect((await readdir(join(directory, "request"))).sort()).toEqual(["dev", "update"]);
+      // A later normal update must not install the development version again.
+      await rm(join(directory, "request/update"));
       expect((await start()).status).toBe(200);
+      expect(await readdir(join(directory, "request"))).toEqual(["update"]);
     } finally {
       vi.unstubAllEnvs();
       await rm(directory, { recursive: true });

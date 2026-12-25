@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Started by the systemd service "zeitlotse-update" after a request from the web interface.
-# It takes no input from the app: the request only means "run scripts/update.sh now".
+# The app only chooses between two fixed calls: scripts/update.sh, or scripts/update.sh --dev if the
+# empty file "request/dev" exists. The content of the request is never read.
 set -Eeuo pipefail
 
 APP_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,12 +14,13 @@ set_state() {
 }
 
 main() {
-  local before
+  local before source=()
+  if [[ -e update-bridge/request/dev ]]; then source=(--dev); fi
   before="$(git rev-parse HEAD)"
   : > "$STATUS_DIR/update.log"
   chmod 644 "$STATUS_DIR/update.log"
   set_state running
-  if bash scripts/update.sh --yes >> "$STATUS_DIR/update.log" 2>&1; then
+  if bash scripts/update.sh --yes "${source[@]}" >> "$STATUS_DIR/update.log" 2>&1; then
     if [[ "$(git rev-parse HEAD)" == "$before" ]]; then set_state current; else set_state success; fi
   else
     set_state failed

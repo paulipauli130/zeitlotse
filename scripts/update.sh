@@ -40,12 +40,14 @@ rollback() {
 }
 
 main() {
-  local assume_yes=0 branch remote_url behind answer
-  case "${1:-}" in
-    "") ;;
-    --yes) assume_yes=1 ;;
-    *) echo "Aufruf: $0 [--yes]" >&2; exit 2 ;;
-  esac
+  local assume_yes=0 source=main argument branch remote_url behind answer
+  for argument in "$@"; do
+    case "$argument" in
+      --yes) assume_yes=1 ;;
+      --dev) source=dev ;;
+      *) echo "Aufruf: $0 [--dev] [--yes]" >&2; exit 2 ;;
+    esac
+  done
 
   local tool
   for tool in git docker curl gpg openssl flock; do
@@ -68,9 +70,15 @@ main() {
   [[ -z "$(git status --porcelain --untracked-files=normal)" ]] || fail "Das Arbeitsverzeichnis enthält lokale Änderungen. Sichere oder committe diese zuerst; das Update überschreibt keine lokalen Änderungen."
 
   log "Prüfe die Verbindung zu GitHub und suche nach Updates."
+  # The local branch stays "main" either way, so a later normal update continues from the installed commit.
   git fetch --prune origin main
-  git merge-base --is-ancestor HEAD origin/main || fail "Lokaler Stand und GitHub sind auseinander gelaufen. Es wird nichts überschrieben."
-  behind="$(git rev-list --count HEAD..origin/main)"
+  # Fetched by full name, because a clone of a single branch does not know dev.
+  git fetch origin "+refs/heads/dev:refs/remotes/origin/dev" || [[ "$source" == "main" ]] || fail "Der Branch dev konnte nicht geladen werden."
+  if [[ "$source" == "main" ]] && ! git merge-base --is-ancestor HEAD origin/main && git merge-base --is-ancestor HEAD origin/dev 2>/dev/null; then
+    fail "Installiert ist eine Entwicklungsversion, die neuer ist als main. Ein normales Update ist wieder möglich, sobald ihr Stand in main enthalten ist. Neuere Entwicklungsversion installieren: bash scripts/update.sh --dev"
+  fi
+  git merge-base --is-ancestor HEAD "origin/$source" || fail "Lokaler Stand und GitHub sind auseinander gelaufen. Es wird nichts überschrieben."
+  behind="$(git rev-list --count HEAD..origin/$source)"
   if [[ "$behind" -eq 0 && ! -e "$PENDING_FILE" ]]; then
     log "Zeitlotse ist bereits aktuell."
     exit 0
@@ -82,8 +90,11 @@ main() {
     git cat-file -e "$PREVIOUS_COMMIT^{commit}" 2>/dev/null || fail "$PENDING_FILE enthält keinen gültigen Commit."
     log "Das letzte Update wurde nicht abgeschlossen und wird jetzt fortgesetzt."
   fi
+  if [[ "$source" == "dev" ]]; then
+    log "ACHTUNG: Entwicklungsversion. Sie ist nicht fertig geprüft und lässt sich nicht einfach auf eine ältere Version zurücksetzen."
+  fi
   log "Diese Änderungen werden installiert:"
-  git --no-pager log --no-decorate --format='  %h %ad %an: %s' --date=short "$PREVIOUS_COMMIT..origin/main"
+  git --no-pager log --no-decorate --format='  %h %ad %an: %s' --date=short "$PREVIOUS_COMMIT..origin/$source"
   if [[ "$assume_yes" -ne 1 ]]; then
     [[ -t 0 ]] || fail "Ohne Terminal ist die Option --yes nötig."
     read -r -p 'Jetzt installieren? [j/N] ' answer
@@ -99,7 +110,7 @@ main() {
   printf '%s\n' "$PREVIOUS_COMMIT" > "$PENDING_FILE"
   trap rollback ERR INT TERM
   log "Übernehme den neuen Stand (Fast-Forward, ohne lokale Konfiguration anzufassen)."
-  git merge --ff-only origin/main
+  git merge --ff-only "origin/$source"
   docker compose config --quiet
   log "Lade das festgelegte Datenbank-Image und baue die Anwendung."
   docker compose pull db

@@ -60,7 +60,7 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Eigene Datenbankrolle ohne Eigentümerrechte für die App; Journal und Audit-Ereignisse sind für sie nur anfügbar.
 - Gesperrte Konten (`locked_at`) erhalten über keinen Anmeldeweg eine Sitzung; der Hook sitzt auf der Sitzungserstellung.
 - Von Nutzern eingegebene iCal-Links ruft nur `src/server/public-fetch.ts` ab: nur HTTPS auf Port 443, Prüfung der tatsächlich verbundenen Adresse gegen private Netze (SSRF), auch bei Weiterleitungen, mit Größen-, Zeit- und Abruflimit. Kalender werden im Browser ausgewertet, nicht auf dem Server.
-- Web-Updates laufen über einen Dienst auf dem Host. Die App kann nur eine leere Anforderungsdatei ablegen und den Status lesen.
+- Web-Updates laufen über einen Dienst auf dem Host. Die App kann nur leere Anforderungsdateien ablegen (Update auf `main` oder nach Bestätigung auf `dev`) und den Status lesen.
 - Container laufen ohne Linux-Capabilities und mit schreibgeschütztem Dateisystem.
 - Serverseitige Zod-Validierung; Clientdaten gelten nie als vertrauenswürdig.
 - Audit Events für relevante Änderungen.
