@@ -16,6 +16,15 @@ export function LoginForm() {
   const [methods, setMethods] = useState<TwoFactorMethod[]>(["totp", "otp"]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
+
+  async function sendCode() {
+    setBusy(true); setMessage(""); setCodeSent(false);
+    const result = await authClient.twoFactor.sendOtp({ trustDevice: false });
+    setBusy(false);
+    if (result.error) setMessage(result.error.message || "Der E-Mail-Code konnte nicht gesendet werden.");
+    else setCodeSent(true);
+  }
 
   async function signIn(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,6 +38,7 @@ export function LoginForm() {
       setMethods(available);
       setMethod(available.includes("totp") ? "totp" : "otp");
       setChallenge(true);
+      if (!available.includes("totp")) await sendCode();
       return;
     }
     router.replace("/"); router.refresh();
@@ -77,12 +87,12 @@ export function LoginForm() {
           <button onClick={passkeySignIn} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 font-semibold transition hover:bg-slate-50">Mit Passkey anmelden</button>
           <p className="mt-4 text-center text-xs"><a href="/reset-password" className="font-semibold text-[var(--brand-dark)] hover:underline">Passwort vergessen?</a></p><p className="mt-5 text-center text-xs text-[var(--muted)]">Noch kein Konto? <a href="/register" className="font-semibold text-[var(--brand-dark)] hover:underline">Registrieren</a></p><p className="mt-2 text-center text-xs text-[var(--muted)]">Erste Servereinrichtung? <a href="/setup" className="font-semibold text-[var(--brand-dark)] hover:underline">Installationscode verwenden</a></p>
         </> : <form onSubmit={verify} className="mt-6 space-y-4">
-          <p className="text-sm text-[var(--muted)]">Bestätige deine Anmeldung mit einem Einmalcode.</p>
+          <p role="status" className="text-sm text-[var(--muted)]">{method === "otp" && codeSent ? "Wir haben dir einen Code per E-Mail geschickt. Er ist nur kurz gültig." : "Bestätige deine Anmeldung mit einem Einmalcode."}</p>
           <label className="block text-sm font-medium">Verfahren<select value={method} onChange={(e) => setMethod(e.target.value as TwoFactorMethod)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3">{methods.includes("totp") && <option value="totp">Authenticator-App</option>}{methods.includes("otp") && <option value="otp">E-Mail-Code</option>}</select></label>
           <label className="block text-sm font-medium">Code<input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
           <button disabled={busy} className="w-full rounded-xl bg-[var(--action)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Prüfe Code …" : "Code bestätigen"}</button>
           <button type="button" onClick={useBackupCode} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 text-sm font-medium">Stattdessen Recovery-Code verwenden</button>
-          {method === "otp" && <button type="button" onClick={async () => { const result = await authClient.twoFactor.sendOtp({ trustDevice: false }); setMessage(result.error?.message || "E-Mail-Code wurde angefordert."); }} className="w-full text-sm text-[var(--brand-dark)] hover:underline">E-Mail-Code anfordern / erneut senden</button>}
+          {method === "otp" && <button type="button" onClick={sendCode} disabled={busy} className="w-full text-sm text-[var(--brand-dark)] hover:underline disabled:opacity-50">E-Mail-Code erneut senden</button>}
         </form>}
         {message && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{message}</p>}
       </section>

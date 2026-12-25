@@ -326,7 +326,7 @@ Behandle QR-Code und Recovery-Codes vertraulich. Speichere die Recovery-Codes si
 
 ### E-Mail-Einmalcodes
 
-Alternativ kann E-Mail-MFA aktiviert werden. Dazu müssen SMTP und eine bestätigte E-Mail-Adresse funktionieren. Bei der Anmeldung forderst du den Code gegebenenfalls erneut an. Der Code ist nur kurz gültig.
+Alternativ kann E-Mail-MFA aktiviert werden. Dazu müssen SMTP und eine bestätigte E-Mail-Adresse funktionieren. Nach der Eingabe deines Passworts kommt der Code automatisch per E-Mail. Über **E-Mail-Code erneut senden** forderst du einen neuen an. Der Code ist nur kurz gültig.
 
 ### MFA deaktivieren
 
