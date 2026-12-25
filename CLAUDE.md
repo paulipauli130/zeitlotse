@@ -8,7 +8,7 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 - `npm run lint`, `npm run typecheck`, `npm test` (schnell, ohne Datenbank; vor jedem Commit)
 - Einzelner Test: `npx vitest run src/domain/time/zoned-date-time.test.ts`
 - `npm run test:integration` (echte Route-Handler gegen PostgreSQL, braucht `TEST_DATABASE_URL`; legt eine eigene Wegwerf-Datenbank an)
-- `npm run test:e2e` (Playwright, startet den Dev-Server auf Port 3100)
+- `npm run test:e2e` (Playwright, startet den Dev-Server auf Port 3100; Tests mit Anmeldung nur mit `TEST_DATABASE_URL`)
 - `npm run build`; `npm run db:migrate` (braucht `DATABASE_URL`)
 
 ## Struktur
@@ -17,6 +17,7 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 - `src/app/api/v1/*/route.ts`: API, überwiegend mit direktem SQL über `pool` (`pg`)
 - `src/app/<seite>/`: `page.tsx` plus zugehörige `*-client.tsx` oder `*-form.tsx`; Startseite ist `src/app/dashboard.tsx`
 - `src/server/`: serverseitige Helfer (Stempeln, Admin, Origin-Prüfung); `src/lib/`: Auth, DB-Pool, Offline-Queue, Validierung
+- `src/server/notifications.ts`, `notification-worker.ts`: E-Mail-Benachrichtigungen über Outbox, siehe `docs/notifications.md`. E-Mails nur mit `renderMail` aus `src/lib/mail-layout.ts` gestalten
 - `public/sw.js`: Service Worker, gehört zu `src/lib/offline-queue.ts`
 - `database/init/` und `database/migrations/`: Schema
 

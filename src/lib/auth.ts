@@ -9,6 +9,7 @@ import { CamelCasePlugin, Kysely, PostgresDialect } from "kysely";
 import { pool } from "@/lib/db-pool";
 import { applyAccountDefaults } from "@/server/account-defaults";
 import { getRuntimeSmtpConfig } from "@/server/admin-settings";
+import { renderMail } from "@/lib/mail-layout";
 import { sendMail } from "@/server/mail";
 import { authPolicy } from "@/lib/auth-policy";
 
@@ -66,7 +67,12 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     password: { hash: hashPassword, verify: verifyPassword },
     sendResetPassword: async ({ user, url }) => {
-      await sendMail(user.email, "Zeitlotse – Passwort zurücksetzen", "Setze dein Passwort zurück: " + url, '<p>Setze dein Passwort zurück:</p><p><a href="' + url + '">Passwort zurücksetzen</a></p>');
+      await sendMail(user.email, renderMail({
+        subject: "Passwort zurücksetzen", title: "Passwort zurücksetzen",
+        text: ["Du möchtest ein neues Passwort für dein Zeitlotse-Konto festlegen. Der Link ist nur kurz gültig."],
+        action: { label: "Neues Passwort festlegen", url },
+        note: "Hast du das nicht angefordert, ignoriere diese Nachricht. Dein Passwort bleibt dann unverändert.",
+      }));
     },
   },
   verification: {
@@ -79,12 +85,12 @@ export const auth = betterAuth({
       // The first admin proves host possession with the one-time setup key.
       // SMTP can be configured later through the admin web interface.
       if (!(await getRuntimeSmtpConfig())) return;
-      await sendMail(
-        user.email,
-        "Zeitlotse – E-Mail-Adresse bestätigen",
-        "Bestätige deine E-Mail-Adresse: " + url + "\n\nWenn du diese Anmeldung nicht gestartet hast, ignoriere diese Nachricht.",
-        '<p>Bestätige deine E-Mail-Adresse:</p><p><a href="' + url + '">E-Mail-Adresse bestätigen</a></p><p>Wenn du diese Anmeldung nicht gestartet hast, ignoriere diese Nachricht.</p>',
-      );
+      await sendMail(user.email, renderMail({
+        subject: "E-Mail-Adresse bestätigen", title: "Willkommen bei Zeitlotse",
+        text: ["Bestätige deine E-Mail-Adresse, dann kannst du dich anmelden und loslegen."],
+        action: { label: "E-Mail-Adresse bestätigen", url },
+        note: "Wenn du dich nicht registriert hast, ignoriere diese Nachricht.",
+      }));
     },
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
@@ -100,12 +106,11 @@ export const auth = betterAuth({
       otpOptions: {
         storeOTP: "encrypted",
         async sendOTP({ user, otp }) {
-          await sendMail(
-            user.email,
-            "Zeitlotse – Dein Anmeldecode",
-            "Dein Zeitlotse-Anmeldecode lautet: " + otp + "\n\nDer Code ist nur kurz gültig. Gib ihn niemals an andere Personen weiter.",
-            '<p>Dein Zeitlotse-Anmeldecode:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">' + otp + "</p><p>Der Code ist nur kurz gültig. Gib ihn niemals an andere Personen weiter.</p>",
-          );
+          await sendMail(user.email, renderMail({
+            subject: "Dein Anmeldecode", title: "Dein Anmeldecode", text: ["Gib diesen Code bei der Anmeldung ein. Er ist nur kurz gültig."],
+            code: { label: "Dein Zeitlotse-Anmeldecode lautet", value: otp },
+            note: "Gib den Code niemals an andere Personen weiter. Hast du dich nicht angemeldet, ändere dein Passwort.",
+          }));
         },
       },
     }),

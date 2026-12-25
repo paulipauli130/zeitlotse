@@ -260,6 +260,7 @@ Use these documents as the source of truth. If this LLM reference conflicts with
 - [User guide and app functionality](docs/guide.md)
 - [Dependencies and system requirements](docs/dependencies.md)
 - [Architecture and security](docs/architecture.md)
+- [E-mail notifications: events, outbox, worker, unsubscribe links](docs/notifications.md)
 - [Domain model and calculation rules](docs/domain-model.md)
 - [Database migration rules](database/migrations/README.md)
 - [Main README](README.md)

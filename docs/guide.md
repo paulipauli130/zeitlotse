@@ -256,6 +256,10 @@ Laufende Intervalle werden auf dem Dashboard live dargestellt. Sie werden erst b
 
 ## Einstellungen und Stammdaten
 
+### Benachrichtigungen
+
+Unter **Einstellungen → Benachrichtigungen** schaltest du E-Mails einzeln ein: für Tage ohne Erfassung, eine sehr lange laufende Arbeitszeit, Grenzwerte beim Gleitzeitkonto und jeden Tagesabschluss. Anfangs ist alles aus. Die E-Mails enthalten keine Zeiten oder Salden und lassen sich über einen Link ohne Anmeldung abbestellen. [Mehr dazu](notifications.md)
+
 ### Darstellung
 
 Unter **Einstellungen → Darstellung** wählst du:
@@ -457,6 +461,7 @@ Prüfe, ob die richtige `BACKUP_ENCRYPTION_PASSPHRASE` aus der gesicherten `.env
 | [Installationsanleitung](installation.md) | Debian-Installation, Erstkonto, SMTP, Domain, Betrieb, Updates, Backup und Restore |
 | [Architektur und Sicherheit](architecture.md) | Systemaufbau, Datenflüsse und Sicherheitsmaßnahmen |
 | [Abhängigkeiten](dependencies.md) | Laufzeitpakete, Entwicklungswerkzeuge und externe Systemvoraussetzungen |
+| [E-Mail-Benachrichtigungen](notifications.md) | Ereignisse, Grenzwerte, Abmeldung und Technik |
 | [Domänenmodell](domain-model.md) | Fachliche Datenobjekte und Berechnungsregeln |
 | [Datenbankmigrationen](../database/migrations/README.md) | Regeln für Schemaänderungen und Migrationen |
 | [Roadmap](roadmap.md) | Geplante und noch offene Arbeiten |

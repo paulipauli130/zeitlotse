@@ -2,6 +2,7 @@ import { z } from "zod";
 import { hasCloseEvidence, isClosableDate } from "@/domain/workday/guards";
 import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError, audit, writeRoute } from "@/server/api";
+import { enqueueNotification } from "@/server/notifications";
 import { calculateDays, ensureWorkday } from "@/server/workdays";
 
 export const runtime = "nodejs";
@@ -36,5 +37,7 @@ export const POST = writeRoute({ schema, invalid: "Ungültiges Datum.", failed: 
     [userId, day.id, balanceMinutes, "daily:" + localDate + (closings ? ":" + (closings + 1) : "")],
   );
   await audit(client, userId, { action: "workday.closed", entityType: "workday", entityId: day.id, details: { localDate, targetMinutes, actualMinutes, balanceMinutes } });
+  // Only noted here, in the same transaction. The worker sends it later, if the account wants it.
+  await enqueueNotification(client, userId, "day_closed", localDate);
   return { body: { success: true, localDate, actualMinutes, targetMinutes, balanceMinutes } };
 });

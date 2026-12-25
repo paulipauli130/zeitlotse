@@ -87,6 +87,7 @@ Die Anwendung bindet standardmäßig ausschließlich an `127.0.0.1:3180`. Domain
 - [Architektur und Sicherheit](docs/architecture.md)
 - [Abhängigkeiten und Systemvoraussetzungen](docs/dependencies.md)
 - [Fachliches Domänenmodell](docs/domain-model.md)
+- [E-Mail-Benachrichtigungen](docs/notifications.md)
 - [Roadmap](docs/roadmap.md)
 - [Fehlerdiagnose und Supportbericht](docs/diagnostics.md)
 

@@ -223,6 +223,11 @@ button:disabled { cursor: not-allowed; }
 .zeit-settings-page .zeit-kind-tile:has(input:focus-visible) { outline: 3px solid var(--brand); outline-offset: 2px; }
 .zeit-kind-tile small { display: block; color: var(--muted); font-size: 10px; font-weight: 500; line-height: 1.35; }
 
+.zeit-settings-page input.zeit-switch.zeit-switch { position: relative; width: 48px; height: 28px; flex: none; margin: 2px 0 0; appearance: none; cursor: pointer; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--muted) 55%, var(--surface)); transition: background .15s ease; }
+.zeit-settings-page input.zeit-switch.zeit-switch::after { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); content: ""; transition: transform .15s ease; }
+.zeit-settings-page input.zeit-switch.zeit-switch:checked { background: var(--brand); }
+.zeit-settings-page input.zeit-switch.zeit-switch:checked::after { transform: translateX(20px); }
+.zeit-settings-page input.zeit-switch.zeit-switch:focus-visible { outline: 3px solid var(--foreground); outline-offset: 2px; }
 .zeit-settings-page .zeit-day-toggle { display: grid; min-height: 44px; cursor: pointer; place-items: center; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; font-weight: 700; }
 .zeit-settings-page .zeit-day-toggle:has(input:checked) { border-color: var(--brand); background: var(--brand-dark); color: #fff; }
 .zeit-settings-page .zeit-day-toggle:has(input:focus-visible) { outline: 3px solid var(--brand); outline-offset: 2px; }

@@ -1,7 +1,8 @@
 import nodemailer from "nodemailer";
+import type { RenderedMail } from "@/lib/mail-layout";
 import { getRuntimeSmtpConfig } from "@/server/admin-settings";
 
-export async function sendMail(to: string, subject: string, text: string, html: string, timeoutMs?: number) {
+export async function sendMail(to: string, { subject, text, html }: RenderedMail, { timeoutMs, messageId }: { timeoutMs?: number; messageId?: string } = {}) {
   const smtp = await getRuntimeSmtpConfig();
   if (!smtp) throw new Error("SMTP ist nicht konfiguriert. Hinterlege die Zugangsdaten in der Administration.");
   const transport = nodemailer.createTransport({
@@ -14,7 +15,7 @@ export async function sendMail(to: string, subject: string, text: string, html: 
     auth: { user: smtp.user, pass: smtp.password },
     ...(timeoutMs ? { connectionTimeout: timeoutMs, greetingTimeout: timeoutMs, socketTimeout: timeoutMs } : {}),
   });
-  await transport.sendMail({ from: smtp.from, to, subject, text, html });
+  await transport.sendMail({ from: smtp.from, to, subject, text, html, ...(messageId ? { messageId } : {}) });
 }
 
 /** Tells the administrator what to correct, without repeating the server's answer. */

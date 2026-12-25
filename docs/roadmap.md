@@ -37,6 +37,7 @@
 - [x] Stundenanzeige wahlweise in Stunden und Minuten oder Dezimalstunden.
 - [x] Einrichtungsassistent für neue Konten.
 - [x] Einrichtungsassistent für die Installation mit Vorgaben für neue Konten und Testmail.
+- [x] E-Mail-Benachrichtigungen mit Outbox, Schwellenwerten und Abmeldelink ([Details](notifications.md)).
 - [x] Nutzerverwaltung ohne personenbezogene Daten.
 - [x] Versionsprüfung und Update über die Weboberfläche, auf Wunsch auf die Entwicklungsversion.
 - [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).

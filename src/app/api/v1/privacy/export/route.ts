@@ -10,7 +10,7 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
 
   const userId = session.user.id;
-  const [profile, schedules, workdays, entries, absences, templates, schoolDays, ledger, audit, sessions, passkeys, standbyDays, calendarLinks] = await Promise.all([
+  const [profile, schedules, workdays, entries, absences, templates, schoolDays, ledger, audit, sessions, passkeys, standbyDays, calendarLinks, notificationSettings, notifications] = await Promise.all([
     pool.query("SELECT id, name, email, timezone, federal_state, employer, personnel_number, time_card_number, time_format, role, email_verified, two_factor_enabled, onboarded_at, created_at, updated_at FROM app_users WHERE id = $1", [userId]),
     pool.query("SELECT * FROM work_schedules WHERE user_id = $1 ORDER BY valid_from", [userId]),
     pool.query("SELECT * FROM workdays WHERE user_id = $1 ORDER BY local_date", [userId]),
@@ -25,6 +25,8 @@ export async function GET() {
     pool.query("SELECT name, device_type, backed_up, created_at FROM passkey WHERE user_id = $1 ORDER BY created_at", [userId]),
     pool.query("SELECT * FROM standby_days WHERE user_id = $1 ORDER BY local_date", [userId]),
     pool.query("SELECT name, created_at FROM calendar_links WHERE user_id = $1 ORDER BY created_at", [userId]),
+    pool.query("SELECT * FROM notification_settings WHERE user_id = $1", [userId]),
+    pool.query("SELECT event, local_date, status, attempts, created_at, finished_at FROM notification_outbox WHERE user_id = $1 ORDER BY created_at", [userId]),
   ]);
 
   const payload = {
@@ -39,6 +41,8 @@ export async function GET() {
     schoolDays: schoolDays.rows,
     standbyDays: standbyDays.rows,
     calendarLinks: calendarLinks.rows,
+    notificationSettings: notificationSettings.rows[0] ?? null,
+    notifications: notifications.rows,
     ledgerEntries: ledger.rows,
     auditEvents: audit.rows,
     sessions: sessions.rows,
