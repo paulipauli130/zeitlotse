@@ -6,7 +6,7 @@ set -Eeuo pipefail
 
 OLD_RELEASE=3ea691f988663a24d90e36d1e2fbad793b6bdbb4
 SOURCE="$(git rev-parse --show-toplevel)"
-TARGET="$(git rev-parse HEAD)"
+COMMIT="$(git rev-parse HEAD)"
 WORK="$(mktemp -d)"
 SERVER="$WORK/server"
 UPSTREAM="$WORK/upstream.git"
@@ -40,7 +40,12 @@ cd "$SERVER"
 trap finish EXIT
 git checkout --quiet -B main "$OLD_RELEASE"
 git remote set-url origin https://github.com/paulipauli130/zeitlotse.git
+# Like a merged pull request: main moves on from the old release to a merge with the tested commit.
+git checkout --quiet --detach
+git merge --quiet --no-ff --no-edit "$COMMIT"
+TARGET="$(git rev-parse HEAD)"
 publish "$TARGET"
+git checkout --quiet main
 export PATH="$WORK/bin:$PATH"
 
 step "Install the old release"
