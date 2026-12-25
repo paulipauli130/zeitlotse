@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import QRCode from "qrcode";
 import { authClient } from "@/lib/auth-client";
+import { AccountAccess } from "./account-access";
 
 export function SecuritySettings({ email }: { email: string }) {
   const [password, setPassword] = useState("");
@@ -90,7 +91,7 @@ export function SecuritySettings({ email }: { email: string }) {
       </section>
       <section className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
         <h2 className="text-lg font-bold">E-Mail-Einmalcodes</h2>
-        <p className="mt-2 text-sm text-[var(--muted)]">Codes gehen an deine verifizierte Adresse. Absender: noreply@paulbuettner.de.</p>
+        <p className="mt-2 text-sm text-[var(--muted)]">Codes gehen an deine verifizierte Adresse. Sobald eine Authenticator-App eingerichtet ist, gilt nur noch deren Code; E-Mail-Codes werden dann nicht mehr angenommen.</p>
         <button onClick={enableEmailOtp} disabled={busy || password.length < 12} className="mt-4 rounded-xl border border-[var(--line)] px-4 py-3 font-semibold disabled:opacity-50">E-Mail-MFA aktivieren</button>
       </section>
       {backupCodes.length > 0 && <section className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-5"><h2 className="font-bold">Recovery-Codes – jetzt sicher speichern</h2><p className="mt-2 text-sm">Jeder Code kann nur einmal verwendet werden. Speichere sie offline.</p><ul className="mt-3 grid grid-cols-2 gap-2 font-mono text-sm">{backupCodes.map((item) => <li key={item}>{item}</li>)}</ul></section>}
@@ -99,6 +100,7 @@ export function SecuritySettings({ email }: { email: string }) {
         <p className="mt-2 text-sm text-[var(--muted)]">Die Deaktivierung erfordert dein aktuelles Passwort.</p>
         <button onClick={disableMfa} disabled={busy || password.length < 12} className="mt-4 rounded-xl border border-red-200 px-4 py-3 font-semibold text-red-700 disabled:opacity-50">MFA deaktivieren</button>
       </section>
+      <AccountAccess onMessage={setMessage} />
       {message && <p role="status" className="mt-4 rounded-xl bg-slate-50 p-4 text-sm">{message}</p>}
     </main>
   );

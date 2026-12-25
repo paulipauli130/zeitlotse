@@ -29,7 +29,36 @@ try {
       await transaction`INSERT INTO schema_migrations (name, checksum) VALUES (${name}, ${checksum})`;
     });
   }
+  await configureAppRole();
   console.info("[Zeitlotse] Datenbankmigrationen vollständig.");
 } finally {
   await sql.end({ timeout: 5 });
+}
+
+/**
+ * Gives the web app its own role without ownership. Grants are repeated on every start, because
+ * new migrations add tables and restored backups contain no privileges.
+ */
+async function configureAppRole() {
+  const role = process.env.APP_DB_USER;
+  const password = process.env.APP_DB_PASSWORD;
+  if (!role || !password) return;
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(role)) throw new Error("APP_DB_USER ist ungültig.");
+  const [{ owner, database, exists }] = await sql`
+    SELECT current_user AS owner, current_database() AS database,
+      EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS exists`;
+  if (owner === role) throw new Error("APP_DB_USER muss sich vom Datenbankeigentümer unterscheiden.");
+  await sql.begin(async (transaction) => {
+    // Utility statements accept no bind parameters, hence the quoting by PostgreSQL itself.
+    const [{ quoted }] = await transaction`SELECT quote_literal(${password}::text) AS quoted`;
+    await transaction.unsafe(`${exists ? "ALTER" : "CREATE"} ROLE "${role}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD ${quoted}`);
+    const name = '"' + database.replaceAll('"', '""') + '"';
+    await transaction.unsafe(`
+      GRANT CONNECT ON DATABASE ${name} TO "${role}";
+      GRANT USAGE ON SCHEMA public TO "${role}";
+      GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "${role}";
+      REVOKE UPDATE, DELETE ON ledger_entries, audit_events FROM "${role}";
+      REVOKE ALL ON schema_migrations FROM "${role}";
+    `);
+  });
 }

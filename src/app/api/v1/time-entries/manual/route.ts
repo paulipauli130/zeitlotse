@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
+import { readJson } from "@/server/request-body";
 import { auth, pool } from "@/lib/auth";
 import { ensureWorkday } from "@/server/workdays";
 import { offsetDateTimeSchema } from "@/lib/date-validation";
@@ -27,7 +28,7 @@ export async function DELETE(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed = idSchema.safeParse(await request.json().catch(() => null));
+  const parsed = idSchema.safeParse(await readJson(request));
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Zeitbuchungs-ID." }, { status: 400 });
   const client = await pool.connect();
   try {
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  const parsed = schema.safeParse(await readJson(request));
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Zeitbuchung.", details: parsed.error.flatten() }, { status: 400 });
   const value = parsed.data;
   const startsAt = new Date(value.startsAt);

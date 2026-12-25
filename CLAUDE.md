@@ -7,6 +7,7 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 - `npm ci`, `npm run dev`
 - `npm run lint`, `npm run typecheck`, `npm test` (schnell, ohne Datenbank; vor jedem Commit)
 - Einzelner Test: `npx vitest run src/domain/time/intervals.test.ts`
+- `npm run test:integration` (echte Route-Handler gegen PostgreSQL, braucht `TEST_DATABASE_URL`; legt eine eigene Wegwerf-Datenbank an)
 - `npm run test:e2e` (Playwright, startet den Dev-Server auf Port 3100)
 - `npm run build`; `npm run db:migrate` (braucht `DATABASE_URL`)
 
@@ -17,7 +18,7 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 - `src/app/<seite>/`: `page.tsx` plus zugehörige `*-client.tsx` oder `*-form.tsx`; Startseite ist `src/app/dashboard.tsx`
 - `src/server/`: serverseitige Helfer (Stempeln, Admin, Origin-Prüfung); `src/lib/`: Auth, DB-Pool, Offline-Queue, Validierung
 - `public/sw.js`: Service Worker, gehört zu `src/lib/offline-queue.ts`
-- `database/init/` und `database/migrations/`: Schema; Drizzle-Abbild in `src/db/schema.ts`
+- `database/init/` und `database/migrations/`: Schema
 
 ## Regeln
 
@@ -26,11 +27,12 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 - Dauern sind Integer-Minuten, Zeitpunkte UTC. Den lokalen Tag bestimmt die Zeitzone des Kontos, nicht Browser oder Server.
 - Wiederholbare Schreiboperationen (Offline-Sync) bleiben über Idempotency Keys idempotent.
 - Schemaänderung: neue nummerierte Datei in `database/migrations/`. Bestehende nie ändern, der Runner prüft Checksummen.
+- Geänderte Laufzeit-Pakete: `node scripts/third-party-notices.mjs` ausführen.
 - Bei geändertem Verhalten Tests, passende Doku und `llms.txt` mitziehen.
 - Es gibt nur zwei Branches: `main` und `dev`. Immer auf `dev` entwickeln, keine weiteren Branches anlegen. Nach `main` erst übernehmen, wenn alles geprüft ist und der Nutzer zustimmt.
 
 ## Token sparen
 
-- Nicht komplett lesen: `package-lock.json`, `LICENSE`, `.vitest/`. `llms.txt` und `docs/installation.md` nur bei Installationsthemen.
+- Nicht komplett lesen: `package-lock.json`, `LICENSE`, `THIRD_PARTY_NOTICES.md`. `llms.txt` und `docs/installation.md` nur bei Installationsthemen.
 - In großen Dateien erst suchen, dann Ausschnitte lesen: `settings-client.tsx`, `dashboard.tsx`, `reports-client.tsx`, `globals.css`.
 - Bei Bedarf nachschlagen: Berechnungsregeln in `docs/domain-model.md`, Architektur und Sicherheit in `docs/architecture.md`.

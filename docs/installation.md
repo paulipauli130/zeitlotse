@@ -95,7 +95,7 @@ Setze SMTP_SECURE=true, wenn dein Anbieter direkte TLS-Verbindungen auf Port 465
 docker compose up -d
 ```
 
-Die erste Admin-Einrichtung benötigt kein SMTP. SMTP kann anschließend in `/admin` hinterlegt werden. Alternativ kann es vor dem Start in `.env` gesetzt werden. Die Datenbank-Konfiguration aus `/admin` wird für ausgehende E-Mails verwendet. Änderungen an Authentifizierungs-URL, Passkey-RP-ID und Trusted Origins sind dagegen Startkonfiguration und erfordern einen Neustart mit passenden Umgebungsvariablen.
+Die erste Admin-Einrichtung benötigt kein SMTP. SMTP kann anschließend in `/admin` hinterlegt werden. Alternativ kann es vor dem Start in `.env` gesetzt werden. Die Datenbank-Konfiguration aus `/admin` wird für ausgehende E-Mails verwendet. Speichern verlangt dein aktuelles Passwort. Authentifizierungs-URL, Passkey-RP-ID und Trusted Origins stehen dagegen nur in der `.env`.
 
 ### Authentifizierungs-URL und Passkeys
 
@@ -176,19 +176,14 @@ Du musst das Repository nach der Erstinstallation nicht erneut klonen und keine 
 bash scripts/update.sh
 ```
 
-Das Update-Skript:
-1. Prüft, ob du dich im originalen Repository auf dem Branch `main` befindest und keine lokalen Änderungen vorhanden sind.
-2. Holt den aktuellen Stand von GitHub und erkennt, ob überhaupt ein Update verfügbar ist.
-3. Erstellt automatisch ein PostgreSQL-Backup unter `backups/`.
-4. Übernimmt neue Commits ausschließlich per Fast-Forward.
-5. Prüft die Compose-Konfiguration, baut den App-Container neu und startet ihn.
-6. Wartet auf einen erfolgreichen Health-Check.
+Das Skript zeigt die neuen Commits und fragt nach, bevor es etwas ändert. Für geplante Aufrufe ohne Terminal gibt es `bash scripts/update.sh --yes`. Ablauf:
 
-Die vorhandene `.env`-Datei, der PostgreSQL-Docker-Volume und damit deine Zugangsdaten und Daten bleiben erhalten. Das Skript ersetzt keine Konfiguration und löscht keine Volumes. Bei einem fehlgeschlagenen Build oder Health-Check setzt es den Anwendungscode auf den vorherigen Commit zurück. Das Datenbank-Backup bleibt für eine nötige manuelle Wiederherstellung erhalten; bereits ausgeführte Datenbankmigrationen werden nicht automatisch rückgängig gemacht.
+1. Prüft Branch `main`, die GitHub-Adresse und dass keine lokalen Änderungen vorliegen.
+2. Erstellt ein verschlüsseltes Datenbank-Backup.
+3. Übernimmt den neuen Stand per Fast-Forward, lädt das festgelegte PostgreSQL-Image und baut die App.
+4. Wartet auf den Health-Check. Bei einem Fehler oder Abbruch kehrt es zum vorherigen Commit zurück.
 
-**Wichtig:** Das Skript muss auf dem Debian-Server im Projektverzeichnis ausgeführt werden. Da das Repository öffentlich ist, benötigt der Server für Updates keine GitHub-Anmeldung. Die Aktualisierung wird absichtlich nicht aus der Weboberfläche heraus gestartet, da die App dafür keinen Zugriff auf Docker-Socket oder Root-Rechte erhalten soll.
-
-Bei zukünftigen Datenbankänderungen müssen versionierte Migrationen ausgeführt werden. Das initiale SQL-Skript unter `database/init` wird vom PostgreSQL-Image nur beim Erstellen eines leeren Datenbank-Volumes ausgeführt. Änderungen an dieser Datei aktualisieren keine bereits installierte Datenbank. Lösche das Volume nicht, um ein Update zu erzwingen.
+Die `.env` bleibt erhalten; fehlende neue Zufallswerte werden ergänzt. Datenbankmigrationen werden beim Zurücksetzen nicht rückgängig gemacht; dafür nennt das Skript das passende Backup.
 
 ## 9. Datenbank-Backup
 
@@ -215,7 +210,14 @@ bash scripts/backup.sh
 bash scripts/restore.sh backups/zeitlotse-JJJJMMDDTHHMMSSZ.dump.gpg
 ```
 
-Das Restore-Skript zeigt eine Warnung und verlangt die ausdrückliche Eingabe von `RESTORE`. Es entschlüsselt das Backup bei Bedarf temporär, prüft zuerst, ob es ein lesbares PostgreSQL-Archiv ist, und verändert die Datenbank nicht, wenn diese Prüfung fehlschlägt. Wenn der App-Container läuft, stoppt das Skript ihn vor der Wiederherstellung und startet ihn nach erfolgreichem Restore wieder. Schlägt die Wiederherstellung fehl, bleibt die App absichtlich gestoppt, damit keine Anwendung auf einem möglicherweise unvollständigen Datenbestand arbeitet. Nach dem Restore App-Logs, Health-Endpunkt und Datenbestand kontrollieren.
+Das Skript verlangt die Eingabe von `RESTORE` (oder `--yes` ohne Terminal) und arbeitet so:
+
+1. Das Backup wird entschlüsselt und vollständig in eine **neue** Datenbank eingelesen. Scheitert das, bleibt die bisherige Datenbank unverändert.
+2. Die App wird kurz gestoppt, danach werden die Datenbanken per Umbenennung getauscht.
+3. App und Migrationen starten neu; ältere Backups erhalten dabei das aktuelle Schema.
+4. Wird die App nicht gesund, wechselt das Skript automatisch zur bisherigen Datenbank zurück.
+
+Der vorherige Stand bleibt als `zeitlotse_before_…` erhalten. Das Skript nennt den Befehl zum Löschen, sobald du das Ergebnis geprüft hast.
 
 ## 11. Domain, HTTPS und Reverse Proxy (später)
 
@@ -230,6 +232,18 @@ Wenn die Anwendung später über eine Domain erreichbar werden soll:
 5. Zugriff, TLS, Weiterleitungen und Health-Check testen.
 
 Diese Schritte sind **nicht** Teil von `install.sh` und werden erst nach einer separaten Server-Bestandsaufnahme durchgeführt.
+
+### Client-IP hinter dem Reverse Proxy
+
+Anmeldeversuche werden pro IP-Adresse und zusätzlich pro Konto begrenzt. Für die Begrenzung pro IP muss der Proxy die echte Client-IP weitergeben:
+
+| Aufbau | Einstellung in `.env` |
+|---|---|
+| Caddy direkt am Internet | Keine. Caddy setzt `X-Forwarded-For` selbst und verwirft gefälschte Werte. |
+| Cloudflare → Caddy | `CLIENT_IP_HEADER=cf-connecting-ip`. Der Server darf dann nur von Cloudflare erreichbar sein, sonst ist der Header fälschbar. |
+| Mehrere eigene Proxys | `TRUSTED_PROXIES` mit deren IPs oder CIDR-Bereichen, kommagetrennt. |
+
+Zeitlotse sendet HSTS nur für den eigenen Host. `includeSubDomains` und `preload` betreffen die ganze Domain; ergänze sie bei Bedarf bewusst im Reverse Proxy.
 
 ## 12. PWA auf iPhone oder Desktop installieren (später)
 
@@ -300,7 +314,7 @@ Es muss eine Ausgabe mit einer Compose-Version erscheinen. Wenn Docker bereits i
 
 ### Repository kann nicht geklont werden
 
-Das Repository ist privat. Prüfe, ob dein GitHub-Konto Zugriff hat und ob der Server mit einem geeigneten SSH-Key oder einem dafür eingerichteten GitHub-Token authentifiziert ist. Ein normales GitHub-Kontopasswort funktioniert nicht für Git-HTTPS.
+Das Repository ist öffentlich, ein GitHub-Konto ist zum Klonen nicht nötig. Prüfe Internetzugang, DNS und Schreibweise der Adresse.
 
 ```bash
 git ls-remote https://github.com/paulipauli130/zeitlotse.git
@@ -363,10 +377,10 @@ Prüfe, ob der Datenbankcontainer `healthy` ist und ob `POSTGRES_DB`, `POSTGRES_
 
 ### Datenbankmigration schlägt fehl
 
-Die App führt beim Start die versionierten SQL-Migrationen aus. Prüfe:
+Der einmalige Dienst `migrate` führt vor jedem App-Start die versionierten SQL-Migrationen aus. Prüfe:
 
 ```bash
-docker compose logs --tail=200 app
+docker compose logs --tail=200 migrate
 docker compose logs --tail=200 db
 ```
 
@@ -383,7 +397,7 @@ SMTP ist für das erste Admin-Konto nicht erforderlich. Der Schlüssel wird in d
 
 ### Bestätigungs-, Reset- oder MFA-E-Mail kommt nicht an
 
-Prüfe die SMTP-Werte in `.env` und die Logs:
+Prüfe die SMTP-Werte unter `/admin` und die Logs. Dort gespeicherte Werte haben Vorrang vor `.env`:
 
 ```bash
 docker compose logs --tail=200 app
@@ -392,6 +406,7 @@ docker compose logs --tail=200 app
 - Port 587 mit STARTTLS verwendet üblicherweise `SMTP_SECURE=false`.
 - Port 465 mit direktem TLS verwendet üblicherweise `SMTP_SECURE=true`.
 - Host, Port, Benutzername und Passwort müssen exakt zu deinem Mailanbieter passen.
+- STARTTLS ist Pflicht. Bietet der Server kein TLS an, wird nichts versendet. Nur für ein Mail-Relay auf demselben Host gibt es `SMTP_ALLOW_PLAINTEXT=true` in `.env`.
 - `SMTP_FROM` muss eine vom Mailanbieter erlaubte Absenderadresse sein.
 - Spam-/Junk-Ordner und eventuelle Versandbeschränkungen des Anbieters prüfen.
 
@@ -415,7 +430,9 @@ TRUSTED_ORIGINS=
 
 `BETTER_AUTH_URL` muss der exakten Origin entsprechen, die im Browser verwendet wird (Schema, Host und gegebenenfalls Port). `WEBAUTHN_RP_ID` ist nur der Hostname, nicht die vollständige URL. Passkeys benötigen HTTPS; `localhost` ist für lokale Tests ausgenommen. Alte Passkeys können nach einem Wechsel der Domain nicht automatisch für eine andere RP-ID verwendet werden.
 
-Nach Änderungen an den Werten die Container neu starten. Öffne anschließend die Anwendung über genau die konfigurierte Domain und prüfe, ob Proxy und HTTPS korrekt funktionieren.
+Diese drei Werte gelten ausschließlich aus der `.env`; `/admin` zeigt sie nur an. Hast du sie in einer älteren Version unter `/admin` geändert, bleibt der dort gespeicherte Wert aktiv, bis du den Eintrag in der `.env` änderst. Darauf weist eine Warnung im App-Log hin.
+
+Nach Änderungen `docker compose up -d` ausführen. Öffne anschließend die Anwendung über genau die konfigurierte Domain und prüfe, ob Proxy und HTTPS korrekt funktionieren.
 
 ### API meldet „Ungültiger Request-Ursprung“ (HTTP 403)
 
@@ -468,7 +485,7 @@ docker compose ps
 docker compose logs --tail=200 app
 ```
 
-Das Skript erstellt vor dem Update ein verschlüsseltes PostgreSQL-Backup. Bei Build- oder Health-Fehlern setzt es den Anwendungscode auf den vorherigen Commit zurück. Bereits ausgeführte Datenbankmigrationen werden dabei nicht automatisch rückgängig gemacht. Sichere das Backup und die Logs, bevor du weitere Versuche unternimmst.
+Das Skript erstellt vor dem Update ein verschlüsseltes PostgreSQL-Backup. Bei Build- oder Health-Fehlern setzt es den Anwendungscode auf den vorherigen Commit zurück und prüft, ob dieser wieder läuft. Wurde ein Update hart unterbrochen, setzt der nächste Aufruf es fort. Bereits ausgeführte Datenbankmigrationen werden dabei nicht automatisch rückgängig gemacht. Sichere das Backup und die Logs, bevor du weitere Versuche unternimmst.
 
 ### Backup kann nicht entschlüsselt oder wiederhergestellt werden
 
@@ -478,7 +495,7 @@ Prüfe:
 - Ist die ursprüngliche `BACKUP_ENCRYPTION_PASSPHRASE` aus der gesicherten `.env` verfügbar?
 - Ist GnuPG installiert?
 
-Die Passphrase lässt sich nicht aus der Backup-Datei rekonstruieren. Ohne sie kann das Backup nicht entschlüsselt werden. Ein Restore kann aktuelle Datenbankobjekte und Daten überschreiben; sichere deshalb vor jeder Wiederherstellung den aktuellen Stand. Das Restore-Skript verlangt zur Bestätigung die Eingabe `RESTORE`.
+Die Passphrase lässt sich nicht aus der Backup-Datei rekonstruieren. Ohne sie kann das Backup nicht entschlüsselt werden. Der bisherige Stand bleibt bei einer Wiederherstellung als eigene Datenbank erhalten. Das Restore-Skript verlangt zur Bestätigung die Eingabe `RESTORE`.
 
 ### Problem bleibt bestehen
 
@@ -506,6 +523,16 @@ Anschließend kann das Projektverzeichnis entfernt werden. Docker Engine wird ni
 
 Jede Person verwendet ein eigenes Konto mit eigener E-Mail-Adresse und eigenem Passwort. Die E-Mail-Adresse muss bestätigt werden. Arbeitszeitmodelle, Arbeitstage, Buchungen, Gleitzeitkonto, Abwesenheiten, Berufsschule und Audit-Ereignisse werden mit einer Benutzer-ID gespeichert. API-Abfragen müssen ausschließlich die ID aus der authentifizierten Sitzung verwenden; eine vom Browser übermittelte Benutzer-ID darf niemals als Berechtigungsgrundlage dienen. Ein Benutzer kann keine anderen Benutzerkonten verwalten oder deren Daten einsehen.
 
+### Konto löschen
+
+Es gibt keine Löschfunktion in der Oberfläche. Der Betreiber entfernt ein Konto mit allen zugehörigen Daten unwiderruflich über die Datenbank. Vorher ein Backup erstellen und die Adresse genau prüfen:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM app_users WHERE email = '"'"'person@example.de'"'"' RETURNING email"'
+```
+
+Einzelne Journalbuchungen lassen sich weiterhin nicht löschen. In älteren Backups bleiben die Daten bis zu deren Löschung enthalten.
+
 ## 16. Verschlüsselung ruhender Daten
 
 Die Datenbank läuft in einem nicht veröffentlichten Docker-Netzwerk und ist nicht direkt aus dem Internet erreichbar. Das schützt nicht vor einem kompromittierten Host oder einem gestohlenen Datenträger. Für echte Verschlüsselung der PostgreSQL-Daten auf dem Server muss das Host-Dateisystem bzw. der Datenträger, auf dem das Docker-Volume `zeitlotse-postgres` liegt, mit LUKS/dm-crypt verschlüsselt sein. Das kann nicht sicher nachträglich aus der Web-App aktiviert werden: Es erfordert eine geplante Serverwartung, ein geprüftes Backup, Migration des Volumes auf ein verschlüsseltes Dateisystem und einen Restore-Test. Die Anwendung nimmt diese Änderung nicht automatisch vor.
@@ -519,7 +546,7 @@ Zeitlotse stellt technische Schutzmaßnahmen bereit, garantiert aber nicht autom
 ## 18. Sicherheits- und Betriebsgrenzen
 
 - `.env` niemals committen, veröffentlichen oder unverschlüsselt weitergeben.
-- PostgreSQL nicht öffentlich freigeben.
+- PostgreSQL nicht öffentlich freigeben. Die App nutzt die eingeschränkte Rolle `zeitlotse_app` (`APP_DB_PASSWORD`); nur Migrationen laufen mit Eigentümerrechten.
 - Backups regelmäßig erstellen und außerhalb des Servers aufbewahren.
 - Vor Updates und Migrationen ein Backup erstellen.
 - Niemals das Datenbank-Volume als Update-Methode löschen.

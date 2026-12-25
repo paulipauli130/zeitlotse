@@ -22,10 +22,16 @@ if ! command -v docker >/dev/null 2>&1; then
   [[ "${ID:-}" == "debian" ]] || fail "Die automatische Docker-Installation ist aktuell für Debian vorgesehen (erkannt: ${ID:-unbekannt})."
   log "Docker Engine/Compose fehlen. Installiere die offiziellen Docker-Pakete für Debian."
   as_root apt-get update
-  as_root apt-get install -y ca-certificates curl
+  as_root apt-get install -y ca-certificates curl gnupg
   as_root install -m 0755 -d /etc/apt/keyrings
-  as_root curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
-  as_root chmod a+r /etc/apt/keyrings/docker.asc
+  # Published by Docker for its Debian packages ("Docker Release (CE deb)").
+  DOCKER_KEY_FINGERPRINT="9DC858229FC7DD38854AE2D88D81803C0EBFCD88"
+  DOCKER_KEY_FILE="$(mktemp)"
+  trap 'rm -f "$DOCKER_KEY_FILE"' EXIT
+  curl -fsSL https://download.docker.com/linux/debian/gpg -o "$DOCKER_KEY_FILE"
+  KEY_FINGERPRINTS="$(gpg --batch --show-keys --with-colons "$DOCKER_KEY_FILE" | awk -F: '$1 == "pub" { primary = 1 } $1 == "fpr" && primary { print $10; primary = 0 }')"
+  [[ "$KEY_FINGERPRINTS" == "$DOCKER_KEY_FINGERPRINT" ]] || fail "Der Docker-Paketschlüssel hat nicht den erwarteten Fingerabdruck. Es wurde nichts installiert."
+  as_root install -m 0644 "$DOCKER_KEY_FILE" /etc/apt/keyrings/docker.asc
   CODENAME="${VERSION_CODENAME:-}"
   [[ -n "$CODENAME" ]] || fail "Debian-Codename fehlt; Docker-Repository wurde nicht konfiguriert."
   printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian %s stable\n' "$(dpkg --print-architecture)" "$CODENAME" | as_root tee /etc/apt/sources.list.d/docker.list >/dev/null
@@ -58,6 +64,7 @@ else
   log "Erzeuge lokale Konfiguration und kryptografisch zufällige Zugangsdaten."
   umask 077
   POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+  APP_DB_PASSWORD="$(openssl rand -hex 32)"
   AUTH_SECRET="$(openssl rand -hex 48)"
   BACKUP_ENCRYPTION_PASSPHRASE="$(openssl rand -hex 32)"
   ADMIN_SETUP_KEY="$(openssl rand -hex 32)"
@@ -69,6 +76,7 @@ POSTGRES_DB=zeitlotse
 POSTGRES_USER=zeitlotse
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 AUTH_SECRET=$AUTH_SECRET
+APP_DB_PASSWORD=$APP_DB_PASSWORD
 BACKUP_ENCRYPTION_PASSPHRASE=$BACKUP_ENCRYPTION_PASSPHRASE
 BOOTSTRAP_TOKEN=$ADMIN_SETUP_KEY
 BETTER_AUTH_URL=http://localhost:3180
@@ -112,7 +120,9 @@ append_env_default SMTP_SECURE "false"
 append_env_default SMTP_USER ""
 append_env_default SMTP_PASSWORD ""
 append_env_default SMTP_FROM "Zeitlotse <noreply@example.invalid>"
-append_env_default ALLOW_REGISTRATION "false"
+if ! grep -q '^APP_DB_PASSWORD=.' .env; then
+  printf 'APP_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> .env
+fi
 if ! grep -q '^BACKUP_ENCRYPTION_PASSPHRASE=.' .env; then
   printf 'BACKUP_ENCRYPTION_PASSPHRASE=%s\n' "$(openssl rand -hex 32)" >> .env
 fi
@@ -165,9 +175,7 @@ SQL
     else
       printf '\nDie Ersteinrichtung ist bereits abgeschlossen; es wird kein Setup-Schlüssel ausgegeben.\n'
     fi
-    if ! grep -q '^SMTP_HOST=.' .env || ! grep -q '^SMTP_USER=.' .env || ! grep -q '^SMTP_PASSWORD=.' .env; then
-      printf 'Hinweis: SMTP ist noch nicht konfiguriert. Trage SMTP_HOST, SMTP_USER und SMTP_PASSWORD in .env ein und starte mit docker compose up -d neu.\n'
-    fi
+    printf 'SMTP für E-Mails richtest du nach der Anmeldung unter Administration ein.\n'
     exit 0
   fi
   sleep 2

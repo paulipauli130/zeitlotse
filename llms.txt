@@ -120,7 +120,7 @@ SMTP_PASSWORD=
 SMTP_FROM=Zeitlotse <noreply@your-domain.example>
 ```
 
-Port 587 with STARTTLS usually uses `SMTP_SECURE=false`; port 465 with implicit TLS usually uses `SMTP_SECURE=true`. Values must match the mail provider. Additional registrations are disabled by default and can only be enabled by the administrator in `/admin`. New registrations require working SMTP and email verification.
+`BETTER_AUTH_URL`, `WEBAUTHN_RP_ID` and `TRUSTED_ORIGINS` are configured only in `.env`; `/admin` displays them read-only. Saving in `/admin` requires the current password. TLS is mandatory for SMTP. Port 587 with STARTTLS usually uses `SMTP_SECURE=false`; port 465 with implicit TLS usually uses `SMTP_SECURE=true`. Values must match the mail provider. Additional registrations are disabled by default and can only be enabled by the administrator in `/admin`. New registrations require working SMTP and email verification.
 
 ## Timezone and workday closure
 
@@ -174,13 +174,13 @@ Run these commands from the `zeitlotse` directory:
 
 When describing same-day closure, mention that today's workday requires at least one completed work interval or an active absence/school credit before it can be closed. Past workdays can still be closed without entries.
 
-Run `bash scripts/update.sh` on the server in the original repository checkout, on branch `main`, with a clean Git working tree and working GitHub authentication. The script fetches the latest main, requires a fast-forward, creates an encrypted PostgreSQL backup, rebuilds/restarts the app and checks health. It preserves `.env` and the named PostgreSQL Docker volume. It rolls back the application code after build or health-check failure, but it does not automatically reverse database migrations that have already run.
+Run `bash scripts/update.sh` on the server in the original repository checkout, on branch `main`, with a clean Git working tree. No GitHub login is needed. The script fetches the latest main, lists the new commits and asks for confirmation (`--yes` for unattended runs), requires a fast-forward, creates an encrypted PostgreSQL backup, rebuilds/restarts the app and checks health. It preserves `.env` and the named PostgreSQL Docker volume. It rolls back the application code after build or health-check failure, but it does not automatically reverse database migrations that have already run.
 
 ### Backup and restore
 
 `bash scripts/backup.sh` creates a PostgreSQL custom-format dump and encrypts it with OpenPGP/AES-256. The passphrase is stored as `BACKUP_ENCRYPTION_PASSPHRASE` in the protected `.env`. Preserve a copy of the `.env` and backup-encryption passphrase securely and separately from the server. Keep encrypted backups off-host as well.
 
-Restore can overwrite current database contents. First make a fresh backup, then run `bash scripts/restore.sh backups/FILE.dump.gpg` and enter `RESTORE` when prompted. Never guess a backup passphrase.
+Restore imports the backup into a new database, switches only after success and keeps the previous database as `zeitlotse_before_*`. Run `bash scripts/restore.sh backups/FILE.dump.gpg` and enter `RESTORE` when prompted. Never guess a backup passphrase.
 
 ## Networking, domain and HTTPS
 

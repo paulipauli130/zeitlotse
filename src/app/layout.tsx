@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { ServiceWorkerRegister } from "./service-worker-register";
 import { DiagnosticsCapture } from "@/components/diagnostics-capture";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -33,10 +34,12 @@ const themeInitScript = `try {
   document.documentElement.style.colorScheme = "dark";
 }`;
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Reading the nonce renders pages per request, so that no cached HTML carries an old nonce.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="de" data-theme="dark" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /></head>
+      <head><script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInitScript }} /></head>
       <body><ThemeProvider>{children}</ThemeProvider><ServiceWorkerRegister /><DiagnosticsCapture /></body>
     </html>
   );

@@ -20,24 +20,11 @@ test("first setup allows the initial admin to be created before SMTP is configur
   await page.route("**/api/setup/status", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
-    body: JSON.stringify({ setupAvailable: true, smtpConfigured: false }),
+    body: JSON.stringify({ setupAvailable: true }),
   }));
   await page.goto("/setup");
   await expect(page.getByRole("heading", { name: "Dein Konto einrichten" })).toBeVisible();
   await expect(page.getByText(/SMTP richtest du anschließend in der Administration ein/)).toBeVisible();
-  await expect(page.getByLabel("Einmaliger Installationscode")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Konto erstellen" })).toBeVisible();
-});
-
-test("first setup also works when SMTP is already configured", async ({ page }) => {
-  await page.route("**/api/setup/status", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify({ setupAvailable: true, smtpConfigured: true }),
-  }));
-  await page.goto("/setup");
-  await expect(page.getByLabel("Name")).toBeVisible();
-  await expect(page.getByLabel("E-Mail-Adresse")).toBeVisible();
   await expect(page.getByLabel("Einmaliger Installationscode")).toBeVisible();
   await expect(page.getByRole("button", { name: "Konto erstellen" })).toBeVisible();
 });

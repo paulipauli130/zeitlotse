@@ -1,59 +1,109 @@
 #!/usr/bin/env bash
+# Restores into a new database and switches only after success. The current data stays available.
 set -Eeuo pipefail
 APP_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$APP_DIR"
+fail() { echo "FEHLER: $*" >&2; exit 1; }
+
 BACKUP_FILE="${1:-}"
-[[ -n "$BACKUP_FILE" ]] || { echo "Aufruf: $0 backups/zeitlotse-YYYYMMDDTHHMMSSZ.dump.gpg" >&2; exit 2; }
-[[ -f "$BACKUP_FILE" && -s "$BACKUP_FILE" ]] || { echo "Backup-Datei fehlt oder ist leer: $BACKUP_FILE" >&2; exit 1; }
-command -v docker >/dev/null 2>&1 || { echo "Docker ist nicht installiert." >&2; exit 1; }
-echo "WARNUNG: Die Wiederherstellung ersetzt Datenbankobjekte und kann aktuelle Daten überschreiben."
-echo "Backup: $BACKUP_FILE"
-read -r -p 'Zum Fortfahren exakt RESTORE eingeben: ' confirmation
-[[ "$confirmation" == "RESTORE" ]] || { echo "Abgebrochen."; exit 1; }
+[[ -n "$BACKUP_FILE" ]] || { echo "Aufruf: $0 backups/zeitlotse-YYYYMMDDTHHMMSSZ.dump.gpg [--yes]" >&2; exit 2; }
+if [[ ! -f "$BACKUP_FILE" && -f "$APP_DIR/$BACKUP_FILE" ]]; then BACKUP_FILE="$APP_DIR/$BACKUP_FILE"; fi
+[[ -s "$BACKUP_FILE" ]] || fail "Backup-Datei fehlt oder ist leer: $BACKUP_FILE"
+BACKUP_FILE="$(realpath "$BACKUP_FILE")"
+cd "$APP_DIR"
+command -v docker >/dev/null 2>&1 || fail "Docker ist nicht installiert."
 docker compose config --quiet
-docker compose exec -T db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null
-RESTORE_FILE="$BACKUP_FILE"; TMP_FILE=""
+
+echo "Die Datenbank wird durch den Stand aus diesem Backup ersetzt: $BACKUP_FILE"
+if [[ "${2:-}" != "--yes" ]]; then
+  read -r -p 'Zum Fortfahren exakt RESTORE eingeben: ' confirmation
+  [[ "$confirmation" == "RESTORE" ]] || { echo "Abgebrochen."; exit 1; }
+fi
+
+db_shell() { docker compose exec -T db sh -c "$1"; }
+# Maintenance statements run in the "postgres" database, because connected databases cannot be renamed.
+admin_sql() { docker compose exec -T db sh -c 'psql -X -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres'; }
+db_shell 'pg_isready -U "$POSTGRES_USER" -d postgres' >/dev/null || fail "PostgreSQL ist nicht bereit."
+DB_NAME="$(db_shell 'printf %s "$POSTGRES_DB"')"
+[[ "$DB_NAME" =~ ^[A-Za-z0-9_-]+$ ]] || fail "Unerwarteter Datenbankname."
+STAMP="$(date -u +%Y%m%d%H%M%S)"
+NEW_DB="${DB_NAME}_restore_$STAMP"
+OLD_DB="${DB_NAME}_before_$STAMP"
+
+RESTORE_FILE="$BACKUP_FILE"
+TMP_FILE=""
+SWITCHED=0
+APP_STOPPED=0
+cleanup() {
+  local status=$?
+  trap - EXIT
+  [[ -z "$TMP_FILE" ]] || rm -f "$TMP_FILE"
+  if [[ "$status" -ne 0 && "$SWITCHED" -eq 0 ]]; then
+    printf 'DROP DATABASE IF EXISTS "%s" WITH (FORCE);\n' "$NEW_DB" | admin_sql >/dev/null 2>&1 || true
+    if [[ "$APP_STOPPED" -eq 1 ]]; then docker compose start app || true; fi
+    echo "Wiederherstellung fehlgeschlagen. Die bisherige Datenbank wurde nicht verändert." >&2
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+
 if [[ "$BACKUP_FILE" == *.gpg ]]; then
-  command -v gpg >/dev/null 2>&1 || { echo "GnuPG fehlt. Installiere gpg auf dem Server." >&2; exit 1; }
+  command -v gpg >/dev/null 2>&1 || fail "GnuPG fehlt. Installiere gpg auf dem Server."
   if [[ -z "${BACKUP_ENCRYPTION_PASSPHRASE:-}" && -f .env ]]; then
     BACKUP_ENCRYPTION_PASSPHRASE="$(sed -n 's/^BACKUP_ENCRYPTION_PASSPHRASE=//p' .env | tail -n 1)"
   fi
-  [[ -n "${BACKUP_ENCRYPTION_PASSPHRASE:-}" ]] || { echo "BACKUP_ENCRYPTION_PASSPHRASE fehlt in .env." >&2; exit 1; }
-  umask 077; TMP_FILE="$(mktemp "$APP_DIR/.zeitlotse-restore.XXXXXX.dump")"
-  trap 'rm -f "$TMP_FILE"' EXIT
+  [[ -n "${BACKUP_ENCRYPTION_PASSPHRASE:-}" ]] || fail "BACKUP_ENCRYPTION_PASSPHRASE fehlt in .env."
+  umask 077
+  TMP_FILE="$(mktemp "$APP_DIR/.zeitlotse-restore.XXXXXX")"
   echo "Entschlüssele Backup temporär ..."
-  gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --decrypt --output "$TMP_FILE" "$BACKUP_FILE" 3<<<"$BACKUP_ENCRYPTION_PASSPHRASE"
-  [[ -s "$TMP_FILE" ]] || { echo "Entschlüsseltes Backup ist leer." >&2; exit 1; }
+  gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 --decrypt --output "$TMP_FILE" "$BACKUP_FILE" 3<<<"$BACKUP_ENCRYPTION_PASSPHRASE"
   RESTORE_FILE="$TMP_FILE"
 fi
-echo "Prüfe zuerst, ob das Backup ein lesbares PostgreSQL-Archiv ist ..."
-if ! docker compose exec -T db pg_restore --list < "$RESTORE_FILE" >/dev/null; then
-  echo "Backup ist kein lesbares PostgreSQL-Custom-Format-Archiv. Die Datenbank wurde nicht verändert." >&2
-  exit 1
-fi
+docker compose exec -T db pg_restore --list < "$RESTORE_FILE" >/dev/null || fail "Backup ist kein lesbares PostgreSQL-Archiv."
 
-APP_WAS_RUNNING=0
-if docker compose ps --status running --services app | grep -Fxq "app"; then
-  APP_WAS_RUNNING=1
-fi
+echo "Stelle das Backup in einer neuen Datenbank wieder her ..."
+printf 'CREATE DATABASE "%s" TEMPLATE template0;\n' "$NEW_DB" | admin_sql >/dev/null
+db_shell "pg_restore --exit-on-error --single-transaction --no-owner --no-acl -U \"\$POSTGRES_USER\" -d '$NEW_DB'" < "$RESTORE_FILE"
+ACCOUNTS="$(db_shell "psql -X -At -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d '$NEW_DB' -c 'SELECT count(*) FROM app_users'")"
+echo "Backup vollständig eingelesen ($ACCOUNTS Konto/Konten)."
 
-if [[ "$APP_WAS_RUNNING" -eq 1 ]]; then
-  echo "Stoppe die Anwendung, damit während der Wiederherstellung keine neuen Daten geschrieben werden ..."
+if [[ -n "$(docker compose ps --status running --quiet app)" ]]; then
+  echo "Stoppe die Anwendung für den Wechsel ..."
   docker compose stop app
+  APP_STOPPED=1
 fi
 
-echo "Stelle Datenbank wieder her ..."
-if ! docker compose exec -T db sh -c 'pg_restore --clean --if-exists --no-owner --no-acl -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$RESTORE_FILE"; then
-  echo "Wiederherstellung fehlgeschlagen. Die Anwendung bleibt aus Sicherheitsgründen gestoppt."
-  echo "Datenbankzustand prüfen und bei Bedarf das vorherige Backup wiederherstellen."
-  exit 1
+switch_databases() { # current-name parked-name new-name
+  admin_sql >/dev/null <<SQL
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('$1', '$3') AND pid <> pg_backend_pid();
+BEGIN;
+ALTER DATABASE "$1" RENAME TO "$2";
+ALTER DATABASE "$3" RENAME TO "$1";
+COMMIT;
+SQL
+}
+switch_databases "$DB_NAME" "$OLD_DB" "$NEW_DB"
+SWITCHED=1
+
+echo "Starte die Anwendung (ältere Backups werden dabei auf das aktuelle Schema gebracht) ..."
+PORT="$(sed -n 's/^APP_PORT=//p' .env | tail -n 1)"
+healthy() {
+  local attempt
+  for attempt in $(seq 1 60); do
+    if curl --fail --silent --max-time 3 "http://127.0.0.1:${PORT:-3180}/api/health" >/dev/null 2>&1; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+if ! { docker compose up -d --force-recreate migrate app && healthy; }; then
+  echo "Die Anwendung startet mit dem Backup nicht. Wechsle zurück zur bisherigen Datenbank ..." >&2
+  docker compose logs --tail=50 migrate app >&2 || true
+  docker compose stop app || true
+  switch_databases "$DB_NAME" "$NEW_DB" "$OLD_DB"
+  docker compose up -d --force-recreate migrate app || true
+  if healthy; then fail "Wiederherstellung abgebrochen. Die bisherige Datenbank ist wieder aktiv; das eingelesene Backup liegt in \"$NEW_DB\"."; fi
+  fail "Auch mit der bisherigen Datenbank ist die Anwendung nicht gesund. Logs prüfen: docker compose logs --tail=100"
 fi
 
-if [[ "$APP_WAS_RUNNING" -eq 1 ]]; then
-  echo "Starte die Anwendung wieder ..."
-  docker compose start app
-fi
-
-echo "Wiederherstellung abgeschlossen. App-Logs und Health-Endpunkt bitte prüfen:"
-echo "docker compose logs --tail=100 app"
-echo "curl -i http://127.0.0.1:${APP_PORT:-3180}/api/health"
+echo "Wiederherstellung abgeschlossen."
+echo "Der vorherige Stand liegt noch in der Datenbank \"$OLD_DB\". Nach deiner Prüfung kannst du ihn löschen:"
+echo "docker compose exec db sh -c 'dropdb -U \"\$POSTGRES_USER\" \"$OLD_DB\"'"

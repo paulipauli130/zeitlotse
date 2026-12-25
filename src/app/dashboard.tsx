@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { authClient } from "@/lib/auth-client";
+import { signOutAndClear } from "@/lib/sign-out";
 import { enqueueClockAction, syncPendingClockActions } from "@/lib/offline-queue";
 import { BrandLogo } from "@/components/brand";
 
@@ -167,7 +167,10 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
   }
 
   async function signOut() {
-    await authClient.signOut();
+    try { await signOutAndClear(); } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Abmeldung fehlgeschlagen.");
+      return;
+    }
     router.replace("/login");
     router.refresh();
   }

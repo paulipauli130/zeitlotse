@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { auth, pool } from "@/lib/auth";
 import { isTrustedRequestOrigin } from "@/server/security";
+import { readJson } from "@/server/request-body";
 
 const schema = z.object({ amountMinutes: z.number().int().min(-1000000).max(1000000), reason: z.string().trim().min(5).max(500) });
 
@@ -10,7 +11,7 @@ export async function POST(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  const parsed = schema.safeParse(await readJson(request));
   if (!parsed.success) return NextResponse.json({ error: "Bitte ganze Minuten und eine Begründung mit mindestens fünf Zeichen angeben." }, { status: 400 });
   const client = await pool.connect();
   try {

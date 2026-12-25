@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { pool } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { isTrustedRequestOrigin } from "@/server/security";
+import { readJson } from "@/server/request-body";
+import { getAdminSettings } from "@/server/admin-settings";
 
 export const runtime = "nodejs";
 
@@ -25,7 +27,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   }
 
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  // Finished installations answer before reading the body or doing any expensive work.
+  const initialized = await pool.query("SELECT 1 FROM app_users LIMIT 1");
+  if (initialized.rowCount) return NextResponse.json({ error: "Die Ersteinrichtung wurde bereits abgeschlossen." }, { status: 409 });
+
+  const parsed = schema.safeParse(await readJson(request));
   if (!parsed.success) {
     return NextResponse.json({ error: "Ungültige Ersteinrichtung.", details: parsed.error.flatten() }, { status: 400 });
   }
@@ -54,12 +60,13 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = await hashPassword(password);
-    const userId = randomBytes(16).toString("hex").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+    const userId = randomUUID();
+    const timezone = (await getAdminSettings()).defaultTimezone;
     const inserted = await client.query(
-      `INSERT INTO app_users (id, name, email, password_hash, email_verified, role)
-       VALUES ($1, $2, $3, $4, $5, 'admin')
+      `INSERT INTO app_users (id, name, email, timezone, email_verified, role)
+       VALUES ($1, $2, $3, $4, true, 'admin')
        RETURNING id, name, email, role, email_verified`,
-      [userId, name, normalizedEmail, passwordHash, true],
+      [userId, name, normalizedEmail, timezone],
     );
 
     await client.query(
@@ -90,6 +97,7 @@ export async function POST(request: Request) {
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
+    console.error("[Zeitlotse] Ersteinrichtung fehlgeschlagen:", error instanceof Error ? error.message : error);
     const code = error instanceof Error ? error.message : "";
     if (code.includes("duplicate key") || code.includes("unique constraint")) {
       return NextResponse.json({ error: "Für diese E-Mail-Adresse existiert bereits ein Konto." }, { status: 409 });

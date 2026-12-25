@@ -10,6 +10,8 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:3100",
     trace: "retain-on-failure",
     ...devices["Desktop Chrome"],
+    // For environments with a preinstalled browser of another version.
+    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined },
   },
   webServer: {
     command: "npm run dev -- --hostname 127.0.0.1 --port 3100",
@@ -19,7 +21,6 @@ export default defineConfig({
     env: {
       DATABASE_URL: "postgresql://zeitlotse:build-only@127.0.0.1:5432/zeitlotse",
       AUTH_SECRET: "build-only-secret-not-for-runtime-use-0123456789",
-      BOOTSTRAP_TOKEN: "build-only-bootstrap-token",
       BETTER_AUTH_URL: "http://127.0.0.1:3100",
       WEBAUTHN_RP_ID: "127.0.0.1",
     },

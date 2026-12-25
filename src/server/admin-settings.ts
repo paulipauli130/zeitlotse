@@ -8,6 +8,7 @@ export type AdminSettings = {
   smtpUser: string;
   smtpPasswordConfigured: boolean;
   smtpFrom: string;
+  /** Start-critical values come from .env only and are shown read-only. */
   betterAuthUrl: string;
   webauthnRpId: string;
   trustedOrigins: string;
@@ -40,9 +41,6 @@ export async function getAdminSettings(): Promise<AdminSettings> {
     smtpUser: values.get("smtp_user") ?? DEFAULTS.smtpUser,
     smtpPasswordConfigured: Boolean(values.get("smtp_password") || DEFAULTS.smtpPasswordConfigured),
     smtpFrom: values.get("smtp_from") ?? DEFAULTS.smtpFrom,
-    betterAuthUrl: values.get("better_auth_url") ?? DEFAULTS.betterAuthUrl,
-    webauthnRpId: values.get("webauthn_rp_id") ?? DEFAULTS.webauthnRpId,
-    trustedOrigins: values.get("trusted_origins") ?? DEFAULTS.trustedOrigins,
     allowRegistration: (values.get("registration_enabled") ?? "false") === "true",
     defaultTimezone: values.get("app_timezone") ?? DEFAULTS.defaultTimezone,
   };
@@ -121,6 +119,7 @@ function encryptAdminSecret(value: string): string {
 export async function saveAdminSettings(
   values: Record<string, string>,
   updatedBy: string,
+  changedFields: string[] = [],
 ): Promise<void> {
   const client = await pool.connect();
   try {
@@ -134,6 +133,13 @@ export async function saveAdminSettings(
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value,
            updated_at = now(), updated_by = EXCLUDED.updated_by`,
         [key, storedValue, updatedBy],
+      );
+    }
+    if (changedFields.length) {
+      // Only field names are logged, never values.
+      await client.query(
+        "INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, details) VALUES ($1, $1, 'admin_settings.updated', 'app_settings', $2::jsonb)",
+        [updatedBy, JSON.stringify({ fields: changedFields })],
       );
     }
     await client.query("COMMIT");

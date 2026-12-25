@@ -10,3 +10,7 @@ coverage/
 .DS_Store
 *.tsbuildinfo
 backups/
+.vitest/
+.zeitlotse-restore.*
+test-results/
+playwright-report/

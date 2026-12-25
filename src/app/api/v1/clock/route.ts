@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
+import { readJson } from "@/server/request-body";
 import { auth } from "@/lib/auth";
 import { applyClockAction, getClockSnapshot } from "@/server/clock";
 import { recordServerDiagnostic } from "@/server/diagnostics";
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await readJson(request));
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Eingabe.", details: parsed.error.flatten() }, { status: 400 });
   try {
     const result = await applyClockAction(session.user.id, parsed.data.action, parsed.data.idempotencyKey, parsed.data.occurredAt);

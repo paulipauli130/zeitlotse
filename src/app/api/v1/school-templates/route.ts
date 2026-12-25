@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
+import { readJson } from "@/server/request-body";
 import { auth, pool } from "@/lib/auth";
 import { calendarDateSchema } from "@/lib/date-validation";
 
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  const parsed = schema.safeParse(await readJson(request));
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Vorlage.", details: parsed.error.flatten() }, { status: 400 });
   const value = parsed.data;
   if (value.validUntil && value.validUntil <= value.validFrom) return NextResponse.json({ error: "Das Enddatum muss nach dem Startdatum liegen." }, { status: 400 });
@@ -57,7 +58,7 @@ export async function PATCH(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed = updateSchema.safeParse(await request.json().catch(() => null));
+  const parsed = updateSchema.safeParse(await readJson(request));
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Vorlagendaten." }, { status: 400 });
   const { id, ...value } = parsed.data;
   if (value.validUntil && value.validUntil <= value.validFrom) return NextResponse.json({ error: "Das Enddatum muss nach dem Startdatum liegen." }, { status: 400 });
@@ -84,7 +85,7 @@ export async function DELETE(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed=idSchema.safeParse(await request.json().catch(()=>null));
+  const parsed=idSchema.safeParse(await readJson(request));
   if(!parsed.success) return NextResponse.json({error:"Ungültige Vorlagen-ID."},{status:400});
   const result=await pool.query("UPDATE school_day_templates SET active=false WHERE id=$1 AND user_id=$2 AND active=true RETURNING id",[parsed.data.id,session.user.id]);
   if(!result.rowCount) return NextResponse.json({error:"Berufsschulvorlage nicht gefunden."},{status:404});

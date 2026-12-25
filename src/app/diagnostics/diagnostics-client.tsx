@@ -18,7 +18,7 @@ type ServerEvent = {
 
 type ServerInfo = {
   app?: { name: string; version: string };
-  server?: { runtime: string; nodeVersion: string };
+  server?: { runtime: string; nodeVersion?: string };
   database?: { status: string; versionMajor: number | null };
   recentErrors?: ServerEvent[];
   generatedAt?: string;

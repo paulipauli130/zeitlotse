@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth, pool } from "@/lib/auth";
+import { isAdmin } from "@/server/admin";
+import packageJson from "../../../../../package.json";
 import { getServerDiagnostics, recordServerDiagnostic } from "@/server/diagnostics";
 
 export const runtime = "nodejs";
@@ -15,8 +17,8 @@ export async function GET(request: Request) {
     const version = result.rows[0]?.version || "unknown";
     const versionMajor = Number.parseInt(version.split(".")[0], 10);
     return NextResponse.json({
-      app: { name: "Zeitlotse", version: "0.2.0" },
-      server: { runtime: "nodejs", nodeVersion: process.version },
+      app: { name: "Zeitlotse", version: packageJson.version },
+      server: { runtime: "nodejs", ...(await isAdmin(session.user.id) ? { nodeVersion: process.version } : {}) },
       database: { status: "ok", versionMajor: Number.isFinite(versionMajor) ? versionMajor : null },
       recentErrors: getServerDiagnostics(session.user.id, 50),
       generatedAt: new Date().toISOString(),

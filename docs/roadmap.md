@@ -1,13 +1,13 @@
 # Roadmap
 
 ## Phase 0 – Projektgrundlage
-- [x] Privates GitHub-Repository angelegt.
+- [x] GitHub-Repository angelegt.
 - [x] Produktname und Repositoryname festgelegt.
 - [x] Fachliche Kernregeln dokumentiert.
 - [x] Architektur- und Sicherheitsleitplanken dokumentiert.
 - [x] Next.js-/TypeScript-Projektgerüst und CI eingerichtet.
 - [x] Docker-Compose-Deployment und Debian-Installationsskript erstellt.
-- [x] PostgreSQL-Grundschema und Drizzle-Verbindung eingerichtet.
+- [x] PostgreSQL-Grundschema und Datenbankverbindung eingerichtet.
 
 ## Phase 1 – Domänenkern
 - [x] Zeit-/Dauer-Utilities auf Integer-Minuten-Basis.

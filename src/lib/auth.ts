@@ -5,10 +5,11 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { CamelCasePlugin, Kysely, PostgresDialect } from "kysely";
 import { pool } from "@/lib/db-pool";
-import { getRuntimeSmtpConfig } from "@/server/admin-settings";
+import { getAdminSettings, getRuntimeSmtpConfig } from "@/server/admin-settings";
+import { authPolicy } from "@/lib/auth-policy";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL ist nicht konfiguriert.");
@@ -30,6 +31,9 @@ async function sendMail(to: string, subject: string, text: string, html: string)
     host: smtp.host,
     port: smtp.port,
     secure: smtp.secure,
+    // Without direct TLS, STARTTLS is mandatory: credentials, reset links and codes must never
+    // travel in clear text. Only a local relay may opt out explicitly.
+    requireTLS: !smtp.secure && process.env.SMTP_ALLOW_PLAINTEXT !== "true",
     auth: { user: smtp.user, pass: smtp.password },
   });
   await transport.sendMail({
@@ -42,10 +46,13 @@ async function sendMail(to: string, subject: string, text: string, html: string)
 }
 
 const baseURL = process.env.BETTER_AUTH_URL || "http://localhost:3000";
+const list = (value: string | undefined) => (value || "").split(",").map((item) => item.trim()).filter(Boolean);
 const trustedOrigins = [
   baseURL,
-  ...(process.env.TRUSTED_ORIGINS || "").split(",").map((origin) => origin.trim()).filter(Boolean),
+  // Better Auth would interpret wildcards as patterns; only exact origins are supported.
+  ...list(process.env.TRUSTED_ORIGINS).filter((origin) => !/[*?]/.test(origin)),
 ];
+const trustedProxies = list(process.env.TRUSTED_PROXIES);
 
 export const auth = betterAuth({
   appName: "Zeitlotse",
@@ -62,6 +69,13 @@ export const auth = betterAuth({
       generateId: () => randomUUID(),
     },
     useSecureCookies: baseURL.startsWith("https://"),
+    ipAddress: {
+      // Rate limits are bucketed by client IP, see "Reverse Proxy" in docs/installation.md.
+      ipAddressHeaders: [(process.env.CLIENT_IP_HEADER || "x-forwarded-for").trim().toLowerCase()],
+      ...(trustedProxies.length ? { trustedProxies } : {}),
+    },
+    // Do not reveal through response times whether an account exists.
+    backgroundTasks: { handler: (task) => { void task; } },
   },
   user: { modelName: "app_users" },
   emailAndPassword: {
@@ -119,7 +133,10 @@ export const auth = betterAuth({
       rpID: process.env.WEBAUTHN_RP_ID || "localhost",
       origin: baseURL,
       authenticatorSelection: { userVerification: "required" },
+      // CamelCasePlugin returns credential_id as "credentialId".
+      schema: { passkey: { fields: { credentialID: "credentialId" } } },
     }),
+    authPolicy(),
   ],
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
@@ -141,6 +158,7 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
+          await pool.query("UPDATE app_users SET timezone = $2 WHERE id = $1", [user.id, (await getAdminSettings()).defaultTimezone]);
           await pool.query(
             `INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes)
              SELECT $1, 'Standard – 40 Stunden', (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
