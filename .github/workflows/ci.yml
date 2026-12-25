@@ -33,7 +33,7 @@ jobs:
       - name: Validate shell scripts
         run: |
           for script in install.sh scripts/backup.sh scripts/restore.sh scripts/update.sh; do bash -n "$script"; done
-          shellcheck --severity=warning install.sh scripts/*.sh
+          shellcheck --severity=warning install.sh scripts/*.sh .github/scripts/*.sh
           for script in scripts/*.mjs; do node --check "$script"; done
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -155,3 +155,14 @@ jobs:
           if bash scripts/restore.sh backups/broken.dump --yes; then echo "Broken backup was accepted"; exit 1; fi
           curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3180/api/health | grep -q '"status":"ok"'
           echo "::endgroup::"
+
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Update from the previous release, rollback and normal update
+        run: bash .github/scripts/update-test.sh
