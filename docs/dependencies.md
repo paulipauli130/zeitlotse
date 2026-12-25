@@ -122,7 +122,7 @@ Für den Serverbetrieb werden die Abhängigkeiten im mehrstufigen Docker-Build i
 - Änderungen an direkten Abhängigkeiten müssen gemeinsam mit dem aktualisierten `package-lock.json` committet werden.
 - Nach Updates sind `npm audit`, Linting, Typprüfung, Unit-Tests, E2E-Tests und Produktions-Build auszuführen.
 
-- Dependabot schlägt wöchentlich Updates für npm, Docker-Images und GitHub Actions auf `dev` vor. Images sind per Digest und Actions per Commit-SHA festgelegt.
+- Updates werden regelmäßig von Hand auf `dev` eingespielt (`npm outdated`, `npm audit`). Automatische Versions-Updates durch Dependabot sind bewusst nicht eingerichtet, weil sie für jedes Update einen eigenen Branch anlegen. Images sind per Digest und Actions per Commit-SHA festgelegt.
 - Pakete für die Anmeldung (`better-auth`, `@better-auth/passkey`, `kysely`) sind exakt festgelegt und werden bewusst aktualisiert.
 - ESLint bleibt auf Version 9, bis die von `eslint-config-next` eingebundenen Plugins Version 10 unterstützen.
 - `better-call` ist zweimal installiert, weil `better-auth` und `@better-auth/passkey` unterschiedliche Versionen fest vorgeben. Eine erzwungene gemeinsame Version wäre von beiden Paketen ungetestet; die Dopplung entfällt, sobald sie dieselbe Version verlangen.
