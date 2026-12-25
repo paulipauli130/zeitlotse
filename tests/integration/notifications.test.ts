@@ -110,6 +110,8 @@ describe("worker", () => {
     await save(user, { dayClosed: true });
     expect((await call(close, user, "POST", { localDate: day(-1) })).status).toBe(200);
     expect((await call(close, user, "POST", { localDate: day(-1) })).status).toBe(409);
+    // Catching up on older days sends nothing.
+    expect((await call(close, user, "POST", { localDate: day(-2) })).status).toBe(200);
     expect(mails).toHaveLength(0);
     await runNotifications();
     await runNotifications();

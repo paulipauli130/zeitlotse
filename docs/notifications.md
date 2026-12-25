@@ -9,7 +9,7 @@ Zeitlotse kann per E-Mail an Dinge erinnern, die sonst untergehen. Alles ist aus
 | Fehlende Erfassung | Vergangener Tag mit Sollzeit ohne Arbeitszeit, Abwesenheit, Berufsschule, Bereitschaftsgutschrift oder Abschluss. Geprüft ab 8 Uhr am Folgetag, bis zu 7 Tage zurück und nur ab dem Tag des Einschaltens | der fehlende Tag | – |
 | Laufende Arbeitszeit | Seit dem Einstempeln ist mindestens die eingestellte Zeit vergangen. Pausen zählen mit | Tag des Einstempelns | 1 bis 48 Stunden, Standard 10 |
 | Gleitzeitkonto | Der gebuchte Saldo überschreitet den oberen oder unterschreitet den unteren Grenzwert. Der Grenzwert selbst löst nicht aus | Tag der Feststellung | je Richtung, leer für aus; Standard +20 und −10 Stunden |
-| Tagesabschluss | Ein Tag wurde abgeschlossen | der abgeschlossene Tag | – |
+| Tagesabschluss | Der heutige oder gestrige Tag wurde abgeschlossen; ältere Tage lösen keine E-Mail aus | der abgeschlossene Tag | – |
 
 - Alle Tage richten sich nach der Zeitzone des Kontos. Die laufende Zeit wird aus Zeitpunkten berechnet und stimmt deshalb auch über Mitternacht und bei der Zeitumstellung.
 - Je Ereignis und Tag gibt es höchstens eine E-Mail. Wird ein Tag wieder geöffnet und erneut abgeschlossen, folgt keine zweite Bestätigung.

@@ -81,7 +81,7 @@ function NotificationsForm({ settings, timeFormat }: Answer) {
           <Field label="Unter (Stunden, leer für aus)" value={below} onChange={(event) => setBelow(event.target.value)} />
         </div>
       </Switch>
-      <Switch title="Tagesabschluss" description="Bestätigung, sobald ein Arbeitstag abgeschlossen wurde." checked={value.dayClosed} onChange={(dayClosed) => change({ dayClosed })} />
+      <Switch title="Tagesabschluss" description="Bestätigung, sobald der heutige oder gestrige Arbeitstag abgeschlossen wurde." checked={value.dayClosed} onChange={(dayClosed) => change({ dayClosed })} />
       {error && <ErrorBox>{error}</ErrorBox>}
       {message && <p role="status" className="mt-4 rounded-xl p-3 text-sm">{message}</p>}
       <button disabled={busy} className={"mt-4 w-full sm:w-auto " + primaryButton}>{busy ? "Wird gespeichert …" : "Speichern"}</button>

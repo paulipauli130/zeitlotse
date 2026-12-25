@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { hasCloseEvidence, isClosableDate } from "@/domain/workday/guards";
+import { addDays } from "@/domain/time/calendar";
 import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError, audit, writeRoute } from "@/server/api";
 import { enqueueNotification } from "@/server/notifications";
@@ -38,6 +39,7 @@ export const POST = writeRoute({ schema, invalid: "Ungültiges Datum.", failed: 
   );
   await audit(client, userId, { action: "workday.closed", entityType: "workday", entityId: day.id, details: { localDate, targetMinutes, actualMinutes, balanceMinutes } });
   // Only noted here, in the same transaction. The worker sends it later, if the account wants it.
-  await enqueueNotification(client, userId, "day_closed", localDate);
+  // Catching up on older days must not flood the outbox that all accounts share.
+  if (localDate >= addDays(today, -1)) await enqueueNotification(client, userId, "day_closed", localDate);
   return { body: { success: true, localDate, actualMinutes, targetMinutes, balanceMinutes } };
 });

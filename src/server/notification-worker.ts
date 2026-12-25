@@ -2,7 +2,7 @@ import { MAX_AGE_HOURS, MAX_ATTEMPTS, retryDelay, type NotificationEvent } from 
 import { notificationMail } from "@/domain/notification/texts";
 import { pool } from "@/lib/db-pool";
 import { getRuntimeSmtpConfig } from "@/server/admin-settings";
-import { sendMail } from "@/server/mail";
+import { errorCode, sendMail } from "@/server/mail";
 import { planAccount, stillApplies } from "@/server/notifications";
 import { unsubscribeUrl } from "@/server/unsubscribe";
 
@@ -14,13 +14,6 @@ const MAX_PER_RUN = 50;
 const KEEP_DAYS = 90;
 
 type Sender = typeof sendMail;
-
-/** Mail servers repeat addresses in their answers, so only codes are kept and logged. */
-function errorCode(error: unknown): string {
-  const { code, responseCode, name } = (error ?? {}) as { code?: unknown; responseCode?: unknown; name?: unknown };
-  const text = [typeof code === "string" ? code : typeof name === "string" ? name : "UNKNOWN", typeof responseCode === "number" ? responseCode : ""].join(" ");
-  return text.replace(/[^A-Za-z0-9_ ]/g, "").trim().slice(0, 60);
-}
 
 const log = (message: string, details: Record<string, unknown>) =>
   console.error(JSON.stringify({ level: "error", source: "zeitlotse-notifications", timestamp: new Date().toISOString(), message, ...details }));
