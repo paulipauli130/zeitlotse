@@ -22,7 +22,7 @@ finish() {
 }
 step() { printf '\n=== %s\n' "$*"; }
 sql() { docker compose exec -T db psql -X -At -v ON_ERROR_STOP=1 -U zeitlotse -d zeitlotse -c "$1"; }
-healthy() { curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3180/api/health | grep -q '"status":"ok"'; }
+healthy() { grep -q '"status":"ok"' <<<"$(curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3180/api/health)"; }
 publish() { git push --quiet --force "$UPSTREAM" "$1:refs/heads/main"; }
 
 # The update scripts insist on the official origin; only the fetch is redirected to a local copy.
