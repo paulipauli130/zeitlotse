@@ -273,7 +273,7 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
               </section>
             </div>
 
-            <footer className="zeit-footer"><span>ZEITLOTSE <b>·</b> Deine Zeit. Dein Überblick.</span><span>Alle Zeiten in Stunden und Minuten · Keine Rundung auf Dezimalstunden</span></footer>
+            <footer className="zeit-footer"><span>ZEITLOTSE {process.env.APP_VERSION} <b>·</b> Deine Zeit. Dein Überblick.</span><span>Alle Zeiten in Stunden und Minuten · Keine Rundung auf Dezimalstunden</span></footer>
           </div>
         </div>
       </div>
