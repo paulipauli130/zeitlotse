@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { useHours } from "@/components/time-format";
 import type { Run } from "@/app/settings/types";
 import { deleteLink, Disclosure, editLink, Hint, listClass, reopenedText, rowClass, Section } from "@/app/settings/ui";
 import { countsAsWorkday } from "@/domain/calendar/count";
 import { addMonths, eachDay, entryKinds, kindLabels, type EntryKind } from "@/domain/calendar/entries";
 import { addDays } from "@/domain/time/calendar";
 import { apiFetch, errorText } from "@/lib/api-client";
-import { formatCalendarDate, formatMinutes, parseDuration, todayIn } from "@/lib/format";
+import { formatCalendarDate, parseDuration, todayIn } from "@/lib/format";
 import { CalendarImport } from "./calendar-import";
 import { emptyForm, EntryForm, type FormValues } from "./entry-form";
 import { HolidayImport } from "./holiday-import";
@@ -22,13 +22,14 @@ const statusText: Record<string, string> = { cancelled: "ausgefallen", scheduled
 const navButton = "rounded-lg border border-[var(--line)] px-3 py-2 font-semibold";
 
 export function CalendarClient({ timezone, federalState }: { timezone: string; federalState: string | null }) {
+  const hours = useHours();
   const [today] = useState(() => todayIn(timezone));
   const [month, setMonth] = useState(today.slice(0, 7));
   const [data, setData] = useState<CalendarData>({ entries: [], days: [] });
   const [period, setPeriod] = useState<Period>({ startsOn: today, endsOn: today });
   // Set after the first tap, so that a second tap on a later day completes the period.
   const [firstTap, setFirstTap] = useState<string | null>(null);
-  const [values, setValues] = useState<FormValues>(emptyForm);
+  const [values, setValues] = useState<FormValues>(() => ({ ...emptyForm, credit: hours(480), counted: hours(0) }));
   const [editing, setEditing] = useState<CalendarEntry | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -93,7 +94,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
     setEditing(entry);
     setFirstTap(null);
     setPeriod({ startsOn: entry.startsOn, endsOn: entry.endsOn });
-    setValues({ ...emptyForm, kind: entry.kind, description: entry.description ?? "", credit: entry.creditMinutes ? formatMinutes(entry.creditMinutes) : "8:00", duration: formatMinutes(entry.durationMinutes ?? 0), counted: formatMinutes(entry.creditMinutes ?? 0), status: entry.kind === "school" ? entry.status : "scheduled" });
+    setValues({ ...emptyForm, kind: entry.kind, description: entry.description ?? "", credit: entry.creditMinutes ? hours(entry.creditMinutes) : hours(480), duration: hours(entry.durationMinutes ?? 0), counted: hours(entry.creditMinutes ?? 0), status: entry.kind === "school" ? entry.status : "scheduled" });
     formRef.current?.scrollIntoView({ block: "center" });
   }
 
@@ -139,8 +140,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
   }
 
   return (
-    <main className="zeit-app zeit-settings-page mx-auto min-h-screen max-w-4xl px-4 py-8 sm:px-8">
-      <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Dashboard</Link>
+    <main className="zeit-settings-page mx-auto max-w-4xl">
       <h1 className="mt-6 text-3xl font-bold">Kalender</h1>
       <Hint>Urlaub, Krankheit, Feiertage, freie Tage, Berufsschule und Bereitschaft an einem Ort.</Hint>
       {message && <p role="status" className="sticky top-2 z-10 mt-4 rounded-xl border border-[var(--line)] bg-slate-50 p-3 text-sm shadow-sm">{message}</p>}
@@ -163,7 +163,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
 
       <Section title={"Dein Jahr " + year}>
         <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {entryKinds.map((kind) => <li key={kind} className={"zeit-kind-" + kind + " flex items-center gap-2"}><i className="zeit-kind-dot" />{kindLabels[kind]}<strong className="ml-auto tabular-nums">{totals.get(kind) ?? 0}{kind === "standby" && standbyMinutes > 0 && " (" + formatMinutes(standbyMinutes) + " h)"}</strong></li>)}
+          {entryKinds.map((kind) => <li key={kind} className={"zeit-kind-" + kind + " flex items-center gap-2"}><i className="zeit-kind-dot" />{kindLabels[kind]}<strong className="ml-auto tabular-nums">{totals.get(kind) ?? 0}{kind === "standby" && standbyMinutes > 0 && " (" + hours(standbyMinutes) + " h)"}</strong></li>)}
         </ul>
         <p className="mt-3 text-xs text-[var(--muted)]">Gezählt werden Tage mit Sollzeit laut Arbeitszeitmodell, ohne Modell Montag bis Freitag.</p>
       </Section>
@@ -174,7 +174,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
             <li key={entry.id} className={rowClass + " zeit-kind-" + entry.kind}>
               <span className="flex items-center gap-2"><i className="zeit-kind-dot" /><span>
                 <strong>{entry.description || kindLabels[entry.kind]}</strong> · {periodText(entry)}
-                {entry.durationMinutes !== null ? " · " + formatMinutes(entry.durationMinutes) + " h" + (entry.creditMinutes ? ", davon " + formatMinutes(entry.creditMinutes) + " h angerechnet" : "") : entry.creditMinutes !== null && " · " + formatMinutes(entry.creditMinutes) + " h"}
+                {entry.durationMinutes !== null ? " · " + hours(entry.durationMinutes) + " h" + (entry.creditMinutes ? ", davon " + hours(entry.creditMinutes) + " h angerechnet" : "") : entry.creditMinutes !== null && " · " + hours(entry.creditMinutes) + " h"}
                 {entry.kind === "school" ? " · " + statusText[entry.status] : entry.status === "cancelled" && " · storniert"}
               </span></span>
               <span className="flex gap-3">

@@ -23,13 +23,13 @@ finish() {
 step() { printf '\n=== %s\n' "$*"; }
 sql() { docker compose exec -T db psql -X -At -v ON_ERROR_STOP=1 -U zeitlotse -d zeitlotse -c "$1"; }
 healthy() { grep -q '"status":"ok"' <<<"$(curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3180/api/health)"; }
-publish() { git push --quiet --force "$UPSTREAM" "$1:refs/heads/main"; }
+publish() { git push --quiet --force "$UPSTREAM" "$1:refs/heads/${2:-main}"; }
 
 # The update scripts insist on the official origin; only the fetch is redirected to a local copy.
 mkdir "$WORK/bin"
 cat > "$WORK/bin/git" <<'SHIM'
 #!/usr/bin/env bash
-if [[ "${1:-}" == "fetch" ]]; then exec "$REAL_GIT" fetch --quiet "$UPSTREAM" "+refs/heads/main:refs/remotes/origin/main"; fi
+if [[ "${1:-}" == "fetch" ]]; then exec "$REAL_GIT" fetch --quiet "$UPSTREAM" "+refs/heads/*:refs/remotes/origin/*"; fi
 exec "$REAL_GIT" "$@"
 SHIM
 chmod +x "$WORK/bin/git"
@@ -97,15 +97,45 @@ publish HEAD
 git checkout --quiet main
 if docker compose exec -T app touch update-bridge/status/state; then echo "The app may write the update status"; exit 1; fi
 docker compose exec -T app touch update-bridge/request/update
-for _ in $(seq 1 120); do
-  if grep -Eqs '^(success|failed|current) ' update-bridge/status/state; then break; fi
-  sleep 3
-done
-cat update-bridge/status/state
-if ! grep -q '^success ' update-bridge/status/state; then tail -50 update-bridge/status/update.log; sudo journalctl -u zeitlotse-update --no-pager | tail -30; exit 1; fi
+wait_requested() {
+  for _ in $(seq 1 120); do
+    if [[ ! -e update-bridge/request/update ]] && grep -Eqs '^(success|failed|current) ' update-bridge/status/state; then break; fi
+    sleep 3
+  done
+  cat update-bridge/status/state
+  if ! grep -q '^success ' update-bridge/status/state; then tail -50 update-bridge/status/update.log; sudo journalctl -u zeitlotse-update --no-pager | tail -30; exit 1; fi
+}
+wait_requested
 [[ "$(git rev-parse HEAD)" == "$next" ]]
 healthy
 [[ -z "$(git status --porcelain)" ]]
 docker compose exec -T app grep -rlq "$next" .next/server
+
+step "The development version is installed only on request"
+git checkout --quiet --detach
+git commit --quiet --allow-empty --message "Development version"
+development="$(git rev-parse HEAD)"
+publish HEAD dev
+git checkout --quiet main
+bash scripts/update.sh --yes
+[[ "$(git rev-parse HEAD)" == "$next" ]]
+sudo rm -f update-bridge/status/state
+docker compose exec -T app touch update-bridge/request/dev update-bridge/request/update
+wait_requested
+[[ "$(git rev-parse HEAD)" == "$development" ]]
+[[ "$(git branch --show-current)" == "main" ]]
+healthy
+
+step "Back to normal updates once main contains the development version"
+if bash scripts/update.sh --yes > "$WORK/older.log" 2>&1; then echo "A newer development version was replaced"; exit 1; fi
+grep -q "Entwicklungsversion" "$WORK/older.log"
+git checkout --quiet --detach "$next"
+git merge --quiet --no-ff --no-edit "$development"
+release="$(git rev-parse HEAD)"
+publish HEAD
+git checkout --quiet main
+bash scripts/update.sh --yes
+[[ "$(git rev-parse HEAD)" == "$release" ]]
+healthy
 sudo bash scripts/enable-web-update.sh --disable
-echo "Update from the old release, rollback, normal update and requested update passed."
+echo "Update from the old release, rollback, normal, requested and development updates passed."

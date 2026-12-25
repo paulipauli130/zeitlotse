@@ -34,7 +34,7 @@ Nach der Anmeldung öffnet sich die **Übersicht**. Die Hauptnavigation enthält
 | Einstellungen | Zeitzone, Arbeitszeitmodelle, manuelle Buchungen, Angaben für den Arbeitszeitnachweis, Darstellung und Datenexport |
 | Sicherheit | Passkeys, Authenticator-App (TOTP), E-Mail-Einmalcodes und Recovery-Codes |
 
-Die Oberfläche ist responsiv gestaltet. Auf schmalen Bildschirmen wird die Navigation als mobile Navigation dargestellt.
+Die Oberfläche ist responsiv gestaltet. Die Navigation ist auf jeder Seite sichtbar: am Computer als Seitenleiste, am Handy als Leiste am unteren Rand. Dort stehen Sicherheit, Fehlerbericht und Administration unter **Mehr**, **Abmelden** oben rechts.
 
 ## Erstes Konto und Anmeldung
 
@@ -44,9 +44,37 @@ Die Oberfläche ist responsiv gestaltet. Auf schmalen Bildschirmen wird die Navi
 2. Das Installationsskript zeigt einen einmaligen Admin-Einrichtungsschlüssel an. Er wird nur als SHA-256-Hash gespeichert und kann genau einmal verwendet werden.
 3. Öffne `/setup` und gib Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen sowie den Einrichtungsschlüssel ein.
 4. Das erste Konto erhält Administratorrechte und wird durch den Besitz des Einrichtungsschlüssels bestätigt. SMTP ist dafür noch nicht erforderlich.
-5. Melde dich unter `/login` an und öffne `/admin`, um SMTP einzurichten.
+5. Melde dich unter `/login` an. Ein Assistent führt dich durch die Einrichtung der Installation.
+
+### Installation einrichten
+
+Der Assistent erscheint dem Administrator einer neuen Installation nach der ersten Anmeldung, noch vor der Einrichtung des eigenen Kontos:
+
+| Schritt | Was eingestellt wird |
+|---|---|
+| Adresse und Zeitzone | Zeigt die hinterlegte Adresse und warnt, wenn sie nicht zur geöffneten passt oder nicht verschlüsselt ist; Zeitzone für neue Konten |
+| E-Mail-Versand | Zugangsdaten des Mailservers (SMTP), auf Wunsch später |
+| Vorgaben für neue Konten | Wochenstunden, Bundesland, Arbeitgeber und Stundenanzeige |
+| Registrierung | Ob sich weitere Personen selbst registrieren dürfen; dafür ist der E-Mail-Versand nötig |
+| Prüfen | Übersicht; gespeichert wird erst hier, mit deinem aktuellen Passwort |
+
+Danach kannst du dir eine Testmail schicken. Die Vorgaben gelten für Konten, die danach entstehen, und für dein eigenes, solange du es noch nicht eingerichtet hast. Jede Person kann sie für sich ändern. Mit **Später einrichten** überspringst du den Assistenten. Du findest ihn und alle Werte jederzeit unter **Administration**.
 
 SMTP-Zugangsdaten können in der Administration hinterlegt werden. Das SMTP-Passwort wird verschlüsselt in PostgreSQL gespeichert und für Passwort-Resets sowie E-Mail-MFA verwendet. Weitere Benutzerkonten sind standardmäßig deaktiviert. Wenn du die Registrierung in `/admin` freischaltest, benötigen neue Konten einen funktionierenden SMTP-Versand und eine E-Mail-Bestätigung.
+
+### Einrichtungsassistent
+
+Nach der ersten Anmeldung führt dich ein Assistent durch die wichtigsten Angaben:
+
+| Schritt | Was eingetragen wird |
+|---|---|
+| Arbeitszeit | Wochenstunden und Arbeitstage, auf Wunsch mit eigenen Stunden je Tag |
+| Feiertage | Gesetzliche Feiertage deines Bundeslands für dieses und das nächste Jahr |
+| Berufsschule | Feste Schultage pro Woche bis zum Ende des Schuljahrs |
+| Startwerte | Bisheriger Gleitzeitsaldo, Stundenanzeige und Angaben für den Arbeitszeitnachweis |
+| Prüfen | Übersicht; erst hier wird alles zusammen gespeichert |
+
+Mit **Später einrichten** überspringst du den Assistenten. Du findest ihn jederzeit oben in den **Einstellungen**. Bis dahin gilt für neue Konten ein Standardmodell von Montag bis Freitag mit den Wochenstunden aus der Administration (ab Werk 40), das der Assistent ersetzt. Ein eigenes Arbeitszeitmodell und ein bereits benutztes Gleitzeitkonto ändert er nicht. Feiertage und Schultage werden ab dem Tag eingetragen, ab dem deine Arbeitszeit gilt. Schulferien kennt Zeitlotse nicht; diese Tage löschst du im Kalender. Ist der Feiertagsdienst nicht erreichbar, wird alles andere trotzdem gespeichert.
 
 ### Anmelden und Passwort zurücksetzen
 
@@ -99,15 +127,15 @@ Die Zeitzone beeinflusst, welchem lokalen Kalendertag Zeitbuchungen zugeordnet w
 
 ### Arbeitszeitmodell anlegen
 
-Unter **Einstellungen → Arbeitszeitmodelle** legst du fest, wie viele Soll-Minuten pro Wochentag gelten.
+Unter **Einstellungen → Arbeitszeitmodelle** legst du fest, wie viele Stunden pro Wochentag gelten.
 
 1. Vergib eine Bezeichnung.
 2. Setze **Gültig ab** auf den ersten Tag, an dem das Modell gelten soll.
 3. Optional kannst du **Gültig bis** setzen. Dieses Enddatum ist exklusiv: Das Modell gilt nicht mehr ab diesem Tag.
-4. Trage für Montag bis Sonntag die täglichen Soll-Minuten ein.
+4. Trage für Montag bis Sonntag die täglichen Stunden ein, zum Beispiel `7:42` oder `7,7`.
 5. Speichere das Arbeitszeitmodell.
 
-Bei einem neuen Konto wird automatisch ein Standardmodell mit 480 Minuten (8 Stunden) von Montag bis Freitag angelegt; Samstag und Sonntag haben zunächst 0 Minuten Sollzeit.
+Bei einem neuen Konto wird automatisch ein Standardmodell mit 8 Stunden von Montag bis Freitag angelegt; Samstag und Sonntag haben zunächst keine Sollzeit.
 
 Arbeitszeitmodelle sind historisch. Lege für eine Änderung ein neues Modell mit einem passenden Gültigkeitsbeginn an, statt alte Zeiträume nachträglich umzuschreiben. Überlappende Gültigkeitszeiträume werden abgelehnt. Abgeschlossene Tage behalten ihre Sollzeit. Für offene Tage zählt das Modell, das beim Abschluss gilt. Nach einem befristeten Modell gilt automatisch wieder das vorherige.
 
@@ -209,7 +237,7 @@ Offene Tage können direkt aus der Tabelle abgeschlossen werden. Nach erfolgreic
 
 ### Gleitzeitkorrektur
 
-Bei einem abgeschlossenen Tag kannst du **Korrigieren** auswählen. Trage den gewünschten endgültigen Tagessaldo in ganzen Minuten sowie eine nachvollziehbare Begründung ein.
+Bei einem abgeschlossenen Tag kannst du **Korrigieren** auswählen. Trage den gewünschten endgültigen Tagessaldo in Stunden, zum Beispiel `-1:30`, sowie eine nachvollziehbare Begründung ein.
 
 Zeitlotse berechnet daraus die Differenz zum bisherigen Journalstand und fügt eine neue Korrekturbuchung hinzu. Die vorhandenen Buchungen bleiben bestehen. Die Korrektur ist damit nachvollziehbar und nicht als direktes Überschreiben des alten Werts ausgeführt. Wird der Tag später wieder geöffnet, gleicht Zeitlotse auch die Korrektur aus.
 
@@ -217,7 +245,7 @@ Unter **Gleitzeitkonto bearbeiten** buchst du eine Anpassung ohne Tagesbezug, zu
 
 ## Wie Zeitlotse rechnet
 
-Zeitwerte werden intern als ganze Minuten gespeichert. Die Anzeige `08:15` bedeutet 8 Stunden und 15 Minuten, nicht 8,15 Dezimalstunden.
+Zeitwerte werden intern als ganze Minuten gespeichert. Ob Dauern als `8:15` oder als `8,25` erscheinen, legst du mit der [Stundenanzeige](#stundenanzeige) fest. Gerechnet wird immer mit Minuten; Dezimalstunden sind auf zwei Stellen gerundet, deshalb kann die Summe angezeigter Werte um ein Hundertstel abweichen.
 
 - **Ist-Zeit:** abgeschlossene Arbeitsintervalle abzüglich der Pausen. Überschneiden sich Pausen, zählt die gemeinsame Zeit nur einmal.
 - **Soll-Zeit:** Tages-Soll aus dem Arbeitszeitmodell, das am betreffenden Tag gültig ist.
@@ -228,6 +256,10 @@ Laufende Intervalle werden auf dem Dashboard live dargestellt. Sie werden erst b
 
 ## Einstellungen und Stammdaten
 
+### Benachrichtigungen
+
+Unter **Einstellungen → Benachrichtigungen** schaltest du Hinweise einzeln ein: für Tage ohne Erfassung, eine sehr lange laufende Arbeitszeit, Grenzwerte beim Gleitzeitkonto und jeden Tagesabschluss. Anfangs ist alles aus. Sie kommen per E-Mail und als Push-Nachricht auf jedes Gerät, auf dem du Push einschaltest. Auf dem iPhone geht das nur in der App auf dem Home-Bildschirm. Die Nachrichten enthalten keine Zeiten oder Salden. [Mehr dazu](notifications.md)
+
 ### Darstellung
 
 Unter **Einstellungen → Darstellung** wählst du:
@@ -236,6 +268,10 @@ Unter **Einstellungen → Darstellung** wählst du:
 - Systemeinstellung
 
 Die Auswahl wird lokal in diesem Browser gespeichert. Sie ist geräte- bzw. browserbezogen und nicht Teil des Benutzerprofils.
+
+### Stundenanzeige
+
+Unter **Einstellungen → Stundenanzeige** wählst du zwischen **Stunden und Minuten** (`7:30`) und **Dezimalstunden** (`7,50`). Die Auswahl gilt für dein Konto auf allen Geräten, auch in PDF und CSV. Uhrzeiten wie Kommen und Gehen bleiben Uhrzeiten. In Eingabefeldern für Stunden kannst du immer beide Formen verwenden.
 
 ### Datenexport
 
@@ -254,6 +290,8 @@ bash scripts/update.sh
 ```
 
 Der Ablauf prüft den Git-Stand, erstellt vor der Aktualisierung ein verschlüsseltes PostgreSQL-Backup, übernimmt neue Commits per Fast-Forward, baut den App-Container neu und prüft den Health-Endpunkt. Die Anwendung selbst führt das Update nicht aus und erhält keinen Zugriff auf den Docker-Socket; sie kann es nur anfordern.
+
+Mit **Entwicklungsversion prüfen** installierst du auf Wunsch den neuesten Stand des Branches `dev`. Er enthält Neuerungen früher, ist aber nicht fertig geprüft und muss deshalb eigens bestätigt werden. Normale Updates gibt es danach erst wieder, wenn die normale Version diesen Stand enthält.
 
 Details, Voraussetzungen und Rückfallverhalten stehen in der [Installationsanleitung](installation.md#updates-installieren).
 
@@ -311,7 +349,7 @@ Die Offline-Funktion ist gezielt begrenzt:
 
 ### Als App installieren
 
-- **iPhone/iPad:** Zeitlotse in Safari über eine HTTPS-Adresse öffnen → Teilen → **Zum Home-Bildschirm**.
+- **iPhone/iPad:** Zeitlotse in Safari über eine HTTPS-Adresse öffnen → Teilen → **Zum Home-Bildschirm**. **Abmelden** steht dort oben rechts. Zeigt eine ältere Installation noch ein falsches Symbol, entferne sie vom Home-Bildschirm und füge sie neu hinzu.
 - **Android:** Browsermenü öffnen → **App installieren** bzw. **Zum Startbildschirm hinzufügen**.
 - **Desktop:** Installationssymbol in der Adressleiste oder das Browsermenü verwenden, sofern der Browser die Installation anbietet.
 
@@ -423,6 +461,7 @@ Prüfe, ob die richtige `BACKUP_ENCRYPTION_PASSPHRASE` aus der gesicherten `.env
 | [Installationsanleitung](installation.md) | Debian-Installation, Erstkonto, SMTP, Domain, Betrieb, Updates, Backup und Restore |
 | [Architektur und Sicherheit](architecture.md) | Systemaufbau, Datenflüsse und Sicherheitsmaßnahmen |
 | [Abhängigkeiten](dependencies.md) | Laufzeitpakete, Entwicklungswerkzeuge und externe Systemvoraussetzungen |
+| [Benachrichtigungen](notifications.md) | Push und E-Mail, Ereignisse, Grenzwerte, Abmeldung und Technik |
 | [Domänenmodell](domain-model.md) | Fachliche Datenobjekte und Berechnungsregeln |
 | [Datenbankmigrationen](../database/migrations/README.md) | Regeln für Schemaänderungen und Migrationen |
 | [Roadmap](roadmap.md) | Geplante und noch offene Arbeiten |

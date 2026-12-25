@@ -65,13 +65,13 @@ export function LoginForm() {
     <main className="zeit-login-page flex min-h-screen items-center justify-center px-4 py-10">
       <section className="zeit-login-card w-full max-w-md rounded-2xl border border-[var(--line)] bg-white p-6 sm:p-8">
         <div className="mb-7"><BrandLogo variant="full" /></div>
-        <p className="zeit-login-kicker">DEIN PERSÖNLICHER ZEITÜBERBLICK</p>
+        <p className="zeit-login-kicker">Dein persönlicher Zeitüberblick</p>
         <h1 className="mt-3 text-2xl font-extrabold tracking-tight">{challenge ? "Zweiter Faktor" : "Willkommen zurück"}</h1>
         {!challenge ? <>
           <form onSubmit={signIn} className="mt-6 space-y-4">
             <label className="block text-sm font-medium">E-Mail-Adresse<input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3 outline-none transition focus:border-[var(--brand)] focus:ring-2 focus:ring-blue-100" /></label>
             <label className="block text-sm font-medium">Passwort<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3 outline-none transition focus:border-[var(--brand)] focus:ring-2 focus:ring-blue-100" /></label>
-            <button disabled={busy} className="w-full rounded-xl bg-[var(--navy)] px-4 py-3 font-semibold text-white transition hover:bg-[var(--brand-dark)] disabled:opacity-50">{busy ? "Anmeldung …" : "Anmelden"}</button>
+            <button disabled={busy} className="w-full rounded-xl bg-[var(--action)] px-4 py-3 font-semibold text-white transition hover:bg-[var(--action-hover)] disabled:opacity-50">{busy ? "Anmeldung …" : "Anmelden"}</button>
           </form>
           <div className="my-5 flex items-center gap-3 text-xs text-[var(--muted)]"><span className="h-px flex-1 bg-[var(--line)]"/><span>oder</span><span className="h-px flex-1 bg-[var(--line)]"/></div>
           <button onClick={passkeySignIn} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 font-semibold transition hover:bg-slate-50">Mit Passkey anmelden</button>
@@ -80,7 +80,7 @@ export function LoginForm() {
           <p className="text-sm text-[var(--muted)]">Bestätige deine Anmeldung mit einem Einmalcode.</p>
           <label className="block text-sm font-medium">Verfahren<select value={method} onChange={(e) => setMethod(e.target.value as TwoFactorMethod)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3">{methods.includes("totp") && <option value="totp">Authenticator-App</option>}{methods.includes("otp") && <option value="otp">E-Mail-Code</option>}</select></label>
           <label className="block text-sm font-medium">Code<input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
-          <button disabled={busy} className="w-full rounded-xl bg-[var(--navy)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Prüfe Code …" : "Code bestätigen"}</button>
+          <button disabled={busy} className="w-full rounded-xl bg-[var(--action)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Prüfe Code …" : "Code bestätigen"}</button>
           <button type="button" onClick={useBackupCode} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 text-sm font-medium">Stattdessen Recovery-Code verwenden</button>
           {method === "otp" && <button type="button" onClick={async () => { const result = await authClient.twoFactor.sendOtp({ trustDevice: false }); setMessage(result.error?.message || "E-Mail-Code wurde angefordert."); }} className="w-full text-sm text-[var(--brand-dark)] hover:underline">E-Mail-Code anfordern / erneut senden</button>}
         </form>}

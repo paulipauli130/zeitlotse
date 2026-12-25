@@ -1,7 +1,8 @@
+import type { TimeFormat } from "@/lib/format";
 import type { EntryKind } from "@/domain/calendar/entries";
 import { pool } from "@/lib/auth";
 
-export type Person = { name: string; employer: string | null; personnelNumber: string | null; timeCardNumber: string | null; timezone: string };
+export type Person = { name: string; employer: string | null; personnelNumber: string | null; timeCardNumber: string | null; timezone: string; timeFormat: TimeFormat };
 export type DayDetail = {
   /** Work within the local day, e.g. ["07:00", "15:30"]. The end is null while the entry is running. */
   intervals: Array<[start: string, end: string | null]>;
@@ -14,7 +15,7 @@ export type DayDetail = {
 
 export async function loadPerson(userId: string): Promise<Person> {
   return (await pool.query(
-    `SELECT name, employer, personnel_number AS "personnelNumber", time_card_number AS "timeCardNumber", timezone FROM app_users WHERE id = $1`,
+    `SELECT name, employer, personnel_number AS "personnelNumber", time_card_number AS "timeCardNumber", timezone, time_format AS "timeFormat" FROM app_users WHERE id = $1`,
     [userId],
   )).rows[0];
 }

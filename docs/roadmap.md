@@ -34,8 +34,13 @@
 - [x] Kalender für Urlaub, Krankheit, Feiertage, freie Tage, Gleittage und Berufsschule.
 - [x] Bereitschaft mit freien Stunden und eigener Anrechnung.
 - [x] iCal-Import aus Dateien und gespeicherten Links mit Vorschau.
+- [x] Stundenanzeige wahlweise in Stunden und Minuten oder Dezimalstunden.
+- [x] Einrichtungsassistent für neue Konten.
+- [x] Einrichtungsassistent für die Installation mit Vorgaben für neue Konten und Testmail.
+- [x] Push-Nachrichten je Gerät, auch ohne Mailserver ([Details](notifications.md)).
+- [x] E-Mail-Benachrichtigungen mit Outbox, Schwellenwerten und Abmeldelink ([Details](notifications.md)).
 - [x] Nutzerverwaltung ohne personenbezogene Daten.
-- [x] Versionsprüfung und Update über die Weboberfläche.
+- [x] Versionsprüfung und Update über die Weboberfläche, auf Wunsch auf die Entwicklungsversion.
 - [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).
 - [x] Gleitzeitkorrekturen mit Begründung und append-only Journal.
 - [x] Arbeitszeitmodelle mit Gültigkeitszeiträumen anlegen.

@@ -37,7 +37,7 @@ export function RegisterForm() {
           <label className="block text-sm font-medium">E-Mail-Adresse<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3"/></label>
           <label className="block text-sm font-medium">Passwort (mindestens 12 Zeichen)<input required type="password" minLength={12} maxLength={128} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3"/></label>
           <label className="flex items-start gap-2 text-xs leading-5 text-[var(--muted)]"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)} className="mt-1"/>Ich habe die <Link href="/privacy" className="font-semibold text-[var(--brand)] underline">Datenschutzhinweise</Link> gelesen.</label>
-          <button disabled={busy || !accepted} className="w-full rounded-xl bg-[var(--navy)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Konto wird angelegt …" : "Konto erstellen"}</button>
+          <button disabled={busy || !accepted} className="w-full rounded-xl bg-[var(--action)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Konto wird angelegt …" : "Konto erstellen"}</button>
         </form>
         {message && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{message}</p>}
         <p className="mt-5 text-center text-sm text-[var(--muted)]">Bereits registriert? <Link href="/login" className="font-semibold text-[var(--brand)] underline">Anmelden</Link></p>

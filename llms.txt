@@ -103,11 +103,13 @@ On `/setup`, enter:
 - Password (minimum 12 characters)
 - One-time setup key printed by `install.sh`
 
-The first account receives administrator privileges and is marked email-verified because possession of the one-time setup key proves control of the installation. SMTP is not required for this initial account. After creation, `/setup` is closed.
+The first account receives administrator privileges and is marked email-verified because possession of the one-time setup key proves control of the installation. SMTP is not required for this initial account. After creation, `/setup` is closed. On the first sign-in every new account sees a setup assistant (`/welcome`) for working hours, public holidays, vocational school days and an opening flexitime balance; it can be skipped and reopened from the settings. Each account chooses in the settings whether durations appear as `7:30` or as decimal hours `7,50`, including PDF and CSV.
 
 ### 6. Configure SMTP after signing in
 
-Sign in at `/login`, then open `/admin`. Enter SMTP host, port, TLS mode, username, sender and password, then save. The SMTP password is encrypted in PostgreSQL and the runtime mailer reads the stored configuration. SMTP is used for password resets, email MFA and any additional account registrations.
+After the first sign-in the administrator is guided through the installation (`/admin/setup`): time zone, SMTP, defaults for new accounts (weekly hours, federal state, employer, hour display) and registration, with a test mail at the end. It can be skipped; every value is also available in `/admin`. Enter SMTP host, port, TLS mode, username, sender and password, then save. The SMTP password is encrypted in PostgreSQL and the runtime mailer reads the stored configuration. SMTP is used for password resets, email MFA and any additional account registrations.
+
+Reminders are also available as push messages. They need HTTPS and outgoing access on port 443, but neither SMTP nor any further configuration. Each person turns them on per device under `/settings/notifications`; on an iPhone only in the app added to the home screen.
 
 SMTP can alternatively be configured in the server-side `.env` before startup:
 
@@ -174,11 +176,13 @@ Run these commands from the `zeitlotse` directory:
 
 ### Update procedure
 
-The installed version is shown in the dashboard footer and in the settings. Administrators can check for a new version under Administration (`/admin`, "Version und Updates"). To allow starting updates there, run `sudo bash scripts/enable-web-update.sh` once on the server (requires systemd; `--disable` reverts it). The app only drops an empty request file into `update-bridge/request`; a host service then runs `scripts/update.sh --yes`. The app never gets Docker or host access.
+The installed version is shown in the dashboard footer and in the settings. Administrators can check for a new version under Administration (`/admin`, "Version und Updates"). To allow starting updates there, run `sudo bash scripts/enable-web-update.sh` once on the server (requires systemd; `--disable` reverts it). The app only drops empty request files into `update-bridge/request`; a host service then runs `scripts/update.sh --yes`, with `--dev` only after an explicit confirmation by the administrator. The app never gets Docker or host access.
 
 When describing same-day closure, mention that today's workday requires at least one completed work interval or an active absence/school credit before it can be closed. Past workdays can still be closed without entries.
 
 Run `bash scripts/update.sh` on the server in the original repository checkout, on branch `main`, with a clean Git working tree. No GitHub login is needed. The script fetches the latest main, lists the new commits and asks for confirmation (`--yes` for unattended runs), requires a fast-forward, creates an encrypted PostgreSQL backup, rebuilds/restarts the app and checks health. It preserves `.env` and the named PostgreSQL Docker volume. It rolls back the application code after build or health-check failure, but it does not automatically reverse database migrations that have already run.
+
+`bash scripts/update.sh --dev` installs the latest `dev` branch instead. It is unfinished; recommend it only when the user asks for it. Normal updates refuse to run until `main` contains the installed commit.
 
 ### Backup and restore
 
@@ -258,6 +262,7 @@ Use these documents as the source of truth. If this LLM reference conflicts with
 - [User guide and app functionality](docs/guide.md)
 - [Dependencies and system requirements](docs/dependencies.md)
 - [Architecture and security](docs/architecture.md)
+- [E-mail notifications: events, outbox, worker, unsubscribe links](docs/notifications.md)
 - [Domain model and calculation rules](docs/domain-model.md)
 - [Database migration rules](database/migrations/README.md)
 - [Main README](README.md)

@@ -73,6 +73,20 @@ function get(url: URL, maxBytes: number, signal: AbortSignal): Promise<Answer> {
   });
 }
 
+/** Sends data to an address supplied by a browser and returns the status. Redirects are not followed. */
+export function postPublic(address: string, headers: Record<string, string | number>, body: Buffer, timeoutMs: number): Promise<number> {
+  const url = parsePublicUrl(address);
+  if (!url) return Promise.reject(new Error("ADDRESS_NOT_ALLOWED"));
+  return new Promise((resolve, reject) => {
+    const call = request(url, { method: "POST", lookup: publicLookup, agent: false, signal: AbortSignal.timeout(timeoutMs), headers }, (response) => {
+      response.destroy();
+      resolve(response.statusCode ?? 0);
+    });
+    call.on("error", reject);
+    call.end(body);
+  });
+}
+
 export async function fetchPublicText(address: string, maxBytes: number): Promise<string> {
   const signal = AbortSignal.timeout(15_000);
   let url = parsePublicUrl(address);

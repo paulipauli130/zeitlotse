@@ -23,7 +23,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         <p className="mt-2 text-sm leading-6 text-slate-600">Der Fehler wurde lokal für deinen Diagnosebericht erfasst. Deine Zeitbuchungen werden durch diesen Bericht nicht verändert.</p>
         {error.digest && <p className="mt-3 text-xs text-slate-400">Fehlerkennung: {error.digest}</p>}
         <div className="mt-6 flex flex-wrap gap-3">
-          <button onClick={() => reset()} className="rounded-lg bg-[#102b4b] px-4 py-2.5 text-sm font-semibold text-white">Erneut versuchen</button>
+          <button onClick={() => reset()} className="rounded-lg bg-[var(--action)] px-4 py-2.5 text-sm font-semibold text-white">Erneut versuchen</button>
           <Link href="/diagnostics" className="rounded-lg border border-[var(--line)] px-4 py-2.5 text-sm font-semibold text-slate-700">Fehlerbericht erstellen</Link>
         </div>
       </section>

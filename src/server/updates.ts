@@ -1,9 +1,10 @@
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, rm, stat, writeFile } from "node:fs/promises";
 import { readLimitedBody } from "@/server/request-body";
 import { ApiError } from "@/server/api";
 
 /**
  * The app has no access to Docker or the server. It can only leave an empty file in a shared folder.
+ * A second empty file asks for the development version instead of main.
  * A service on the server (scripts/enable-web-update.sh) notices it and runs scripts/update.sh.
  * The status folder is mounted read-only.
  */
@@ -33,36 +34,50 @@ export async function getUpdateStatus(now = Date.now()): Promise<UpdateStatus> {
   return { enabled: true, state, changedAt, log: messages.slice(-12) };
 }
 
-export async function requestUpdate(): Promise<void> {
+/** "main" is the normal version, "dev" the unfinished one an administrator has to confirm. */
+export type UpdateSource = "main" | "dev";
+
+export async function requestUpdate(source: UpdateSource = "main"): Promise<void> {
   const status = await getUpdateStatus();
   if (!status.enabled) throw new ApiError("Das Update über die Weboberfläche ist auf diesem Server noch nicht eingerichtet.");
   if (status.state === "running" || status.state === "requested") throw new ApiError("Es läuft bereits ein Update.");
+  // Must be settled first: the service starts as soon as "update" exists.
+  if (source === "dev") await writeFile(/* turbopackIgnore: true */ file("request/dev"), "");
+  else await rm(/* turbopackIgnore: true */ file("request/dev"), { force: true });
   await writeFile(/* turbopackIgnore: true */ file("request/update"), "");
 }
 
-export type UpdateCheck = { state: "current" | "available" | "unknown"; changes: Array<{ title: string; date: string }> };
-let cached: { at: number; check: UpdateCheck } | null = null;
+/** "development": newer than main, so there is no normal update until main contains it. */
+export type UpdateCheck = { source: UpdateSource; state: "current" | "available" | "development" | "unknown"; changes: Array<{ title: string; date: string }> };
+type Commit = { sha: string; commit: { message: string; committer: { date: string } } };
+const cached = new Map<UpdateSource, { at: number; commits: Commit[] }>();
 
-/** Compares the installed commit with the main branch on GitHub. Nothing about this server is sent. */
-export async function checkForUpdate(now = Date.now()): Promise<UpdateCheck> {
-  if (cached && now - cached.at < 60_000) return cached.check;
-  let commits: Array<{ sha: string; commit: { message: string; committer: { date: string } } }>;
+async function latestCommits(source: UpdateSource, now: number): Promise<Commit[]> {
+  const known = cached.get(source);
+  if (known && now - known.at < 60_000) return known.commits;
   try {
-    const response = await fetch(REPOSITORY + "/commits?sha=main&per_page=100", {
+    const response = await fetch(REPOSITORY + "/commits?sha=" + source + "&per_page=100", {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "Zeitlotse" }, signal: AbortSignal.timeout(12_000), cache: "no-store", redirect: "error",
     });
     const body = response.ok ? await readLimitedBody(response, 2 * 1024 * 1024) : null;
     if (!body) throw new Error("HTTP_" + response.status);
-    commits = JSON.parse(new TextDecoder().decode(body));
+    const commits = JSON.parse(new TextDecoder().decode(body)) as Commit[];
     if (!Array.isArray(commits) || !commits.length) throw new Error("INVALID_ANSWER");
+    cached.set(source, { at: now, commits });
+    return commits;
   } catch {
     throw new ApiError("GitHub ist gerade nicht erreichbar. Versuche es später erneut.", 502);
   }
-  const position = commits.findIndex((entry) => entry.sha === installedVersion().commit);
+}
+
+/** Compares the installed commit with a branch on GitHub. Nothing about this server is sent. */
+export async function checkForUpdate(source: UpdateSource = "main", now = Date.now()): Promise<UpdateCheck> {
+  const installed = (entry: Commit) => entry.sha === installedVersion().commit;
+  const commits = await latestCommits(source, now);
+  const position = commits.findIndex(installed);
+  if (position < 0 && source === "main" && (await latestCommits("dev", now)).some(installed)) return { source, state: "development", changes: [] };
   const changes = commits.slice(0, Math.max(position, 0))
     .filter((entry) => !entry.commit.message.startsWith("Merge "))
     .map((entry) => ({ title: entry.commit.message.split("\n", 1)[0].slice(0, 200), date: entry.commit.committer.date.slice(0, 10) }));
-  const check: UpdateCheck = { state: position === 0 ? "current" : position > 0 ? "available" : "unknown", changes };
-  cached = { at: now, check };
-  return check;
+  return { source, state: position === 0 ? "current" : position > 0 ? "available" : "unknown", changes };
 }

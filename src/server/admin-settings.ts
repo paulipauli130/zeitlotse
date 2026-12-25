@@ -1,4 +1,6 @@
+import type { Pool, PoolClient } from "pg";
 import { pool } from "@/lib/db-pool";
+import type { TimeFormat } from "@/lib/format";
 import { decryptSecret, encryptSecret } from "@/server/secrets";
 
 export type AdminSettings = {
@@ -14,6 +16,13 @@ export type AdminSettings = {
   trustedOrigins: string;
   allowRegistration: boolean;
   defaultTimezone: string;
+  /** Values every new account starts with; empty means no default. */
+  defaultEmployer: string;
+  defaultFederalState: string;
+  defaultWeekMinutes: number;
+  defaultTimeFormat: TimeFormat;
+  /** The administrator finished or skipped the assistant for the installation. */
+  setupCompleted: boolean;
 };
 
 const DEFAULTS: AdminSettings = {
@@ -28,10 +37,15 @@ const DEFAULTS: AdminSettings = {
   trustedOrigins: process.env.TRUSTED_ORIGINS || "",
   allowRegistration: false,
   defaultTimezone: process.env.APP_TIMEZONE || "Europe/Berlin",
+  defaultEmployer: "",
+  defaultFederalState: "",
+  defaultWeekMinutes: 2400,
+  defaultTimeFormat: "clock",
+  setupCompleted: false,
 };
 
-export async function getAdminSettings(): Promise<AdminSettings> {
-  const result = await pool.query("SELECT key, value FROM app_settings");
+export async function getAdminSettings(db: Pool | PoolClient = pool): Promise<AdminSettings> {
+  const result = await db.query("SELECT key, value FROM app_settings");
   const values = new Map<string, string>(result.rows.map((row) => [row.key, row.value]));
   return {
     ...DEFAULTS,
@@ -43,6 +57,11 @@ export async function getAdminSettings(): Promise<AdminSettings> {
     smtpFrom: values.get("smtp_from") ?? DEFAULTS.smtpFrom,
     allowRegistration: (values.get("registration_enabled") ?? "false") === "true",
     defaultTimezone: values.get("app_timezone") ?? DEFAULTS.defaultTimezone,
+    defaultEmployer: values.get("default_employer") ?? DEFAULTS.defaultEmployer,
+    defaultFederalState: values.get("default_federal_state") ?? DEFAULTS.defaultFederalState,
+    defaultWeekMinutes: Number(values.get("default_week_minutes") ?? DEFAULTS.defaultWeekMinutes),
+    defaultTimeFormat: values.get("default_time_format") === "decimal" ? "decimal" : "clock",
+    setupCompleted: values.get("setup_completed") === "true",
   };
 }
 

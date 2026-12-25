@@ -5,15 +5,21 @@ import { checkForUpdate, getUpdateStatus, installedVersion, requestUpdate } from
 
 export const runtime = "nodejs";
 
-/** Installed version and progress. GitHub is contacted only with ?check=1. */
+/** Installed version and progress. GitHub is contacted only with ?check=main or ?check=dev. */
 export const GET = adminReadRoute("Versionsstand konnte nicht geladen werden.", async ({ query }) => ({
   ...installedVersion(),
-  ...(query.get("check") === "1" ? { check: await checkForUpdate() } : {}),
+  ...(query.has("check") ? { check: await checkForUpdate(query.get("check") === "dev" ? "dev" : "main") } : {}),
   update: await getUpdateStatus(),
 }));
 
-export const POST = adminWriteRoute({ schema: z.object({ currentPassword: z.string().min(1).max(128) }), invalid: "Bitte dein aktuelles Passwort eingeben.", failed: "Update konnte nicht gestartet werden." }, async ({ userId }) => {
-  await requestUpdate();
-  await withUserTransaction(userId, (client) => audit(client, userId, { action: "admin.update_requested", entityType: "installation", details: { from: installedVersion().commit } }));
+const schema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  source: z.enum(["main", "dev"]).default("main"),
+  confirmDevelopment: z.boolean().default(false),
+}).refine((value) => value.source === "main" || value.confirmDevelopment);
+
+export const POST = adminWriteRoute({ schema, invalid: "Bitte gib dein aktuelles Passwort ein und bestätige bei einer Entwicklungsversion den Hinweis.", failed: "Update konnte nicht gestartet werden." }, async ({ userId, value }) => {
+  await requestUpdate(value.source);
+  await withUserTransaction(userId, (client) => audit(client, userId, { action: "admin.update_requested", entityType: "installation", details: { source: value.source, from: installedVersion().commit } }));
   return { update: await getUpdateStatus() };
 });

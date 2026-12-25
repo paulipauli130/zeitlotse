@@ -1,7 +1,8 @@
 import { deleteLink, editLink, Field, primaryButton, secondaryButton, Select, weekdays } from "@/app/settings/ui";
 import { countsAsWorkday } from "@/domain/calendar/count";
 import { eachDay, entryKinds, isoWeekday, kindLabels, type EntryKind } from "@/domain/calendar/entries";
-import { formatCalendarDate, formatMinutes, parseDuration } from "@/lib/format";
+import { formatCalendarDate, parseDuration } from "@/lib/format";
+import { useHours } from "@/components/time-format";
 import type { CalendarDay, CalendarEntry, Period } from "./types";
 
 export type FormValues = { kind: EntryKind; description: string; credit: string; duration: string; counted: string; weekdays: number[]; status: string };
@@ -25,6 +26,7 @@ type Props = {
 };
 
 export function EntryForm({ period, values, editing, busy, entries, standby, days, onPeriod, onValues, onSave, onCancel, onEdit, onDelete }: Props) {
+  const hours = useHours();
   const { startsOn, endsOn } = period;
   const school = values.kind === "school";
   const validPeriod = Boolean(startsOn && endsOn && startsOn <= endsOn);
@@ -51,7 +53,7 @@ export function EntryForm({ period, values, editing, busy, entries, standby, day
 
   const cards = existing.map((entry) => (
     <div key={entry.id} className={"zeit-kind-" + entry.kind + " mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] p-4 text-sm"}>
-      <span className="flex items-center gap-2"><i className="zeit-kind-dot" /><span><strong>{entry.description || kindLabels[entry.kind]}</strong> · {formatCalendarDate(entry.startsOn)}{entry.endsOn !== entry.startsOn && " – " + formatCalendarDate(entry.endsOn)}{entry.durationMinutes !== null && " · " + formatMinutes(entry.durationMinutes) + " h"}</span></span>
+      <span className="flex items-center gap-2"><i className="zeit-kind-dot" /><span><strong>{entry.description || kindLabels[entry.kind]}</strong> · {formatCalendarDate(entry.startsOn)}{entry.endsOn !== entry.startsOn && " – " + formatCalendarDate(entry.endsOn)}{entry.durationMinutes !== null && " · " + hours(entry.durationMinutes) + " h"}</span></span>
       <span className="flex gap-4"><button onClick={() => onEdit(entry)} className={editLink}>Bearbeiten</button><button disabled={busy} onClick={() => onDelete(entry)} className={deleteLink}>Löschen</button></span>
     </div>
   ));
@@ -109,7 +111,7 @@ export function EntryForm({ period, values, editing, busy, entries, standby, day
         {editing && <button type="button" onClick={onCancel} className={secondaryButton}>Abbrechen</button>}
         <span className="text-sm text-[var(--muted)]">
           {validPeriod ? count + " " + countText[count === 1 ? 0 : 1] : "Bitte einen gültigen Zeitraum wählen."}
-          {dayHours !== null && !(school && values.status === "cancelled") && " je " + formatMinutes(dayHours) + " h"}
+          {dayHours !== null && !(school && values.status === "cancelled") && " je " + hours(dayHours) + " h"}
         </span>
       </div>
       {!editing && severalDays && <p className="mt-2 text-xs text-[var(--muted)]">Bereits belegte Tage, zum Beispiel Feiertage im Urlaub, bleiben unverändert.</p>}

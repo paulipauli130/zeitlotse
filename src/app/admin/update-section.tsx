@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Field, primaryButton, secondaryButton, Section } from "@/app/settings/ui";
 import { apiFetch, errorText } from "@/lib/api-client";
-import type { UpdateCheck, UpdateState, UpdateStatus } from "@/server/updates";
+import type { UpdateCheck, UpdateSource, UpdateState, UpdateStatus } from "@/server/updates";
 
 type Version = { version: string; commit: string | null; check?: UpdateCheck; update: UpdateStatus };
 
@@ -20,6 +20,7 @@ export function UpdateSection() {
   const [data, setData] = useState<Version | null>(null);
   const [check, setCheck] = useState<UpdateCheck | null>(null);
   const [password, setPassword] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const state = data?.update.state;
@@ -38,17 +39,21 @@ export function UpdateSection() {
     setMessage("");
     try { await task(); } catch (error) { setMessage(errorText(error)); } finally { setBusy(false); }
   }
-  const search = () => run(async () => {
-    const result = await apiFetch<Version>("/api/v1/admin/update?check=1");
+  const search = (source: UpdateSource) => run(async () => {
+    setCheck(null);
+    setConfirmed(false);
+    const result = await apiFetch<Version>("/api/v1/admin/update?check=" + source);
     setData(result);
     setCheck(result.check ?? null);
   });
   const start = () => run(async () => {
-    const result = await apiFetch<{ update: UpdateStatus }>("/api/v1/admin/update", { method: "POST", body: { currentPassword: password } });
+    const result = await apiFetch<{ update: UpdateStatus }>("/api/v1/admin/update", { method: "POST", body: { currentPassword: password, source: check?.source ?? "main", confirmDevelopment: confirmed } });
     setData((current) => current && { ...current, update: result.update });
     setPassword("");
     setCheck(null);
+    setConfirmed(false);
   });
+  const development = check?.source === "dev";
 
   return (
     <Section title="Version und Updates" id="updates">
@@ -61,22 +66,35 @@ export function UpdateSection() {
           {state === "success" && <button onClick={() => window.location.reload()} className={"mt-3 text-sm " + secondaryButton}>Seite neu laden</button>}
         </div>
       )}
-      {!active(state) && <button disabled={busy} onClick={() => void search()} className={"mt-4 text-sm " + secondaryButton}>Auf Update prüfen</button>}
+      {!active(state) && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button disabled={busy} onClick={() => void search("main")} className={"text-sm " + secondaryButton}>Auf Update prüfen</button>
+          <button disabled={busy} onClick={() => void search("dev")} className={"text-sm " + secondaryButton}>Entwicklungsversion prüfen</button>
+        </div>
+      )}
       {message && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] p-3 text-sm">{message}</p>}
 
-      {check?.state === "current" && <p role="status" className="mt-4 text-sm font-semibold">Zeitlotse ist aktuell.</p>}
-      {check && check.state !== "current" && (
+      {check?.state === "current" && <p role="status" className="mt-4 text-sm font-semibold">{development ? "Du hast bereits die neueste Entwicklungsversion." : "Zeitlotse ist aktuell."}</p>}
+      {check?.state === "development" && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] p-4 text-sm">Installiert ist eine Entwicklungsversion, die neuer ist als die normale Version. Normale Updates gibt es wieder, sobald dieser Stand darin enthalten ist. Bis dahin bekommst du Neuerungen über <strong>Entwicklungsversion prüfen</strong>.</p>}
+      {check && check.state !== "current" && check.state !== "development" && (
         <div className="mt-4 rounded-xl border border-[var(--line)] p-4 text-sm">
-          <p className="font-semibold">{check.state === "available" ? "Ein Update ist verfügbar." : "Der installierte Stand wurde unter den letzten 100 Änderungen nicht gefunden. Er ist vermutlich älter oder selbst angepasst."}</p>
+          <p className="font-semibold">{check.state === "available" ? development ? "Eine neuere Entwicklungsversion ist verfügbar." : "Ein Update ist verfügbar." : "Der installierte Stand wurde unter den letzten 100 Änderungen nicht gefunden. Er ist vermutlich älter oder selbst angepasst."}</p>
           {check.changes.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-[var(--muted)]">{check.changes.slice(0, 15).map((change, index) => <li key={index}>{change.title}</li>)}</ul>}
           {data?.update.enabled ? (
             <form onSubmit={(event) => { event.preventDefault(); void start(); }} className="mt-4">
+              {development && (
+                <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950">
+                  <p className="font-semibold">Das ist eine Entwicklungsversion</p>
+                  <p className="mt-1">Sie enthält Neuerungen, die noch nicht fertig geprüft sind, und kann Fehler haben. Zurück auf die normale Version geht es erst, wenn diese den Stand enthält, oder mit dem Backup direkt auf dem Server.</p>
+                  <label className="mt-3 flex items-start gap-2"><input type="checkbox" required checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-1" /><span>Ich habe das verstanden und möchte die Entwicklungsversion installieren.</span></label>
+                </div>
+              )}
               <div className="grid sm:max-w-sm"><Field label="Dein aktuelles Passwort zur Bestätigung" type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></div>
-              <button disabled={busy || !password} className={"mt-3 " + primaryButton}>Jetzt aktualisieren</button>
+              <button disabled={busy || !password || (development && !confirmed)} className={"mt-3 " + primaryButton}>{development ? "Entwicklungsversion installieren" : "Jetzt aktualisieren"}</button>
               <p className="mt-2 text-xs text-[var(--muted)]">Vorher wird ein verschlüsseltes Datenbank-Backup erstellt. Startet die neue Version nicht, stellt der Server die bisherige wieder her.</p>
             </form>
           ) : (
-            <p className="mt-3">Auf dem Server im Zeitlotse-Verzeichnis: <code className="select-all">bash scripts/update.sh</code></p>
+            <p className="mt-3">Auf dem Server im Zeitlotse-Verzeichnis: <code className="select-all">{development ? "bash scripts/update.sh --dev" : "bash scripts/update.sh"}</code></p>
           )}
         </div>
       )}

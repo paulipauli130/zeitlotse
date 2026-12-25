@@ -13,7 +13,8 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Zeitlotse", statusBarStyle: "black-translucent" },
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
-    apple: [{ url: "/icon.svg", sizes: "512x512", type: "image/svg+xml" }],
+    // iPhones ignore SVG here and round the corners themselves.
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
@@ -21,6 +22,8 @@ export const viewport: Viewport = {
   themeColor: "#071a33",
   width: "device-width",
   initialScale: 1,
+  // The installed app draws below the status bar; globals.css keeps the content clear of it.
+  viewportFit: "cover",
 };
 
 const themeInitScript = `try {

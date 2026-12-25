@@ -3,7 +3,7 @@
 ## Arbeitszeitmodelle
 
 Unter **Einstellungen → Arbeitszeitmodelle** kannst du ein vorhandenes Modell bearbeiten oder löschen.
-- Beim Bearbeiten werden Name, Gültigkeitszeitraum und Sollminuten je Wochentag geändert.
+- Beim Bearbeiten werden Name, Gültigkeitszeitraum und Sollstunden je Wochentag geändert.
 - Gültigkeitszeiträume dürfen sich nicht mit anderen Modellen überschneiden.
 - Ein Modell kann nicht gelöscht werden, wenn damit bereits Arbeitstage abgeschlossen wurden. So bleiben historische Zuordnungen erhalten. Wird ein unbenutztes Modell gelöscht, gilt das vorherige weiter.
 - Abgeschlossene Tage behalten ihre Sollzeit, offene Tage übernehmen Änderungen.

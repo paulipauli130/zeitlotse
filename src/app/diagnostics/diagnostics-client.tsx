@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { readClientDiagnostics, type ClientDiagnosticEvent } from "@/lib/diagnostics";
 import { useOnline } from "@/lib/use-online";
 
@@ -130,10 +129,8 @@ export function DiagnosticsClient() {
   }
 
   return (
-    <main className="zeit-app min-h-screen px-4 py-7 sm:px-8">
+    <main className="zeit-settings-page mx-auto max-w-4xl">
       <div className="mx-auto max-w-3xl">
-        <Link href="/" className="text-xs font-semibold text-[var(--brand-dark)] hover:underline">← Zur Übersicht</Link>
-        <p className="mt-6 text-[10px] font-extrabold tracking-[.18em] text-slate-400">ZEITLOTSE / SUPPORT</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--foreground)]">Diagnose & Fehlerbericht</h1>
         <p className="mt-2 text-sm leading-6 text-[var(--muted)]">Erstelle eine technische Datei, mit der Fehler in Zeitlotse systematisch analysiert werden können.</p>
 
@@ -161,7 +158,7 @@ export function DiagnosticsClient() {
           {serverError && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{serverError} Der Bericht enthält trotzdem alle lokal verfügbaren Browserdaten.</p>}
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <button onClick={() => void exportReport()} disabled={exporting || loading} className="rounded-lg bg-[#102b4b] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#17436f] disabled:opacity-50">{exporting ? "Bericht wird erstellt …" : "Fehlerbericht herunterladen ↓"}</button>
+            <button onClick={() => void exportReport()} disabled={exporting || loading} className="rounded-lg bg-[var(--action)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[var(--action-hover)] disabled:opacity-50">{exporting ? "Bericht wird erstellt …" : "Fehlerbericht herunterladen ↓"}</button>
             <button onClick={() => void refresh()} disabled={loading} className="rounded-lg border border-[var(--line)] px-4 py-3 text-sm font-semibold text-slate-700 disabled:opacity-50">{loading ? "Prüfe …" : "Diagnose aktualisieren"}</button>
           </div>
         </section>

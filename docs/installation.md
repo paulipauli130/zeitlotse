@@ -74,7 +74,7 @@ ssh -L 3180:127.0.0.1:3180 BENUTZER@SERVER-IP
 
 Rufe im Browser `http://localhost:3180/setup` auf und gib Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen sowie den einmaligen Einrichtungsschlüssel ein. Das erste Konto erhält Administratorrechte und wird durch den Schlüssel bestätigt. Dafür ist noch kein SMTP erforderlich.
 
-Melde dich anschließend unter `http://localhost:3180/login` an. Öffne `/admin`, trage dort die SMTP-Zugangsdaten ein und speichere die Konfiguration. SMTP-Passwörter werden verschlüsselt in der Datenbank gespeichert. Danach können Passwort-Reset und E-Mail-MFA verwendet werden. Weitere Konten bleiben zunächst gesperrt; der Administrator kann die Registrierung in `/admin` ausdrücklich freischalten. Für neue Konten ist ein funktionierender SMTP-Versand erforderlich.
+Melde dich anschließend unter `http://localhost:3180/login` an. Ein Assistent führt dich durch Zeitzone, E-Mail-Versand, Vorgaben für neue Konten und Registrierung. Alle Werte lassen sich später unter `/admin` ändern. SMTP-Passwörter werden verschlüsselt in der Datenbank gespeichert. Danach können Passwort-Reset und E-Mail-MFA verwendet werden. Weitere Konten bleiben zunächst gesperrt; der Administrator kann die Registrierung in `/admin` ausdrücklich freischalten. Für neue Konten ist ein funktionierender SMTP-Versand erforderlich.
 
 ### SMTP für Passwort-Reset, Registrierung und E-Mail-MFA
 
@@ -185,6 +185,10 @@ Das Skript zeigt die neuen Commits und fragt nach, bevor es etwas ändert. Für 
 
 Die `.env` bleibt erhalten; fehlende neue Zufallswerte werden ergänzt. Datenbankmigrationen werden beim Zurücksetzen nicht rückgängig gemacht; dafür nennt das Skript das passende Backup.
 
+### Entwicklungsversion installieren
+
+`bash scripts/update.sh --dev` installiert statt `main` den neuesten Stand des Branches `dev`, mit demselben Ablauf. Dieser Stand ist nicht fertig geprüft. Der lokale Branch bleibt `main`. Ein normales Update bricht danach mit einem Hinweis ab, bis `main` den installierten Stand enthält; so wird nie eine ältere Version über eine neuere Datenbank installiert.
+
 ### Update über die Weboberfläche
 
 Administratoren können Updates auch unter **Administration → Version und Updates** starten. Dafür ist einmalig nötig:
@@ -193,7 +197,7 @@ Administratoren können Updates auch unter **Administration → Version und Upda
 sudo bash scripts/enable-web-update.sh
 ```
 
-Das Skript richtet die systemd-Units `zeitlotse-update.path` und `zeitlotse-update.service` ein. Die App hat weiterhin keinen Zugriff auf Docker oder den Server. Sie kann nur eine leere Datei in `update-bridge/request` ablegen. Der Dienst auf dem Server bemerkt das und startet `scripts/update.sh --yes`, also denselben Ablauf mit Backup, Prüfung und Rückfall. Inhalte aus der Anforderung werden nicht ausgewertet, installiert wird immer der Stand von `main`. Den Ordner `update-bridge/status` kann die App nur lesen.
+Das Skript richtet die systemd-Units `zeitlotse-update.path` und `zeitlotse-update.service` ein. Die App hat weiterhin keinen Zugriff auf Docker oder den Server. Sie kann nur leere Dateien in `update-bridge/request` ablegen. Der Dienst auf dem Server bemerkt das und startet `scripts/update.sh --yes`, also denselben Ablauf mit Backup, Prüfung und Rückfall. Inhalte aus der Anforderung werden nicht ausgewertet. Installiert wird der Stand von `main`, oder von `dev`, wenn zusätzlich die Datei `dev` vorhanden ist; das verlangt in der Weboberfläche eine eigene Bestätigung. Den Ordner `update-bridge/status` kann die App nur lesen.
 
 - Voraussetzung ist ein Linux-Server mit systemd.
 - Der Dienst läuft unter dem Konto, dem das Projektverzeichnis gehört, wenn es Docker nutzen darf, sonst als root.

@@ -1,17 +1,19 @@
 import { isoWeekday, kindLabels, monthWeeks, type EntryKind } from "@/domain/calendar/entries";
-import { formatCalendarDate, formatMinutes } from "@/lib/format";
+import { formatCalendarDate } from "@/lib/format";
+import { useHours } from "@/components/time-format";
 import type { CalendarEntry, Period } from "./types";
 
 const shortLabels: Record<EntryKind, string> = { vacation: "Urlaub", sickness: "Krank", public_holiday: "Feier\u00adtag", day_off: "Frei", flex_day: "Gleit\u00adtag", school: "Schule", standby: "Bereit" };
 
 export function MonthGrid({ month, today, entries, standby, period, onSelect }: { month: string; today: string; entries: Map<string, CalendarEntry>; standby: Map<string, CalendarEntry>; period: Period; onSelect: (date: string) => void }) {
+  const hours = useHours();
   return (
     <div className="zeit-calendar mt-4">
       {["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"].map((day) => <div key={day} aria-hidden="true" className="zeit-calendar-head">{day}</div>)}
       {monthWeeks(month).flat().map((date) => {
         const duty = standby.get(date);
         const entry = entries.get(date) ?? duty;
-        const labels = [entries.get(date), duty].flatMap((item) => item ? [item.kind === "standby" ? "Bereitschaft " + formatMinutes(item.durationMinutes ?? 0) + " h" : item.description || kindLabels[item.kind]] : []);
+        const labels = [entries.get(date), duty].flatMap((item) => item ? [item.kind === "standby" ? "Bereitschaft " + hours(item.durationMinutes ?? 0) + " h" : item.description || kindLabels[item.kind]] : []);
         const classes = ["zeit-calendar-day", entry && "zeit-kind-" + entry.kind, isoWeekday(date) > 5 && "is-weekend", date === today && "is-today", !date.startsWith(month) && "is-outside"];
         return (
           <button

@@ -1,22 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { parseSignedHours } from "@/lib/format";
+import { useHours } from "@/components/time-format";
 import { apiFetch, errorText } from "@/lib/api-client";
-import { formatMinutes } from "@/lib/format";
 
 type Adjustment = { id: string; amount_minutes: number; reason: string | null; created_at: string };
 
 const inputClass = "mt-1.5 w-full rounded-lg border border-[var(--line)] px-3 py-2.5 text-sm";
 
 export function AccountAdjustments({ timezone, onChanged, onMessage }: { timezone: string; onChanged: () => Promise<void>; onMessage: (text: string) => void }) {
-  const [minutes, setMinutes] = useState("");
+  const hours = useHours();
+  const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [items, setItems] = useState<Adjustment[]>([]);
   const [busy, setBusy] = useState(false);
   // Kept until the server confirmed, so sending again after a lost answer books only once.
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
-  const amountMinutes = Number(minutes);
-  const valid = Number.isSafeInteger(amountMinutes) && amountMinutes !== 0 && reason.trim().length >= 5;
+  const amountMinutes = parseSignedHours(amount, 599_999);
+  const valid = Boolean(amountMinutes) && reason.trim().length >= 5;
 
   const load = useCallback(async () => setItems(await apiFetch<Adjustment[]>("/api/v1/balance-adjustments")), []);
   useEffect(() => { void Promise.resolve().then(load).catch((error: unknown) => onMessage(errorText(error))); }, [load, onMessage]);
@@ -28,7 +30,7 @@ export function AccountAdjustments({ timezone, onChanged, onMessage }: { timezon
     onMessage("");
     try {
       await apiFetch("/api/v1/balance-adjustments", { method: "POST", body: { amountMinutes, reason: reason.trim(), idempotencyKey: key } });
-      setMinutes("");
+      setAmount("");
       setReason("");
       setIdempotencyKey(null);
       onMessage("Gleitzeitkonto wurde geändert.");
@@ -41,17 +43,17 @@ export function AccountAdjustments({ timezone, onChanged, onMessage }: { timezon
   }
 
   return (
-    <section className="mt-5 rounded-xl border border-[var(--line)] bg-white p-5 shadow-sm">
+    <section className="mt-5 rounded-2xl border border-[var(--line)] bg-white p-5 shadow-sm">
       <h2 className="font-bold text-slate-800">Gleitzeitkonto bearbeiten</h2>
-      <p className="mt-1 text-xs text-slate-500">Positive Minuten fügen Zeit hinzu, negative Minuten ziehen Zeit ab. Eine falsche Anpassung gleichst du mit einer Gegenbuchung aus.</p>
+      <p className="mt-1 text-xs text-slate-500">Gib Stunden ein, zum Beispiel 2:30 oder 2,5. Mit einem Minus davor wird die Zeit abgezogen. Eine falsche Anpassung gleichst du mit einer Gegenbuchung aus.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-end">
-        <label className="text-xs font-semibold text-slate-600">Minuten
-          <input type="number" step="1" value={minutes} onChange={(event) => { setMinutes(event.target.value); setIdempotencyKey(null); }} className={inputClass} />
+        <label className="text-xs font-semibold text-slate-600">Stunden, z. B. -1:30
+          <input value={amount} onChange={(event) => { setAmount(event.target.value); setIdempotencyKey(null); }} className={inputClass} />
         </label>
         <label className="text-xs font-semibold text-slate-600">Begründung
           <input value={reason} onChange={(event) => { setReason(event.target.value); setIdempotencyKey(null); }} minLength={5} maxLength={500} className={inputClass} />
         </label>
-        <button onClick={() => void save()} disabled={busy || !valid} className="rounded-lg bg-[#102b4b] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Saldo speichern</button>
+        <button onClick={() => void save()} disabled={busy || !valid} className="rounded-lg bg-[var(--action)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Saldo speichern</button>
       </div>
       {items.length > 0 && (
         <details className="mt-4 text-sm">
@@ -60,7 +62,7 @@ export function AccountAdjustments({ timezone, onChanged, onMessage }: { timezon
             {items.map((item) => (
               <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2">
                 <span>{new Date(item.created_at).toLocaleDateString("de-DE", { timeZone: timezone })} · {item.reason || "Ohne Begründung"}</span>
-                <strong className="tabular-nums">{formatMinutes(item.amount_minutes)} h</strong>
+                <strong className="tabular-nums">{hours(item.amount_minutes)} h</strong>
               </li>
             ))}
           </ul>

@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Day } from "@/app/reports/types";
+import { formatMinutes, type TimeFormat } from "@/lib/format";
 import { eachDay, isoWeekday } from "@/domain/calendar/entries";
 import type { DayDetail } from "./report-details";
 import { remark, renderReport, reportFileName } from "./report-pdf";
@@ -23,7 +24,7 @@ function sample(from: string, to: string) {
   return {
     summary: { from, to, today: to, days, totals: { actualMinutes: sum((day) => day.actualMinutes), targetMinutes: sum((day) => day.targetMinutes ?? 0), balanceMinutes: sum((day) => day.ledgerMinutes) }, lifetimeBalanceMinutes: 754 },
     details,
-    person: { name: "Łucja Müller-Yılmaz", employer: "Beispielwerke GmbH & Co. KG", personnelNumber: "0012345", timeCardNumber: "Z-998877", timezone: "Europe/Berlin" },
+    person: { name: "Łucja Müller-Yılmaz", employer: "Beispielwerke GmbH & Co. KG", personnelNumber: "0012345", timeCardNumber: "Z-998877", timezone: "Europe/Berlin", timeFormat: "clock" as TimeFormat },
   };
 }
 
@@ -43,16 +44,23 @@ describe("PDF time sheet", () => {
     expect(pageCount(pdf)).toBe(3);
   });
 
+  it("also fits with decimal hours", async () => {
+    const data = sample("2026-12-01", "2026-12-31");
+    const pdf = await renderReport({ ...data, person: { ...data.person, timeFormat: "decimal" } });
+    if (process.env.PDF_SAMPLE_DIR) writeFileSync(process.env.PDF_SAMPLE_DIR + "/dezimal.pdf", pdf);
+    expect(pageCount(pdf)).toBe(1);
+  });
+
   it("names the file after the month or the period", () => {
     expect(reportFileName({ from: "2027-02-01", to: "2027-02-28" })).toBe("arbeitszeitnachweis-2027-02.pdf");
     expect(reportFileName({ from: "2027-02-01", to: "2027-02-27" })).toBe("arbeitszeitnachweis-2027-02-01-bis-2027-02-27.pdf");
   });
 
   it("explains absences, corrections and days that are not final", () => {
-    expect(remark(closed("2026-12-25"), { ...none, kind: "public_holiday", description: "Erster Weihnachtstag" })).toBe("Erster Weihnachtstag");
-    expect(remark({ ...closed("2026-12-01"), ledgerMinutes: 0 }, none)).toBe("Saldo korrigiert");
-    expect(remark({ ...closed("2026-12-01"), status: "open" }, { ...none, kind: "vacation" })).toBe("Urlaub, noch offen");
-    expect(remark(closed("2026-12-01"), { ...none, standbyMinutes: 900 })).toBe("Bereitschaft 15:00 h");
-    expect(remark(undefined, undefined)).toBe("");
+    expect(remark(closed("2026-12-25"), { ...none, kind: "public_holiday", description: "Erster Weihnachtstag" }, formatMinutes)).toBe("Erster Weihnachtstag");
+    expect(remark({ ...closed("2026-12-01"), ledgerMinutes: 0 }, none, formatMinutes)).toBe("Saldo korrigiert");
+    expect(remark({ ...closed("2026-12-01"), status: "open" }, { ...none, kind: "vacation" }, formatMinutes)).toBe("Urlaub, noch offen");
+    expect(remark(closed("2026-12-01"), { ...none, standbyMinutes: 900 }, formatMinutes)).toBe("Bereitschaft 15:00 h");
+    expect(remark(undefined, undefined, formatMinutes)).toBe("");
   });
 });

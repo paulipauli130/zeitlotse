@@ -1,5 +1,4 @@
 
-import nodemailer from "nodemailer";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
@@ -8,7 +7,10 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { randomUUID } from "node:crypto";
 import { CamelCasePlugin, Kysely, PostgresDialect } from "kysely";
 import { pool } from "@/lib/db-pool";
-import { getAdminSettings, getRuntimeSmtpConfig } from "@/server/admin-settings";
+import { applyAccountDefaults } from "@/server/account-defaults";
+import { getRuntimeSmtpConfig } from "@/server/admin-settings";
+import { renderMail } from "@/lib/mail-layout";
+import { sendMail } from "@/server/mail";
 import { authPolicy } from "@/lib/auth-policy";
 
 const connectionString = process.env.DATABASE_URL;
@@ -23,27 +25,6 @@ const kysely = new Kysely({
   dialect: new PostgresDialect({ pool }),
   plugins: [new CamelCasePlugin()],
 });
-
-async function sendMail(to: string, subject: string, text: string, html: string) {
-  const smtp = await getRuntimeSmtpConfig();
-  if (!smtp) throw new Error("SMTP ist nicht konfiguriert. Hinterlege die Zugangsdaten in der Administration.");
-  const transport = nodemailer.createTransport({
-    host: smtp.host,
-    port: smtp.port,
-    secure: smtp.secure,
-    // Without direct TLS, STARTTLS is mandatory: credentials, reset links and codes must never
-    // travel in clear text. Only a local relay may opt out explicitly.
-    requireTLS: !smtp.secure && process.env.SMTP_ALLOW_PLAINTEXT !== "true",
-    auth: { user: smtp.user, pass: smtp.password },
-  });
-  await transport.sendMail({
-    from: smtp.from,
-    to,
-    subject,
-    text,
-    html,
-  });
-}
 
 const baseURL = process.env.BETTER_AUTH_URL || "http://localhost:3000";
 const list = (value: string | undefined) => (value || "").split(",").map((item) => item.trim()).filter(Boolean);
@@ -86,7 +67,12 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     password: { hash: hashPassword, verify: verifyPassword },
     sendResetPassword: async ({ user, url }) => {
-      await sendMail(user.email, "Zeitlotse – Passwort zurücksetzen", "Setze dein Passwort zurück: " + url, '<p>Setze dein Passwort zurück:</p><p><a href="' + url + '">Passwort zurücksetzen</a></p>');
+      await sendMail(user.email, renderMail({
+        subject: "Passwort zurücksetzen", title: "Passwort zurücksetzen",
+        text: ["Du möchtest ein neues Passwort für dein Zeitlotse-Konto festlegen. Der Link ist nur kurz gültig."],
+        action: { label: "Neues Passwort festlegen", url },
+        note: "Hast du das nicht angefordert, ignoriere diese Nachricht. Dein Passwort bleibt dann unverändert.",
+      }));
     },
   },
   verification: {
@@ -99,12 +85,12 @@ export const auth = betterAuth({
       // The first admin proves host possession with the one-time setup key.
       // SMTP can be configured later through the admin web interface.
       if (!(await getRuntimeSmtpConfig())) return;
-      await sendMail(
-        user.email,
-        "Zeitlotse – E-Mail-Adresse bestätigen",
-        "Bestätige deine E-Mail-Adresse: " + url + "\n\nWenn du diese Anmeldung nicht gestartet hast, ignoriere diese Nachricht.",
-        '<p>Bestätige deine E-Mail-Adresse:</p><p><a href="' + url + '">E-Mail-Adresse bestätigen</a></p><p>Wenn du diese Anmeldung nicht gestartet hast, ignoriere diese Nachricht.</p>',
-      );
+      await sendMail(user.email, renderMail({
+        subject: "E-Mail-Adresse bestätigen", title: "Willkommen bei Zeitlotse",
+        text: ["Bestätige deine E-Mail-Adresse, dann kannst du dich anmelden und loslegen."],
+        action: { label: "E-Mail-Adresse bestätigen", url },
+        note: "Wenn du dich nicht registriert hast, ignoriere diese Nachricht.",
+      }));
     },
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
@@ -120,12 +106,11 @@ export const auth = betterAuth({
       otpOptions: {
         storeOTP: "encrypted",
         async sendOTP({ user, otp }) {
-          await sendMail(
-            user.email,
-            "Zeitlotse – Dein Anmeldecode",
-            "Dein Zeitlotse-Anmeldecode lautet: " + otp + "\n\nDer Code ist nur kurz gültig. Gib ihn niemals an andere Personen weiter.",
-            '<p>Dein Zeitlotse-Anmeldecode:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">' + otp + "</p><p>Der Code ist nur kurz gültig. Gib ihn niemals an andere Personen weiter.</p>",
-          );
+          await sendMail(user.email, renderMail({
+            subject: "Dein Anmeldecode", title: "Dein Anmeldecode", text: ["Gib diesen Code bei der Anmeldung ein. Er ist nur kurz gültig."],
+            code: { label: "Dein Zeitlotse-Anmeldecode lautet", value: otp },
+            note: "Gib den Code niemals an andere Personen weiter. Hast du dich nicht angemeldet, ändere dein Passwort.",
+          }));
         },
       },
     }),
@@ -167,14 +152,7 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          await pool.query("UPDATE app_users SET timezone = $2 WHERE id = $1", [user.id, (await getAdminSettings()).defaultTimezone]);
-          await pool.query(
-            `INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes)
-             SELECT $1, 'Standard – 40 Stunden', (now() AT TIME ZONE timezone)::date, 480, 480, 480, 480, 480
-             FROM app_users WHERE id = $1
-             ON CONFLICT (user_id, valid_from) DO NOTHING`,
-            [user.id],
-          );
+          await applyAccountDefaults(pool, user.id);
         },
       },
     },
