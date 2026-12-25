@@ -34,6 +34,10 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 - Bei geändertem Verhalten Tests, passende Doku und `llms.txt` mitziehen.
 - Es gibt nur zwei Branches: `main` und `dev`. Immer auf `dev` entwickeln, keine weiteren Branches anlegen, auch nicht durch Dependabot-Versions-Updates. Nach `main` erst übernehmen, wenn alles geprüft ist und der Nutzer zustimmt.
 
+## Arbeitsweise
+
+Bei Programmieraufgaben den Skill `ponytail` nutzen (`.claude/skills/`, Version 5.4.0 von github.com/DietrichGebert/ponytail, MIT). Die Regeln oben haben Vorrang. `ponytail-task-to-pr` fehlt absichtlich, weil er eigene Branches anlegt.
+
 ## Token sparen
 
 - Nicht komplett lesen: `package-lock.json`, `LICENSE`, `THIRD_PARTY_NOTICES.md`. `llms.txt` und `docs/installation.md` nur bei Installationsthemen.
