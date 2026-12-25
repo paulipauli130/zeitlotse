@@ -1,49 +1,57 @@
-import { NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { z } from "zod";
-import { auth, pool } from "@/lib/auth";
-import { recordServerDiagnostic } from "@/server/diagnostics";
+import { pool } from "@/lib/auth";
+import { calendarDateSchema, daysBetween } from "@/lib/date-validation";
+import { ApiError, readRoute } from "@/server/api";
+import { calculateDays } from "@/server/workdays";
 
 export const runtime = "nodejs";
-const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => { const date = new Date(value + "T00:00:00.000Z"); return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value; }, "Ungültiges Kalenderdatum.");
 
-export async function GET(request: Request) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const url = new URL(request.url);
-  const from = dateSchema.safeParse(url.searchParams.get("from"));
-  const to = dateSchema.safeParse(url.searchParams.get("to"));
-  if (!from.success || !to.success || to.data < from.data) return NextResponse.json({ error: "Bitte einen gültigen Zeitraum mit from und to angeben." }, { status: 400 });
-  const rangeDays = (Date.parse(to.data + "T00:00:00Z") - Date.parse(from.data + "T00:00:00Z")) / 86_400_000;
-  if (rangeDays > 365) return NextResponse.json({ error: "Der Auswertungszeitraum darf höchstens 366 Kalendertage umfassen." }, { status: 400 });
+const rangeSchema = z.object({ from: calendarDateSchema, to: calendarDateSchema }).refine((value) => value.to >= value.from);
 
-  try {
-    const result = await pool.query(
-      `SELECT to_char(w.local_date, 'YYYY-MM-DD') AS local_date, w.target_minutes, w.actual_minutes, w.balance_minutes, w.status,
-         COALESCE((SELECT SUM(l.amount_minutes)::int FROM ledger_entries l WHERE l.workday_id = w.id),0) AS ledger_minutes
-       FROM workdays w WHERE w.user_id = $1 AND w.local_date BETWEEN $2::date AND $3::date
-       ORDER BY w.local_date`,
-      [session.user.id, from.data, to.data],
-    );
-    const rows = result.rows.map((row) => ({
-      ...row,
-      targetMinutes: Number(row.target_minutes),
-      actualMinutes: Number(row.actual_minutes),
-      balanceMinutes: Number(row.balance_minutes),
-      ledgerMinutes: Number(row.ledger_minutes),
-    }));
-    const totals = rows.reduce((acc, row) => ({
-      targetMinutes: acc.targetMinutes + row.targetMinutes,
-      actualMinutes: acc.actualMinutes + row.actualMinutes,
-      balanceMinutes: acc.balanceMinutes + row.ledgerMinutes,
-    }), { targetMinutes: 0, actualMinutes: 0, balanceMinutes: 0 });
-    const lifetime = await pool.query("SELECT COALESCE(SUM(amount_minutes),0)::int AS balance FROM ledger_entries WHERE user_id = $1", [session.user.id]);
-    return NextResponse.json({ from: from.data, to: to.data, days: rows, totals, lifetimeBalanceMinutes: Number(lifetime.rows[0].balance) }, { headers: { "Cache-Control": "no-store, private" } });
-  } catch (error) {
-    const requestId = recordServerDiagnostic(session.user.id, request, error);
-    return NextResponse.json(
-      { error: "Auswertung konnte aufgrund eines Serverfehlers nicht geladen werden.", requestId },
-      { status: 500, headers: { "Cache-Control": "no-store, private", "X-Request-ID": requestId } },
-    );
-  }
-}
+export const GET = readRoute("Auswertung konnte aufgrund eines Serverfehlers nicht geladen werden.", async ({ userId, query }) => {
+  const range = rangeSchema.safeParse({ from: query.get("from"), to: query.get("to") });
+  if (!range.success) throw new ApiError("Bitte einen gültigen Zeitraum mit from und to angeben.", 400);
+  const { from, to } = range.data;
+  if (daysBetween(from, to) > 365) throw new ApiError("Der Auswertungszeitraum darf höchstens 366 Kalendertage umfassen.", 400);
+
+  const [figures, stored, account] = await Promise.all([
+    calculateDays(pool, userId, from, to),
+    pool.query(
+      `SELECT w.local_date, w.target_minutes, w.actual_minutes, w.balance_minutes, w.status,
+         COALESCE((SELECT SUM(l.amount_minutes) FROM ledger_entries l WHERE l.user_id = w.user_id AND l.workday_id = w.id), 0)::int AS ledger_minutes
+       FROM workdays w WHERE w.user_id = $1 AND w.local_date BETWEEN $2::date AND $3::date`,
+      [userId, from, to],
+    ),
+    pool.query(
+      `SELECT (now() AT TIME ZONE u.timezone)::date AS today,
+         LEAST((u.created_at AT TIME ZONE u.timezone)::date, (SELECT MIN(local_date) FROM workdays WHERE user_id = u.id)) AS first_day,
+         (SELECT COALESCE(SUM(amount_minutes), 0)::int FROM ledger_entries WHERE user_id = u.id) AS balance
+       FROM app_users u WHERE u.id = $1`,
+      [userId],
+    ),
+  ]);
+  const { today, first_day: firstDay, balance } = account.rows[0];
+  const byDate = new Map(stored.rows.map((row) => [row.local_date as string, row]));
+
+  const days = figures.flatMap((day) => {
+    const row = byDate.get(day.localDate);
+    if (row?.status === "closed") {
+      return [{ local_date: day.localDate, status: "closed", targetMinutes: row.target_minutes, actualMinutes: row.actual_minutes, balanceMinutes: row.balance_minutes, ledgerMinutes: row.ledger_minutes }];
+    }
+    const recorded = day.hasWork || day.hasCredit || day.hasOpenEntry;
+    // Past working days without any booking still owe their target, so they must be visible.
+    const missing = day.localDate >= firstDay && day.localDate <= today && (day.targetMinutes ?? 0) > 0;
+    if (!recorded && !missing) return [];
+    const actualMinutes = day.workedMinutes + day.creditMinutes;
+    return [{
+      local_date: day.localDate, status: recorded ? "open" : "missing", targetMinutes: day.targetMinutes, actualMinutes,
+      balanceMinutes: day.targetMinutes === null ? null : actualMinutes - day.targetMinutes, ledgerMinutes: row?.ledger_minutes ?? 0,
+    }];
+  });
+  const totals = days.reduce((sum, day) => ({
+    targetMinutes: sum.targetMinutes + (day.targetMinutes ?? 0),
+    actualMinutes: sum.actualMinutes + day.actualMinutes,
+    balanceMinutes: sum.balanceMinutes + day.ledgerMinutes,
+  }), { targetMinutes: 0, actualMinutes: 0, balanceMinutes: 0 });
+  return { from, to, today, days, totals, lifetimeBalanceMinutes: balance };
+});

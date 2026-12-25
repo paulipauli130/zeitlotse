@@ -6,7 +6,7 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 
 - `npm ci`, `npm run dev`
 - `npm run lint`, `npm run typecheck`, `npm test` (schnell, ohne Datenbank; vor jedem Commit)
-- Einzelner Test: `npx vitest run src/domain/time/intervals.test.ts`
+- Einzelner Test: `npx vitest run src/domain/time/zoned-date-time.test.ts`
 - `npm run test:integration` (echte Route-Handler gegen PostgreSQL, braucht `TEST_DATABASE_URL`; legt eine eigene Wegwerf-Datenbank an)
 - `npm run test:e2e` (Playwright, startet den Dev-Server auf Port 3100)
 - `npm run build`; `npm run db:migrate` (braucht `DATABASE_URL`)
@@ -22,7 +22,8 @@ Selbst gehostete Arbeitszeiterfassung: Next.js 16 (App Router), React 19, TypeSc
 
 ## Regeln
 
-- Schreibende API-Routen: zuerst `isTrustedRequestOrigin`, dann Session, dann Zod-Validierung, dann DB-Transaktion. Muster: `src/app/api/v1/workdays/close/route.ts`.
+- Schreibende API-Routen: zuerst `isTrustedRequestOrigin`, dann Session, dann Zod-Validierung, dann DB-Transaktion. Das übernimmt `writeRoute` aus `src/server/api.ts` (sperrt zuerst die Benutzerzeile). Muster: `src/app/api/v1/workdays/close/route.ts`. Erwartete Fehler als `ApiError`, alles andere wird protokolliert und ergibt 500.
+- Tagessummen nur über `calculateDays` in `src/server/workdays.ts` berechnen. `ledger_entries` nie ändern oder löschen, Tage über `reopenWorkdays` öffnen.
 - `user_id` nur aus der Session ableiten. Jede fachliche Abfrage filtert danach, auch bei bekannter Datensatz-ID.
 - Dauern sind Integer-Minuten, Zeitpunkte UTC. Den lokalen Tag bestimmt die Zeitzone des Kontos, nicht Browser oder Server.
 - Wiederholbare Schreiboperationen (Offline-Sync) bleiben über Idempotency Keys idempotent.

@@ -4,12 +4,10 @@ import { isTrustedRequestOrigin } from "@/server/security";
 import { readJson } from "@/server/request-body";
 import { requireAdminApi } from "@/server/admin-api";
 import { confirmPassword } from "@/server/reauth";
+import { isKnownTimezone } from "@/server/timezone";
 import { getAdminSettings, saveAdminSettings } from "@/server/admin-settings";
 
 export const runtime = "nodejs";
-const timezone = z.string().max(100).refine((value) => {
-  try { new Intl.DateTimeFormat("de-DE", { timeZone: value }); return value.length > 0; } catch { return false; }
-});
 const schema = z.object({
   smtpHost: z.string().trim().max(255).regex(/^[A-Za-z0-9.:_-]*$/),
   smtpPort: z.number().int().min(1).max(65535),
@@ -18,7 +16,7 @@ const schema = z.object({
   smtpPassword: z.string().max(500).optional(),
   smtpFrom: z.string().trim().max(255),
   allowRegistration: z.boolean(),
-  defaultTimezone: timezone,
+  defaultTimezone: z.string().max(100).refine(isKnownTimezone),
   currentPassword: z.string().min(1).max(128),
 });
 
@@ -34,7 +32,7 @@ export async function PATCH(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const admin = await requireAdminApi();
   if (!admin) return NextResponse.json({ error: "Admin-Berechtigung erforderlich." }, { status: 403 });
-  const parsed = schema.safeParse(await readJson(request));
+  const parsed = await schema.safeParseAsync(await readJson(request));
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Konfiguration.", details: parsed.error.flatten() }, { status: 400 });
 
   const { currentPassword, smtpPassword, ...value } = parsed.data;

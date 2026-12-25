@@ -1,36 +1,54 @@
-import { NextResponse } from "next/server";
-import { headers } from "next/headers";
+import { randomUUID } from "node:crypto";
+import type { PoolClient } from "pg";
 import { z } from "zod";
-import { auth, pool } from "@/lib/auth";
-import { isTrustedRequestOrigin } from "@/server/security";
-import { readJson } from "@/server/request-body";
-import { calendarDateSchema } from "@/lib/date-validation";
+import { addDays, calendarDateSchema } from "@/lib/date-validation";
+import { ApiError, audit, writeRoute } from "@/server/api";
+import { removeTimeEntries, reopenWorkdays } from "@/server/workdays";
+
+export const runtime = "nodejs";
 
 const schema = z.object({ localDate: calendarDateSchema });
 
-export async function DELETE(request: Request) {
-  if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed = schema.safeParse(await readJson(request));
-  if (!parsed.success) return NextResponse.json({ error: "Ungültiges Datum." }, { status: 400 });
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const day = await client.query("SELECT id, local_date FROM workdays WHERE user_id=$1 AND local_date=$2 FOR UPDATE", [session.user.id, parsed.data.localDate]);
-    if (!day.rowCount) throw new Error("NOT_FOUND");
-    const id = day.rows[0].id as string;
-    await client.query("WITH doomed AS (SELECT id FROM ledger_entries WHERE user_id=$1 AND workday_id=$2) UPDATE ledger_entries SET reverses_entry_id=NULL WHERE user_id=$1 AND (workday_id=$2 OR reverses_entry_id IN (SELECT id FROM doomed))", [session.user.id, id]);
-    await client.query("DELETE FROM ledger_entries WHERE user_id=$1 AND workday_id=$2", [session.user.id, id]);
-    await client.query("DELETE FROM school_days WHERE user_id=$1 AND local_date=$2", [session.user.id, parsed.data.localDate]);
-    await client.query("DELETE FROM absences WHERE user_id=$1 AND starts_on <= $2::date AND ends_on >= $2::date", [session.user.id, parsed.data.localDate]);
-    await client.query("DELETE FROM workdays WHERE id=$1 AND user_id=$2", [id, session.user.id]);
-    await client.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id,details) VALUES($1,$1,'workday.deleted','workday',$2,$3::jsonb)", [session.user.id, id, JSON.stringify({ localDate: parsed.data.localDate })]);
-    await client.query("COMMIT");
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    const code = error instanceof Error ? error.message : "";
-    return NextResponse.json({ error: code === "NOT_FOUND" ? "Für diesen Tag existiert kein Arbeitstag." : "Arbeitstag konnte nicht gelöscht werden." }, { status: code === "NOT_FOUND" ? 404 : 400 });
-  } finally { client.release(); }
+/** Takes one day out of an absence and keeps the rest of the period. */
+async function removeDayFromAbsences(client: PoolClient, userId: string, localDate: string) {
+  const absences = (await client.query(
+    "SELECT * FROM absences WHERE user_id = $1 AND status <> 'cancelled' AND starts_on <= $2::date AND ends_on >= $2::date FOR UPDATE",
+    [userId, localDate],
+  )).rows;
+  for (const absence of absences) {
+    const before = absence.starts_on < localDate;
+    const after = absence.ends_on > localDate;
+    if (before && after) {
+      await client.query("UPDATE absences SET ends_on = $3 WHERE id = $1 AND user_id = $2", [absence.id, userId, addDays(localDate, -1)]);
+      await client.query(
+        "INSERT INTO absences (user_id, absence_type, starts_on, ends_on, description, status, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        [userId, absence.absence_type, addDays(localDate, 1), absence.ends_on, absence.description, absence.status, randomUUID()],
+      );
+    } else if (before) {
+      await client.query("UPDATE absences SET ends_on = $3 WHERE id = $1 AND user_id = $2", [absence.id, userId, addDays(localDate, -1)]);
+    } else if (after) {
+      await client.query("UPDATE absences SET starts_on = $3 WHERE id = $1 AND user_id = $2", [absence.id, userId, addDays(localDate, 1)]);
+    } else {
+      await client.query("DELETE FROM absences WHERE id = $1 AND user_id = $2", [absence.id, userId]);
+    }
+  }
+  return absences.map((absence) => ({ id: absence.id, absenceType: absence.absence_type, startsOn: absence.starts_on, endsOn: absence.ends_on, description: absence.description }));
 }
+
+/** Removes everything recorded for one day. Booked amounts stay in the journal and are reversed. */
+export const DELETE = writeRoute({ schema, invalid: "Ungültiges Datum.", failed: "Arbeitstag konnte nicht gelöscht werden." }, async ({ client, userId, value: { localDate } }) => {
+  const day = (await client.query("SELECT id FROM workdays WHERE user_id = $1 AND local_date = $2 FOR UPDATE", [userId, localDate])).rows[0];
+  if (!day) throw new ApiError("Für diesen Tag existiert kein Arbeitstag.", 404);
+  const reopened = await reopenWorkdays(client, userId, localDate, localDate, "Arbeitstag gelöscht");
+  const entries = (await client.query("SELECT id FROM time_entries WHERE user_id = $1 AND workday_id = $2", [userId, day.id])).rows;
+  const removal = await removeTimeEntries(client, userId, entries.map((entry) => entry.id), "Arbeitstag gelöscht");
+  const absences = await removeDayFromAbsences(client, userId, localDate);
+  const schoolDays = (await client.query("DELETE FROM school_days WHERE user_id = $1 AND local_date = $2 RETURNING id, status, credit_minutes", [userId, localDate])).rows;
+  // A day with journal entries has to stay because the journal refers to it.
+  await client.query("DELETE FROM workdays w WHERE w.id = $1 AND w.user_id = $2 AND NOT EXISTS (SELECT 1 FROM ledger_entries l WHERE l.user_id = w.user_id AND l.workday_id = w.id)", [day.id, userId]);
+  await audit(client, userId, {
+    action: "workday.deleted", entityType: "workday", entityId: day.id,
+    details: { localDate, timeEntries: removal.removed.map((entry) => ({ entryType: entry.entry_type, startsAt: entry.starts_at, endsAt: entry.ends_at })), absences, schoolDays },
+  });
+  return { body: { success: true, reopenedDates: [...reopened, ...removal.reopened].filter((date) => date !== localDate) } };
+});

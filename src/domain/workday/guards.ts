@@ -1,23 +1,8 @@
-export function assertWorkdaysOpen(statuses: readonly (string | null | undefined)[]): void {
-  if (statuses.some((status) => status !== "open")) {
-    throw new Error("DAY_CLOSED");
-  }
-}
+// All dates are validated ISO calendar dates (YYYY-MM-DD), so lexical order is chronological.
 
-export function assertWorkdayNotFuture(localDate: string, today: string): void {
-  // Both arguments are validated ISO calendar dates (YYYY-MM-DD), so lexical order is chronological.
-  if (localDate > today) {
-    throw new Error("FUTURE_WORKDAY");
-  }
-}
+export const isClosableDate = (localDate: string, today: string): boolean => localDate <= today;
 
-export function assertWorkdayHasCloseEvidence(
-  localDate: string,
-  today: string,
-  hasEvidence: boolean,
-  targetMinutes: number,
-): void {
-  if (localDate === today && targetMinutes > 0 && !hasEvidence) {
-    throw new Error("DAY_NOT_STARTED");
-  }
+/** Today may only be closed once something was recorded; past days without bookings may be closed. */
+export function hasCloseEvidence(localDate: string, today: string, hasEvidence: boolean, targetMinutes: number): boolean {
+  return localDate !== today || targetMinutes === 0 || hasEvidence;
 }
