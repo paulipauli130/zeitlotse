@@ -3,7 +3,7 @@ import type { SVGProps } from "react";
 type CompassMarkProps = SVGProps<SVGSVGElement> & { inverse?: boolean };
 
 export function CompassMark({ inverse = false, ...props }: CompassMarkProps) {
-  const ink = inverse ? "#ffffff" : "#0b1b34";
+  const ink = inverse ? "#ffffff" : "var(--foreground)";
   return (
     <svg viewBox="0 0 128 128" fill="none" aria-hidden="true" {...props}>
       <path d="M64 3 73 25 64 21 55 25 64 3Z" fill={ink}/>

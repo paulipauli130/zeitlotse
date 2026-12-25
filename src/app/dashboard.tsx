@@ -227,10 +227,10 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
           <header className="zeit-topbar">
             <div className="zeit-mobile-brand"><BrandLogo variant="full" /></div>
             <div className="zeit-breadcrumb">Mein Arbeitsplatz <span>/</span> Übersicht</div>
-            <div className="zeit-topbar-right"><span className="zeit-live-indicator"><i /> {online ? "Verbunden" : "Offline"}</span><span className="zeit-avatar">P</span></div>
+            <div className="zeit-topbar-right"><span className="zeit-live-indicator"><i /> {online ? "Verbunden" : "Offline"}</span><span className="zeit-avatar">P</span><button onClick={signOut} className="zeit-mobile-signout"><Icon name="logout" size={15} /> Abmelden</button></div>
           </header>
 
-          <nav className="zeit-mobile-nav" aria-label="Hauptnavigation"><Link href="/" className="active">Übersicht</Link><Link href="/calendar">Kalender</Link><Link href="/reports">Auswertungen</Link><Link href="/settings">Einstellungen</Link><Link href="/security">Sicherheit</Link><Link href="/diagnostics">Fehlerbericht</Link></nav>
+          <nav className="zeit-mobile-nav" aria-label="Hauptnavigation"><Link href="/" className="active">Übersicht</Link><Link href="/calendar">Kalender</Link><Link href="/reports">Auswertungen</Link><Link href="/settings">Einstellungen</Link><Link href="/security">Sicherheit</Link><Link href="/diagnostics">Fehlerbericht</Link>{isAdmin && <Link href="/admin">Administration</Link>}</nav>
 
           <div className="zeit-content">
             <section className="zeit-welcome">

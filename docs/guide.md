@@ -349,7 +349,7 @@ Die Offline-Funktion ist gezielt begrenzt:
 
 ### Als App installieren
 
-- **iPhone/iPad:** Zeitlotse in Safari über eine HTTPS-Adresse öffnen → Teilen → **Zum Home-Bildschirm**.
+- **iPhone/iPad:** Zeitlotse in Safari über eine HTTPS-Adresse öffnen → Teilen → **Zum Home-Bildschirm**. **Abmelden** steht dort oben rechts auf der Übersicht.
 - **Android:** Browsermenü öffnen → **App installieren** bzw. **Zum Startbildschirm hinzufügen**.
 - **Desktop:** Installationssymbol in der Adressleiste oder das Browsermenü verwenden, sofern der Browser die Installation anbietet.
 
