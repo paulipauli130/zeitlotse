@@ -28,3 +28,21 @@ test("first setup allows the initial admin to be created before SMTP is configur
   await expect(page.getByLabel("Einmaliger Installationscode")).toBeVisible();
   await expect(page.getByRole("button", { name: "Konto erstellen" })).toBeVisible();
 });
+
+for (const [method, expected] of [["otp", 1], ["totp", 0]] as const) {
+  test(`after the password an e-mail code is sent ${expected} times for ${method}`, async ({ page }) => {
+    let sent = 0;
+    await page.route("**/api/auth/sign-in/email", (route) => route.fulfill({ json: { twoFactorRedirect: true, twoFactorMethods: [method] } }));
+    await page.route("**/api/auth/two-factor/send-otp", (route) => { sent++; return route.fulfill({ json: { status: true } }); });
+    await page.goto("/login");
+    await page.getByLabel("E-Mail-Adresse").fill("e2e@example.test");
+    await page.getByLabel("Passwort", { exact: true }).fill("E2E-Passwort-fuer-Tests-1");
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Zweiter Faktor" })).toBeVisible();
+    await expect(page.getByText(expected ? "Wir haben dir einen Code per E-Mail geschickt." : "Bestätige deine Anmeldung mit einem Einmalcode.")).toBeVisible();
+    expect(sent).toBe(expected);
+    if (!expected) return;
+    await page.getByRole("button", { name: "E-Mail-Code erneut senden" }).click();
+    await expect.poll(() => sent).toBe(2);
+  });
+}
