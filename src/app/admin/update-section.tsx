@@ -11,7 +11,7 @@ const stateTexts: Record<UpdateState, string> = {
   running: "Update läuft. Das dauert einige Minuten, Zeitlotse ist dabei kurz nicht erreichbar. Du kannst die Seite offen lassen.",
   success: "Das letzte Update war erfolgreich.",
   current: "Beim letzten Update war Zeitlotse bereits aktuell.",
-  failed: "Das letzte Update ist fehlgeschlagen. Ein Backup wurde vor dem Update angelegt, die Einzelheiten stehen im Protokoll auf dem Server.",
+  failed: "Das letzte Update ist fehlgeschlagen. Den Grund findest du unten im Protokoll. Vor jeder Installation wird ein Backup angelegt; ist das Update schon vorher abgebrochen, wurde nichts verändert.",
   unresponsive: "Der Update-Dienst auf dem Server reagiert nicht. Prüfe ihn mit: systemctl status zeitlotse-update.path",
 };
 const active = (state?: UpdateState) => state === "requested" || state === "running";
