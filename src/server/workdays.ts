@@ -18,6 +18,7 @@ export type DayFigures = {
 /**
  * The one place that calculates a day: target, work minus breaks, and credits. Work is cut at local
  * midnight, and overlapping breaks count once because they are merged before being subtracted.
+ * A flex day earns no credit, so its target is taken from the flextime account.
  */
 export async function calculateDays(db: Queryable, userId: string, from: string, to: string): Promise<DayFigures[]> {
   const result = await db.query(
@@ -39,7 +40,7 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
      )
      SELECT day.local_date, s.id AS schedule_id, s.target_minutes,
        COALESCE((SELECT sum(EXTRACT(EPOCH FROM upper(part) - lower(part)) / 60) FROM unnest(w.intervals) AS part), 0)::int AS worked_minutes,
-       COALESCE(school.credit_minutes, CASE WHEN absence.id IS NOT NULL THEN COALESCE(absence.partial_credit_minutes, s.target_minutes, 0) END, 0)::int AS credit_minutes,
+       COALESCE(school.credit_minutes, CASE WHEN absence.absence_type <> 'flex_day' THEN COALESCE(absence.partial_credit_minutes, s.target_minutes, 0) END, 0)::int AS credit_minutes,
        COALESCE(w.has_work, false) AS has_work, COALESCE(w.has_open, false) AS has_open,
        (school.id IS NOT NULL OR absence.id IS NOT NULL) AS has_credit
      FROM days day
@@ -55,7 +56,7 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
      ) s ON true
      LEFT JOIN school_days school ON school.user_id = $1 AND school.local_date = day.local_date AND school.status <> 'cancelled'
      LEFT JOIN LATERAL (
-       SELECT id, partial_credit_minutes FROM absences
+       SELECT id, absence_type, partial_credit_minutes FROM absences
        WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= day.local_date AND ends_on >= day.local_date
        ORDER BY created_at LIMIT 1
      ) absence ON true

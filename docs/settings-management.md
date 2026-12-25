@@ -11,21 +11,20 @@ Unter **Einstellungen → Arbeitszeitmodelle** kannst du ein vorhandenes Modell 
 
 ## Berufsschultage und Vorlagen
 
-Unter **Einstellungen → Berufsschule** kannst du einzelne Berufsschultage bearbeiten (Datum, Status und Gutschrift) oder löschen.
-- Die Liste zeigt den gewählten Zeitraum, voreingestellt sind die letzten zwei Wochen und die nächsten 60 Tage.
+Unter **Kalender** trägst du Berufsschultage ein und kannst sie bearbeiten (Datum, Status und Gutschrift) oder löschen.
 - An abgeschlossenen Arbeitstagen sind Änderungen gesperrt. Das Löschen eines Schultags öffnet den Tag wieder.
-- Ein neuer Termin darf nicht mit einem vorhandenen Berufsschultag, einer Abwesenheit oder einem abgeschlossenen Arbeitstag kollidieren.
-- Wiederkehrende Vorlagen können ein exklusives Enddatum haben. Sie können bearbeitet oder deaktiviert werden. Bereits aus Vorlagen erzeugte Berufsschultage bleiben bei der Deaktivierung erhalten.
+- Beim Bearbeiten darf ein neuer Termin nicht mit einem vorhandenen Berufsschultag, einer Abwesenheit oder einem abgeschlossenen Arbeitstag kollidieren.
+- Wiederkehrende Vorlagen findest du unter **Kalender → Vorlagen für wiederkehrende Berufsschultage**. Sie werden für einen Zeitraum von höchstens 367 Tagen in einzelne Schultage umgewandelt; belegte Tage bleiben unverändert. Vorlagen können ein exklusives Enddatum haben. Sie können bearbeitet oder deaktiviert werden. Bereits aus Vorlagen erzeugte Berufsschultage bleiben bei der Deaktivierung erhalten.
 
 ## Gesetzliche Feiertage nach Bundesland
 
-Unter **Einstellungen → Gesetzliche Feiertage automatisch eintragen**:
+Unter **Kalender → Gesetzliche Feiertage automatisch eintragen**:
 1. Bundesland auswählen.
 2. Zieljahr eingeben.
 3. **Gesetzliche Feiertage eintragen** anklicken.
 
 Zeitlotse ruft die Feiertage für Deutschland vom Dienst Nager.Date ab und übernimmt bundesweite sowie für das ausgewählte Bundesland geltende Einträge des Typs „Public“. Die Auswahl des Bundeslands wird im Benutzerprofil gespeichert.
 
-Bereits durch eine Abwesenheit, Berufsschule oder einen abgeschlossenen Arbeitstag belegte Daten werden übersprungen. Vorhandene Einträge werden nicht überschrieben. Jeder importierte Feiertag wird als eigene geplante Feiertags-Abwesenheit mit seinem Namen gespeichert und kann anschließend in der Abwesenheitsliste bearbeitet oder gelöscht werden. Nach dem Import nennt Zeitlotse die Zahl der eingetragenen und übersprungenen Feiertage.
+Bereits durch eine Abwesenheit, Berufsschule oder einen abgeschlossenen Arbeitstag belegte Daten werden übersprungen. Vorhandene Einträge werden nicht überschrieben. Jeder importierte Feiertag wird als eigene geplante Feiertags-Abwesenheit mit seinem Namen gespeichert und kann anschließend im Kalender bearbeitet oder gelöscht werden. Nach dem Import nennt Zeitlotse die Zahl der eingetragenen und übersprungenen Feiertage.
 
 **Grenzen:** Feiertage, die nur in einzelnen Gemeinden gelten (z. B. lokale Sonderregelungen), werden durch die Bundesland-Auswahl nicht abgedeckt. Die Datenübernahme benötigt eine Internetverbindung zum Feiertagsdienst. Wenn dieser nicht erreichbar ist, wird der Import abgebrochen, ohne Einträge anzulegen.

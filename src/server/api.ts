@@ -66,13 +66,14 @@ export function writeRoute<S extends z.ZodType>(
   };
 }
 
-/** Session check and error handling for reads. Results are always limited to the returned user id. */
+/** Session check and error handling for reads. Anything but a Response is sent as JSON. Results are always limited to the returned user id. */
 export function readRoute(failed: string, handler: (context: { userId: string; query: URLSearchParams }) => Promise<unknown>) {
   return async (request: Request): Promise<Response> => {
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
     try {
       const body = await handler({ userId: session.user.id, query: new URL(request.url).searchParams });
+      if (body instanceof Response) return body;
       return NextResponse.json(body, { headers: NO_STORE });
     } catch (error) {
       if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.status, headers: NO_STORE });

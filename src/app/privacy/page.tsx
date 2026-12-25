@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       <h2 className="text-xl font-bold">1. Verantwortlicher und Kontakt</h2>
       <p>Verantwortlich ist der Betreiber des jeweiligen Zeitlotse-Servers. Name, ladungsfähige Anschrift und Kontaktmöglichkeit müssen vom Betreiber vor Freischaltung ergänzt werden.</p>
       <h2 className="text-xl font-bold">2. Verarbeitete Daten</h2>
-      <p>Bei der Kontoerstellung werden Name, E-Mail-Adresse und ein Passwort-Hash verarbeitet. Bei der Nutzung entstehen Arbeitszeit- und Pausenbuchungen, Arbeitszeitmodelle, Abwesenheiten, Berufsschultage, Gleitzeitbuchungen und technische Sicherheitsprotokolle. Sitzungs- und Authentifizierungsdaten werden zur Anmeldung und Absicherung verarbeitet.</p>
+      <p>Bei der Kontoerstellung werden Name, E-Mail-Adresse und ein Passwort-Hash verarbeitet. Bei der Nutzung entstehen Arbeitszeit- und Pausenbuchungen, Arbeitszeitmodelle, Abwesenheiten, Berufsschultage, Gleitzeitbuchungen und technische Sicherheitsprotokolle. Freiwillig können Arbeitgeber, Personalnummer und Zeitausweisnummer für den Arbeitszeitnachweis gespeichert werden. Sitzungs- und Authentifizierungsdaten werden zur Anmeldung und Absicherung verarbeitet.</p>
       <h2 className="text-xl font-bold">3. Zweck und Zugriffstrennung</h2>
       <p>Die Daten dienen ausschließlich der persönlichen Arbeitszeitverwaltung und dem sicheren Betrieb. Datensätze werden einem Benutzerkonto zugeordnet. Anwendungsabfragen müssen serverseitig auf die ID der angemeldeten Sitzung beschränkt sein. Andere Benutzer erhalten über die Anwendung keinen Zugriff auf diese Daten.</p>
       <h2 className="text-xl font-bold">4. Speicherung und Sicherheit</h2>

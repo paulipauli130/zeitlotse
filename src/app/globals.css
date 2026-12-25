@@ -105,8 +105,10 @@ a { color: inherit; text-decoration: none; }
 .zeit-action:disabled { opacity: .43; }
 .zeit-action > span { font-size: 13px; letter-spacing: .04em; font-weight: 800; }
 .zeit-action > small { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 9px; opacity: .8; }
-.zeit-action-primary { background: #1478ce; color: #fff; }
-.zeit-action-primary:hover:not(:disabled) { background: #0d67b5; }
+.zeit-action-in { background: #17804f; color: #fff; }
+.zeit-action-in:hover:not(:disabled) { background: #116a41; }
+.zeit-action-out { background: #c62f3b; color: #fff; }
+.zeit-action-out:hover:not(:disabled) { background: #a9242f; }
 .zeit-action-secondary { background: #f0f4f8; color: #28415e; border-color: #e6ecf2; }
 .zeit-action-secondary:hover:not(:disabled) { background: #e7eef5; }
 .zeit-close-day { display: flex; align-items: center; gap: 8px; margin-top: 17px; border: 0; background: transparent; color: #8190a2; font-size: 10px; font-weight: 650; padding: 0; }
@@ -193,6 +195,30 @@ a { color: inherit; text-decoration: none; }
   .zeit-settings-page > section { padding: 17px; }
 }
 
+
+/* Calendar: --kind is the colour of an entry type and works on both themes. */
+.zeit-kind-vacation { --kind: #1a9a6c; }
+.zeit-kind-sickness { --kind: #d8505c; }
+.zeit-kind-public_holiday { --kind: #9166dd; }
+.zeit-kind-day_off { --kind: #1199b5; }
+.zeit-kind-flex_day { --kind: #d08a1d; }
+.zeit-kind-school { --kind: #3486dc; }
+.zeit-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.zeit-calendar-head { padding: 4px 0; text-align: center; color: var(--muted); font-size: 11px; font-weight: 700; }
+.zeit-settings-page .zeit-calendar-day { display: flex; min-height: 54px; flex-direction: column; align-items: flex-start; gap: 3px; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); padding: 5px 4px; color: var(--foreground); text-align: left; }
+.zeit-settings-page .zeit-calendar-day.is-weekend { background: color-mix(in srgb, var(--muted) 9%, var(--surface)); }
+.zeit-settings-page .zeit-calendar-day.is-outside { opacity: .45; }
+.zeit-settings-page .zeit-calendar-day[class*="zeit-kind-"] { border-color: color-mix(in srgb, var(--kind) 55%, var(--surface)); background: color-mix(in srgb, var(--kind) 24%, var(--surface)); }
+.zeit-settings-page .zeit-calendar-day[aria-pressed="true"] { outline: 3px solid var(--brand); outline-offset: -1px; }
+.zeit-settings-page .zeit-calendar-day:focus-visible { outline: 3px solid var(--foreground); outline-offset: 1px; }
+.zeit-calendar-number { font-size: 13px; font-weight: 700; line-height: 1; }
+.zeit-calendar-day.is-today .zeit-calendar-number { border-radius: 99px; background: var(--brand-dark); margin: -3px; padding: 3px 6px; color: #fff; }
+.zeit-calendar-label { max-width: 100%; overflow: hidden; font-size: 10px; font-weight: 650; line-height: 1.2; }
+.zeit-kind-dot { display: inline-block; width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; background: var(--kind); }
+.zeit-settings-page .zeit-kind-tile { display: flex; min-height: 58px; cursor: pointer; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; color: var(--foreground); }
+.zeit-settings-page .zeit-kind-tile:has(input:checked) { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 18%, var(--surface)); box-shadow: 0 0 0 1px var(--kind) inset; }
+.zeit-settings-page .zeit-kind-tile:has(input:focus-visible) { outline: 3px solid var(--brand); outline-offset: 2px; }
+.zeit-kind-tile small { display: block; color: var(--muted); font-size: 10px; font-weight: 500; line-height: 1.35; }
 
 /* Branded authentication surface */
 .zeit-login-page { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(ellipse at 18% 18%, rgba(35,112,177,.28), transparent 38%), radial-gradient(ellipse at 88% 84%, rgba(21,83,139,.24), transparent 36%), #0a1d37; }

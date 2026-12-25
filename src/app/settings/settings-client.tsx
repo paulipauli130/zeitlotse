@@ -4,20 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ThemeSettings } from "@/components/theme-settings";
 import { apiFetch, errorText } from "@/lib/api-client";
-import { AbsenceSection } from "./sections/absence-section";
-import { HolidaySection } from "./sections/holiday-section";
 import { InfoSections } from "./sections/info-sections";
 import { ProfileSection } from "./sections/profile-section";
+import { ReportDetailsSection } from "./sections/report-details-section";
 import { ScheduleSection } from "./sections/schedule-section";
-import { SchoolSection } from "./sections/school-section";
 import { TimeEntrySection } from "./sections/time-entry-section";
 import type { Profile, Run } from "./types";
+import { Hint, primaryButton, Section } from "./ui";
 
 export function SettingsClient({ timezone }: { timezone: string }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [importCount, setImportCount] = useState(0);
 
   useEffect(() => { void apiFetch<Profile>("/api/v1/profile").then(setProfile).catch((error: unknown) => setMessage(errorText(error))); }, []);
 
@@ -39,11 +37,13 @@ export function SettingsClient({ timezone }: { timezone: string }) {
       {/* Sticky, because the forms are far below the top of this long page. */}
       {message && <p role="status" className="sticky top-2 z-10 mt-4 rounded-xl border border-[var(--line)] bg-slate-50 p-3 text-sm shadow-sm">{message}</p>}
       <ProfileSection {...props} profile={profile} />
+      {profile && <ReportDetailsSection {...props} profile={profile} />}
       <ScheduleSection {...props} />
       <TimeEntrySection {...props} />
-      <AbsenceSection {...props} refreshKey={importCount} />
-      <SchoolSection {...props} />
-      <HolidaySection {...props} federalState={profile?.federal_state ?? null} onImported={() => setImportCount((count) => count + 1)} />
+      <Section title="Urlaub, Feiertage, freie Tage und Berufsschule">
+        <Hint>Alle freien Tage trägst du direkt im Kalender ein, auch Krankheit, Berufsschule und gesetzliche Feiertage.</Hint>
+        <Link href="/calendar" className={"mt-4 inline-flex text-sm " + primaryButton}>Kalender öffnen</Link>
+      </Section>
       <InfoSections />
     </main>
   );

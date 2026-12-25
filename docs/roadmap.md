@@ -30,6 +30,8 @@
 - [x] Dashboard mit persistenten Kommen-/Gehen-/Pausen-Aktionen.
 - [x] Eigenständiges responsives Dashboard-Design mit Desktop-Navigation, mobiler Navigation, Live-Uhr und Verbindungsstatus.
 - [x] CSV-Export der Tagesauswertung mit deutschem Excel-kompatiblem Trennzeichen.
+- [x] Arbeitszeitnachweis als PDF (A4 mit Heftrand) mit Arbeitgeber, Personal- und Zeitausweisnummer.
+- [x] Kalender für Urlaub, Krankheit, Feiertage, freie Tage, Gleittage und Berufsschule.
 - [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).
 - [x] Gleitzeitkorrekturen mit Begründung und append-only Journal.
 - [x] Arbeitszeitmodelle mit Gültigkeitszeiträumen anlegen.

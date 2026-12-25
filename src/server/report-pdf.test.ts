@@ -1,0 +1,57 @@
+import { writeFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { Day } from "@/app/reports/types";
+import { eachDay, isoWeekday } from "@/domain/calendar/entries";
+import type { DayDetail } from "./report-details";
+import { remark, renderReport, reportFileName } from "./report-pdf";
+
+const none: DayDetail = { intervals: [], breakMinutes: 0, kind: null, description: null };
+const closed = (date: string, actual = 495): Day => ({ local_date: date, status: "closed", targetMinutes: 480, actualMinutes: actual, balanceMinutes: actual - 480, ledgerMinutes: actual - 480 });
+
+function sample(from: string, to: string) {
+  const details = new Map<string, DayDetail>();
+  const days: Day[] = [];
+  for (const date of eachDay(from, to)) {
+    if (isoWeekday(date) > 5) continue;
+    if (date.endsWith("-25")) { days.push(closed(date, 480)); details.set(date, { ...none, kind: "public_holiday", description: "Erster Weihnachtstag" }); continue; }
+    if (isoWeekday(date) === 2) { days.push(closed(date, 480)); details.set(date, { ...none, kind: "school" }); continue; }
+    if (date.endsWith("-30")) { days.push({ ...closed(date), status: "missing", ledgerMinutes: 0, actualMinutes: 0 }); continue; }
+    days.push(closed(date));
+    details.set(date, { ...none, intervals: isoWeekday(date) === 3 ? [["06:58", "12:00"], ["12:45", "15:58"]] : [["07:00", "15:45"]], breakMinutes: 30 });
+  }
+  const sum = (pick: (day: Day) => number) => days.reduce((total, day) => total + pick(day), 0);
+  return {
+    summary: { from, to, today: to, days, totals: { actualMinutes: sum((day) => day.actualMinutes), targetMinutes: sum((day) => day.targetMinutes ?? 0), balanceMinutes: sum((day) => day.ledgerMinutes) }, lifetimeBalanceMinutes: 754 },
+    details,
+    person: { name: "Łucja Müller-Yılmaz", employer: "Beispielwerke GmbH & Co. KG", personnelNumber: "0012345", timeCardNumber: "Z-998877", timezone: "Europe/Berlin" },
+  };
+}
+
+const pageCount = (pdf: Buffer) => pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length;
+
+describe("PDF time sheet", () => {
+  it("fits a full month on one page", async () => {
+    const pdf = await renderReport(sample("2026-12-01", "2026-12-31"));
+    if (process.env.PDF_SAMPLE_DIR) writeFileSync(process.env.PDF_SAMPLE_DIR + "/monat.pdf", pdf);
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(pageCount(pdf)).toBe(1);
+  });
+
+  it("starts every month of a longer period on a new page", async () => {
+    const pdf = await renderReport(sample("2026-11-10", "2027-01-20"));
+    if (process.env.PDF_SAMPLE_DIR) writeFileSync(process.env.PDF_SAMPLE_DIR + "/quartal.pdf", pdf);
+    expect(pageCount(pdf)).toBe(3);
+  });
+
+  it("names the file after the month or the period", () => {
+    expect(reportFileName({ from: "2027-02-01", to: "2027-02-28" })).toBe("arbeitszeitnachweis-2027-02.pdf");
+    expect(reportFileName({ from: "2027-02-01", to: "2027-02-27" })).toBe("arbeitszeitnachweis-2027-02-01-bis-2027-02-27.pdf");
+  });
+
+  it("explains absences, corrections and days that are not final", () => {
+    expect(remark(closed("2026-12-25"), { ...none, kind: "public_holiday", description: "Erster Weihnachtstag" })).toBe("Erster Weihnachtstag");
+    expect(remark({ ...closed("2026-12-01"), ledgerMinutes: 0 }, none)).toBe("Saldo korrigiert");
+    expect(remark({ ...closed("2026-12-01"), status: "open" }, { ...none, kind: "vacation" })).toBe("Urlaub, noch offen");
+    expect(remark(undefined, undefined)).toBe("");
+  });
+});

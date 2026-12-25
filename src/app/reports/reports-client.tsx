@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { apiFetch, errorText } from "@/lib/api-client";
+import { apiFetch, downloadFile, errorText, saveFile } from "@/lib/api-client";
+import { addMonths } from "@/domain/calendar/entries";
+import { addDays } from "@/domain/time/calendar";
 import { formatCalendarDate, formatMinutes, todayIn } from "@/lib/format";
 import { AccountAdjustments } from "./account-adjustments";
 import { buildCsv, statusLabels } from "./csv";
@@ -79,14 +81,23 @@ export function ReportsClient({ timezone }: { timezone: string }) {
 
   function exportCsv() {
     if (!data) return;
-    const url = URL.createObjectURL(new Blob([buildCsv(data)], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "zeitlotse-auswertung-" + data.from + "-bis-" + data.to + ".csv";
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
+    saveFile(new Blob([buildCsv(data)], { type: "text/csv;charset=utf-8" }), "zeitlotse-auswertung-" + data.from + "-bis-" + data.to + ".csv");
+  }
+
+  async function exportPdf() {
+    if (!data) return;
+    setBusy(true);
+    setMessage("");
+    try { await downloadFile("/api/v1/summary/pdf?from=" + data.from + "&to=" + data.to, "arbeitszeitnachweis.pdf"); }
+    catch (error) { setMessage(errorText(error)); }
+    finally { setBusy(false); }
+  }
+
+  function showMonth(offset: number) {
+    const today = todayIn(timezone);
+    const month = addMonths(today.slice(0, 7), offset);
+    setFrom(month + "-01");
+    setTo(offset ? addDays(addMonths(month, 1) + "-01", -1) : today);
   }
 
   return (
@@ -94,7 +105,7 @@ export function ReportsClient({ timezone }: { timezone: string }) {
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-9">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-5">
           <div><Link href="/" className="text-xs font-semibold text-[var(--brand-dark)] hover:underline">← Zur Übersicht</Link><p className="mt-4 text-[10px] font-extrabold tracking-[.18em] text-slate-400">ZEITLOTSE / JOURNAL</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--foreground)]">Auswertungen</h1><p className="mt-1 text-sm text-[var(--muted)]">Deine Arbeitszeit, nachvollziehbar bis auf die Minute.</p></div>
-          <div className="flex flex-wrap gap-2"><Link href="/diagnostics" className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700">Fehlerbericht</Link><button onClick={exportCsv} disabled={!data || data.days.length === 0} className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-40">CSV exportieren ↓</button></div>
+          <div className="flex flex-wrap gap-2"><Link href="/diagnostics" className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700">Fehlerbericht</Link><button onClick={exportCsv} disabled={!data || data.days.length === 0} className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-40">CSV exportieren ↓</button><button onClick={() => void exportPdf()} disabled={!data || busy} className="rounded-lg bg-[#1677d2] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0c5eae] disabled:opacity-40">PDF zum Ausdrucken ↓</button></div>
         </header>
 
         <section className="mt-6 rounded-xl border border-[var(--line)] bg-white p-4 shadow-sm sm:p-5">
@@ -102,6 +113,11 @@ export function ReportsClient({ timezone }: { timezone: string }) {
             <label className="text-xs font-semibold text-slate-600">Von<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className="mt-1.5 w-full rounded-lg border border-[var(--line)] bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50" /></label>
             <label className="text-xs font-semibold text-slate-600">Bis<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className="mt-1.5 w-full rounded-lg border border-[var(--line)] bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-50" /></label>
             <button onClick={() => void reload()} disabled={loading || !from || !to || to < from} className="rounded-lg bg-[#102b4b] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#17436f] disabled:opacity-50">{loading ? "Lädt …" : "Zeitraum anzeigen"}</button>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <button onClick={() => showMonth(0)} className="rounded-full border border-[var(--line)] px-3 py-1.5">Dieser Monat</button>
+            <button onClick={() => showMonth(-1)} className="rounded-full border border-[var(--line)] px-3 py-1.5">Letzter Monat</button>
+            <span className="font-normal text-[var(--muted)]">Arbeitgeber, Personal- und Zeitausweisnummer für das PDF stehen in den <Link href="/settings#report-details" className="underline">Einstellungen</Link>.</span>
           </div>
         </section>
 

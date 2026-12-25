@@ -32,6 +32,16 @@ export function Select({ label, options, ...select }: { label: string; options: 
   return <label className="text-sm">{label}<select {...select} className={inputClass}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>;
 }
 
+/** Extra functions that most people rarely need stay collapsed. */
+export function Disclosure({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="mt-4 rounded-2xl border border-[var(--line)] bg-white p-5">
+      <summary className="cursor-pointer font-bold">{title}</summary>
+      {children}
+    </details>
+  );
+}
+
 export const reopenedText = (dates: string[]) => dates.length
   ? " Wieder geöffnet und erneut abzuschließen: " + dates.map(formatCalendarDate).join(", ") + "."
   : "";
