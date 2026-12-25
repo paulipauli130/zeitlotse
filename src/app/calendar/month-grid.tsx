@@ -3,7 +3,7 @@ import { formatCalendarDate } from "@/lib/format";
 import { useHours } from "@/components/time-format";
 import type { CalendarEntry, Period } from "./types";
 
-const shortLabels: Record<EntryKind, string> = { vacation: "Urlaub", sickness: "Krank", public_holiday: "Feier\u00adtag", day_off: "Frei", flex_day: "Gleit\u00adtag", school: "Schule", standby: "Bereit" };
+const shortLabels: Record<EntryKind, string> = { vacation: "Urlaub", sickness: "Krank", public_holiday: "Feier\u00adtag", day_off: "Frei", flex_day: "Gleit\u00adtag", leave_paid: "Bezahlt frei", leave_unpaid: "Unbe\u00adzahlt", school: "Schule", standby: "Bereit" };
 
 export function MonthGrid({ month, today, entries, standby, period, onSelect }: { month: string; today: string; entries: Map<string, CalendarEntry>; standby: Map<string, CalendarEntry>; period: Period; onSelect: (date: string) => void }) {
   const hours = useHours();

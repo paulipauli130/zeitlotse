@@ -39,7 +39,7 @@ export async function loadSummary(userId: string, from: string, to: string): Pro
   const days = figures.flatMap((day): Day[] => {
     const row = byDate.get(day.localDate);
     if (row?.status === "closed") {
-      return [{ local_date: day.localDate, status: "closed", targetMinutes: row.target_minutes, actualMinutes: row.actual_minutes, balanceMinutes: row.balance_minutes, ledgerMinutes: row.ledger_minutes }];
+      return [{ local_date: day.localDate, status: "closed", targetMinutes: row.target_minutes, scheduledMinutes: day.scheduledMinutes, actualMinutes: row.actual_minutes, balanceMinutes: row.balance_minutes, ledgerMinutes: row.ledger_minutes }];
     }
     const recorded = day.hasWork || day.hasCredit || day.hasOpenEntry;
     // Past working days without any booking still owe their target, so they must be visible.
@@ -47,7 +47,7 @@ export async function loadSummary(userId: string, from: string, to: string): Pro
     if (!recorded && !missing) return [];
     const actualMinutes = day.workedMinutes + day.creditMinutes;
     return [{
-      local_date: day.localDate, status: recorded ? "open" : "missing", targetMinutes: day.targetMinutes, actualMinutes,
+      local_date: day.localDate, status: recorded ? "open" : "missing", targetMinutes: day.targetMinutes, scheduledMinutes: day.scheduledMinutes, actualMinutes,
       balanceMinutes: day.targetMinutes === null ? null : actualMinutes - day.targetMinutes, ledgerMinutes: row?.ledger_minutes ?? 0,
     }];
   });

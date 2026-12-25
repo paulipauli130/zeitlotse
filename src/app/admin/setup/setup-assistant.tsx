@@ -180,7 +180,7 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <Field label="Stunden pro Woche (Montag bis Freitag)" value={week} onChange={(event) => setWeek(event.target.value)} />
                   <Select label="Bundesland für Feiertage" value={state} onChange={(event) => setState(event.target.value)} options={[["", "Keine Vorgabe"], ...federalStates]} />
-                  <Field label="Arbeitgeber (steht im PDF)" maxLength={120} value={employer} onChange={(event) => setEmployer(event.target.value)} />
+                  <Field label="Arbeitgeber (optional, steht im PDF)" maxLength={120} value={employer} onChange={(event) => setEmployer(event.target.value)} />
                   <Select label="Dauern anzeigen als" value={timeFormat} onChange={(event) => setTimeFormat(event.target.value as TimeFormat)} options={[["clock", "Stunden und Minuten (7:30)"], ["decimal", "Dezimalstunden (7,50)"]]} />
                 </div>
               </>

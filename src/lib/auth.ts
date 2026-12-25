@@ -85,15 +85,19 @@ export const auth = betterAuth({
       // The first admin proves host possession with the one-time setup key.
       // SMTP can be configured later through the admin web interface.
       if (!(await getRuntimeSmtpConfig())) return;
+      const link = new URL(url);
+      link.searchParams.set("callbackURL", "/email-confirmed");
       await sendMail(user.email, renderMail({
         subject: "E-Mail-Adresse bestätigen", title: "Willkommen bei Zeitlotse",
         text: ["Bestätige deine E-Mail-Adresse, dann kannst du dich anmelden und loslegen."],
-        action: { label: "E-Mail-Adresse bestätigen", url },
+        action: { label: "E-Mail-Adresse bestätigen", url: link.href },
         note: "Wenn du dich nicht registriert hast, ignoriere diese Nachricht.",
       }));
     },
     sendOnSignUp: true,
-    autoSignInAfterVerification: true,
+    // An expired link is replaced as soon as the person signs in with the right password.
+    sendOnSignIn: true,
+    autoSignInAfterVerification: false,
   },
   plugins: [
     twoFactor({

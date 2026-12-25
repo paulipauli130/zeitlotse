@@ -24,10 +24,10 @@ async function checkPeriod(client: PoolClient, userId: string, period: Period, a
   if (period.endsOn < period.startsOn) throw new ApiError("Das Enddatum liegt vor dem Startdatum.", 400);
   if (daysBetween(period.startsOn, period.endsOn) > 366) throw new ApiError("Eine Abwesenheit darf höchstens 367 Kalendertage umfassen.", 400);
   if (period.partialCreditMinutes !== null) {
-    if (period.absenceType === "flex_day") throw new ApiError("Ein Gleittag wird nicht gutgeschrieben, eine Teilgutschrift ist deshalb nicht möglich.", 400);
+    if (period.absenceType === "flex_day" || period.absenceType === "leave_unpaid") throw new ApiError("Gleittage und unbezahlte Freistellungen werden nicht gutgeschrieben, eine Teilgutschrift ist deshalb nicht möglich.", 400);
     if (period.startsOn !== period.endsOn) throw new ApiError("Eine Teilgutschrift ist nur für einen einzelnen Abwesenheitstag zulässig.", 400);
     const [day] = await calculateDays(client, userId, period.startsOn, period.startsOn);
-    if (period.partialCreditMinutes > (day.targetMinutes ?? 0)) throw new ApiError("Die Teilgutschrift darf die tägliche Sollzeit nicht überschreiten.", 400);
+    if (period.partialCreditMinutes > (day.scheduledMinutes ?? 0)) throw new ApiError("Die Teilgutschrift darf die tägliche Sollzeit nicht überschreiten.", 400);
   }
   await assertDaysOpen(client, userId, period.startsOn, period.endsOn, "Der Zeitraum enthält mindestens einen bereits abgeschlossenen Arbeitstag.");
   await assertNoDayConflict(client, userId, period.startsOn, period.endsOn, "Der Zeitraum überschneidet sich mit einer anderen Abwesenheit oder Berufsschule.", { absenceId });

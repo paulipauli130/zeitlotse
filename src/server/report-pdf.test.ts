@@ -7,7 +7,7 @@ import type { DayDetail } from "./report-details";
 import { remark, renderReport, reportFileName } from "./report-pdf";
 
 const none: DayDetail = { intervals: [], breakMinutes: 0, kind: null, description: null, standbyMinutes: 0 };
-const closed = (date: string, actual = 495): Day => ({ local_date: date, status: "closed", targetMinutes: 480, actualMinutes: actual, balanceMinutes: actual - 480, ledgerMinutes: actual - 480 });
+const closed = (date: string, actual = 495): Day => ({ local_date: date, status: "closed", targetMinutes: 480, scheduledMinutes: 480, actualMinutes: actual, balanceMinutes: actual - 480, ledgerMinutes: actual - 480 });
 
 function sample(from: string, to: string) {
   const details = new Map<string, DayDetail>();

@@ -254,6 +254,8 @@ button:disabled { cursor: not-allowed; }
 .zeit-kind-public_holiday { --kind: #9166dd; }
 .zeit-kind-day_off { --kind: #1199b5; }
 .zeit-kind-flex_day { --kind: #d08a1d; }
+.zeit-kind-leave_paid { --kind: #6f9a1f; }
+.zeit-kind-leave_unpaid { --kind: #7b8794; }
 .zeit-kind-school { --kind: #3486dc; }
 .zeit-kind-standby { --kind: #c24a98; }
 .zeit-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }

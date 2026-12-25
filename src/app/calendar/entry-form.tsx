@@ -14,6 +14,8 @@ const explanations: Record<EntryKind, string> = {
   public_holiday: "Sollzeit wird gutgeschrieben",
   day_off: "Bezahlt frei, z. B. Sonderurlaub",
   flex_day: "Baut Überstunden ab",
+  leave_paid: "Sollzeit wird gutgeschrieben",
+  leave_unpaid: "Sollzeit entfällt, Gleitzeitkonto bleibt gleich",
   school: "Stunden selbst festlegen",
   standby: "Eigene Stunden, auch zusätzlich zum Arbeitstag",
 };

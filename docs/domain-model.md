@@ -35,7 +35,7 @@ Protokolliert relevante Änderungen mit Akteur, Aktion, Objekt, Zeitpunkt und Ä
 3. Offene Intervalle werden für die Live-Anzeige bis jetzt berechnet, gehören aber nicht zum abgeschlossenen Konto.
 4. Beim Tagesabschluss werden Sollzeit, Istzeit, Differenz und Gutschriften atomar festgeschrieben.
 5. Tagesdifferenz in Minuten = anrechenbare Istzeit minus Sollzeit.
-6. Urlaub, Krankheit, Feiertage und bezahlte freie Tage (`day_off`) schreiben die für den Tag gültige Sollzeit gut, sofern keine abweichende Regel definiert ist. Ein Gleittag (`flex_day`) schreibt nichts gut und belastet das Gleitzeitkonto mit der Sollzeit; eine Teilgutschrift ist dafür nicht möglich.
+6. Urlaub, Krankheit, Feiertage und bezahlte freie Tage (`day_off`) und bezahlte Freistellungen (`leave_paid`) schreiben die für den Tag gültige Sollzeit gut, sofern keine abweichende Regel definiert ist. Ein Gleittag (`flex_day`) schreibt nichts gut und belastet das Gleitzeitkonto mit der Sollzeit; eine Teilgutschrift ist dafür nicht möglich. Bei unbezahlter Freistellung (`leave_unpaid`) gibt es ebenfalls keine Gutschrift, die Sollzeit sinkt aber auf die tatsächlich geleistete Arbeit, höchstens auf den Wert des Arbeitszeitmodells. Der Tag belastet das Gleitzeitkonto deshalb nie.
 7. Berufsschule schreibt standardmäßig 480 Minuten gut, unabhängig von Zusatzunterricht; Ausfall schreibt 0 Minuten gut.
 8. Jede Gutschrift erhält einen eindeutigen fachlichen Schlüssel, damit Wiederholungen keine Doppelbuchung erzeugen.
 9. Intervalle über Mitternacht werden anhand lokaler Kalendertage fachlich korrekt zugeordnet.

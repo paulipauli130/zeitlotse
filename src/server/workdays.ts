@@ -6,7 +6,9 @@ type Queryable = Pool | PoolClient;
 export type DayFigures = {
   localDate: string;
   scheduleId: string | null;
-  /** Null when no work schedule is valid on that day. */
+  /** Hours of the work schedule; null when none is valid on that day. */
+  scheduledMinutes: number | null;
+  /** The schedule's hours, except on unpaid leave: then only what was worked counts, so nothing is owed. */
   targetMinutes: number | null;
   workedMinutes: number;
   creditMinutes: number;
@@ -19,7 +21,7 @@ export type DayFigures = {
  * The one place that calculates a day: target, work minus breaks, and credits. Work is cut at local
  * midnight, and overlapping breaks count once because they are merged before being subtracted.
  * A flex day earns no credit, so its target is taken from the flextime account. Standby adds only the
- * credited part of its hours and may coincide with work or an absence.
+ * credited part of its hours and may coincide with work or an absence. Unpaid leave lowers the target.
  */
 export async function calculateDays(db: Queryable, userId: string, from: string, to: string): Promise<DayFigures[]> {
   const result = await db.query(
@@ -41,7 +43,8 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
      )
      SELECT day.local_date, s.id AS schedule_id, s.target_minutes,
        COALESCE((SELECT sum(EXTRACT(EPOCH FROM upper(part) - lower(part)) / 60) FROM unnest(w.intervals) AS part), 0)::int AS worked_minutes,
-       COALESCE(school.credit_minutes, CASE WHEN absence.absence_type <> 'flex_day' THEN COALESCE(absence.partial_credit_minutes, s.target_minutes, 0) END, 0)::int + COALESCE(standby.credit_minutes, 0) AS credit_minutes,
+       COALESCE(school.credit_minutes, CASE WHEN absence.absence_type NOT IN ('flex_day', 'leave_unpaid') THEN COALESCE(absence.partial_credit_minutes, s.target_minutes, 0) END, 0)::int + COALESCE(standby.credit_minutes, 0) AS credit_minutes,
+       (school.id IS NULL AND absence.absence_type IS NOT DISTINCT FROM 'leave_unpaid') AS unpaid,
        COALESCE(w.has_work, false) AS has_work, COALESCE(w.has_open, false) AS has_open,
        (school.id IS NOT NULL OR absence.id IS NOT NULL OR standby.credit_minutes > 0) AS has_credit
      FROM days day
@@ -68,7 +71,8 @@ export async function calculateDays(db: Queryable, userId: string, from: string,
   return result.rows.map((row) => ({
     localDate: row.local_date,
     scheduleId: row.schedule_id,
-    targetMinutes: row.target_minutes,
+    scheduledMinutes: row.target_minutes,
+    targetMinutes: row.unpaid && row.target_minutes !== null ? Math.min(row.target_minutes, row.worked_minutes) : row.target_minutes,
     workedMinutes: row.worked_minutes,
     creditMinutes: row.credit_minutes,
     hasWork: row.has_work,

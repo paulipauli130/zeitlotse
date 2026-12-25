@@ -114,7 +114,7 @@ export function buildReport({ summary, details, person }: ReportData): TDocument
   const created = longDate(todayIn(person.timezone));
   const provisional = summary.days.filter((day) => day.status !== "closed").length;
   const counts = entryKinds.flatMap((kind) => {
-    const count = summary.days.filter((day) => details.get(day.local_date)?.kind === kind && countsAsWorkday(kind, day.local_date, day.targetMinutes)).length;
+    const count = summary.days.filter((day) => details.get(day.local_date)?.kind === kind && countsAsWorkday(kind, day.local_date, kind === "leave_unpaid" ? day.scheduledMinutes : day.targetMinutes)).length;
     return count ? [kindLabels[kind] + ": " + count] : [];
   });
   const standby = [...details.values()].filter((detail) => detail.standbyMinutes);

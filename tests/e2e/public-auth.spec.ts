@@ -7,6 +7,15 @@ test("login page renders password and passkey authentication", async ({ page }) 
   await expect(page.getByLabel("Passwort", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Mit Passkey anmelden" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Passwort vergessen?" })).toHaveAttribute("href", "/reset-password");
+  await expect(page.getByRole("link", { name: "Registrieren" })).toHaveAttribute("href", "/register");
+});
+
+test("the link in the confirmation mail ends on a plain message", async ({ page }) => {
+  await page.goto("/email-confirmed");
+  await expect(page.getByRole("heading", { name: "E-Mail-Adresse bestätigt" })).toBeVisible();
+  await expect(page.getByText("Du kannst dich jetzt bei Zeitlotse anmelden und diese Seite schließen.")).toBeVisible();
+  await page.goto("/email-confirmed?error=TOKEN_EXPIRED");
+  await expect(page.getByRole("heading", { name: "Link nicht mehr gültig" })).toBeVisible();
 });
 
 test("password reset page asks for an email address without disclosing account existence", async ({ page }) => {

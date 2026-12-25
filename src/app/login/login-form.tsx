@@ -31,7 +31,10 @@ export function LoginForm() {
     setBusy(true); setMessage("");
     const result = await authClient.signIn.email({ email, password });
     setBusy(false);
-    if (result.error) { setMessage(result.error.message || "Anmeldung fehlgeschlagen."); return; }
+    if (result.error) {
+      setMessage(result.error.code === "EMAIL_NOT_VERIFIED" ? "Bitte bestätige zuerst deine E-Mail-Adresse. Wir haben dir einen neuen Link geschickt." : result.error.message || "Anmeldung fehlgeschlagen.");
+      return;
+    }
     const data = result.data as typeof result.data & { twoFactorRedirect?: boolean; twoFactorMethods?: TwoFactorMethod[] };
     if (data?.twoFactorRedirect) {
       const available = data.twoFactorMethods || ["totp", "otp"];
@@ -85,7 +88,10 @@ export function LoginForm() {
           </form>
           <div className="my-5 flex items-center gap-3 text-xs text-[var(--muted)]"><span className="h-px flex-1 bg-[var(--line)]"/><span>oder</span><span className="h-px flex-1 bg-[var(--line)]"/></div>
           <button onClick={passkeySignIn} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 font-semibold transition hover:bg-slate-50">Mit Passkey anmelden</button>
-          <p className="mt-4 text-center text-xs"><a href="/reset-password" className="font-semibold text-[var(--brand-dark)] hover:underline">Passwort vergessen?</a></p><p className="mt-5 text-center text-xs text-[var(--muted)]">Noch kein Konto? <a href="/register" className="font-semibold text-[var(--brand-dark)] hover:underline">Registrieren</a></p><p className="mt-2 text-center text-xs text-[var(--muted)]">Erste Servereinrichtung? <a href="/setup" className="font-semibold text-[var(--brand-dark)] hover:underline">Installationscode verwenden</a></p>
+          <p className="mt-4 text-center text-xs"><a href="/reset-password" className="font-semibold text-[var(--brand-dark)] hover:underline">Passwort vergessen?</a></p>
+          <p className="mt-6 border-t border-[var(--line)] pt-5 text-center text-sm">Noch kein Konto?</p>
+          <a href="/register" className="mt-2 block w-full rounded-xl border-2 border-[var(--brand)] px-4 py-3 text-center font-semibold text-[var(--brand-dark)] transition hover:bg-[var(--accent-soft)]">Registrieren</a>
+          <p className="mt-2 text-center text-xs text-[var(--muted)]">Erste Servereinrichtung? <a href="/setup" className="font-semibold text-[var(--brand-dark)] hover:underline">Installationscode verwenden</a></p>
         </> : <form onSubmit={verify} className="mt-6 space-y-4">
           <p role="status" className="text-sm text-[var(--muted)]">{method === "otp" && codeSent ? "Wir haben dir einen Code per E-Mail geschickt. Er ist nur kurz gültig." : "Bestätige deine Anmeldung mit einem Einmalcode."}</p>
           <label className="block text-sm font-medium">Verfahren<select value={method} onChange={(e) => setMethod(e.target.value as TwoFactorMethod)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3">{methods.includes("totp") && <option value="totp">Authenticator-App</option>}{methods.includes("otp") && <option value="otp">E-Mail-Code</option>}</select></label>

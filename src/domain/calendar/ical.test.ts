@@ -45,6 +45,6 @@ describe("iCal import", () => {
   });
 
   it("suggests a kind from the title", () => {
-    expect(["Rufbereitschaft KW 3", "Sommerurlaub", "Sonderurlaub Umzug", "Karfreitag", "Berufsschule", "Zahnarzt"].map(guessKind)).toEqual(["standby", "vacation", "day_off", "public_holiday", "school", null]);
+    expect(["Rufbereitschaft KW 3", "Sommerurlaub", "Sonderurlaub Umzug", "Karfreitag", "Berufsschule", "Unbezahlter Urlaub", "Freistellung Prüfung", "Zahnarzt"].map(guessKind)).toEqual(["standby", "vacation", "day_off", "public_holiday", "school", "leave_unpaid", "leave_paid", null]);
   });
 });

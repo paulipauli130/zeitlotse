@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { auth } from "@/lib/auth";
 import { authRequest, configureSmtp, createUser, mails, PASSWORD, pool, signIn } from "./helpers";
 
 function base32Decode(value: string): Buffer {
@@ -99,6 +100,28 @@ describe("registration and password reset", () => {
     const body = { email: "neu@example.test", password: PASSWORD };
     expect((await authRequest("/sign-up/email", { ...body, name: "x".repeat(20_000) })).status).toBe(400);
     expect((await authRequest("/sign-up/email", { ...body, name: "Neue Person" })).status).toBe(200);
+    await pool.query("UPDATE app_settings SET value = 'false' WHERE key = 'registration_enabled'");
+  });
+
+  it("confirms an address without signing in and replaces a lost link", async () => {
+    await pool.query("UPDATE app_settings SET value = 'true' WHERE key = 'registration_enabled'");
+    const email = "bestaetigung@example.test";
+    const open = async (link: string) => {
+      const response = await auth.handler(new Request(link));
+      return { target: response.headers.get("location"), cookies: response.headers.getSetCookie().filter((cookie) => cookie.includes("session_token")) };
+    };
+    const linkIn = (text: string) => /https?:\/\/\S+verify-email\S+/.exec(text)![0];
+    mails.length = 0;
+    expect((await authRequest("/sign-up/email", { email, password: PASSWORD, name: "Neue Person" })).status).toBe(200);
+    await flush();
+    expect((await signIn(email)).status).toBe(403);
+    await flush();
+    expect(mails.map((mail) => mail.to)).toEqual([email, email]);
+
+    const link = linkIn(mails[1].text);
+    expect((await open(link.replace(/token=[^&]+/, "token=ungueltig"))).target).toMatch(/^\/email-confirmed\?error=/);
+    expect(await open(link)).toEqual({ target: "/email-confirmed", cookies: [] });
+    expect((await signIn(email)).status).toBe(200);
     await pool.query("UPDATE app_settings SET value = 'false' WHERE key = 'registration_enabled'");
   });
 

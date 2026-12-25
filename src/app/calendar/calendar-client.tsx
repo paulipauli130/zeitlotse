@@ -107,7 +107,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
     if (editing) {
       if (school) await apiFetch("/api/v1/school-days", { method: "PATCH", body: { id: editing.id, localDate: period.startsOn, status: values.status, creditMinutes } });
       else if (duty) await apiFetch("/api/v1/standby-days", { method: "PATCH", body: { id: editing.id, localDate: period.startsOn, durationMinutes, creditMinutes, description } });
-      else await apiFetch("/api/v1/absences", { method: "PATCH", body: { id: editing.id, absenceType: values.kind, ...period, description, ...(values.kind === "flex_day" || period.startsOn !== period.endsOn ? { partialCreditMinutes: null } : {}) } });
+      else await apiFetch("/api/v1/absences", { method: "PATCH", body: { id: editing.id, absenceType: values.kind, ...period, description, ...(values.kind === "flex_day" || values.kind === "leave_unpaid" || period.startsOn !== period.endsOn ? { partialCreditMinutes: null } : {}) } });
       reset(period.startsOn);
       await load();
       return "Eintrag geändert.";

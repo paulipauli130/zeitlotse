@@ -62,6 +62,24 @@ describe("calendar", () => {
     expect(partial.status).toBe(400);
   });
 
+  it("credits paid leave and drops the target on unpaid leave", async () => {
+    await add("leave_paid", day(-4));
+    await add("leave_unpaid", day(-3), day(-1));
+    await work(at(day(-2), "08:00"), at(day(-2), "12:00"));
+    await work(at(day(-1), "08:00"), at(day(-1), "17:00"));
+    const figures = async (offset: number) => (await call(close, user, "POST", { localDate: day(offset) })).body;
+    expect(await figures(-4)).toMatchObject({ targetMinutes: 480, actualMinutes: 480, balanceMinutes: 0 });
+    expect(await figures(-3)).toMatchObject({ targetMinutes: 0, actualMinutes: 0, balanceMinutes: 0 });
+    expect(await figures(-2)).toMatchObject({ targetMinutes: 240, actualMinutes: 240, balanceMinutes: 0 });
+    expect(await figures(-1)).toMatchObject({ targetMinutes: 480, actualMinutes: 540, balanceMinutes: 60 });
+    // The calendar and the PDF still count these days as working days.
+    expect((await list(day(-3), day(-3))).days[0].targetMinutes).toBe(480);
+    const report = (await call(summary.GET, user, "GET", undefined, `?from=${day(-3)}&to=${day(-3)}`)).body;
+    expect(report.days[0]).toMatchObject({ targetMinutes: 0, scheduledMinutes: 480 });
+    const partial = await call(absences.POST, user, "POST", { absenceType: "leave_unpaid", startsOn: day(1), endsOn: day(1), partialCreditMinutes: 60, idempotencyKey: randomUUID() });
+    expect(partial.status).toBe(400);
+  });
+
   it("keeps the entries of other accounts apart", async () => {
     await add("vacation", day(1));
     const owner = user;

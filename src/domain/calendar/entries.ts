@@ -1,13 +1,13 @@
 import { addDays } from "@/domain/time/calendar";
 
-export const absenceKinds = ["vacation", "sickness", "public_holiday", "day_off", "flex_day"] as const;
+export const absenceKinds = ["vacation", "sickness", "public_holiday", "day_off", "flex_day", "leave_paid", "leave_unpaid"] as const;
 export type AbsenceKind = (typeof absenceKinds)[number];
 /** Standby may coincide with any other entry; all other kinds exclude each other. */
 export const entryKinds = [...absenceKinds, "school", "standby"] as const;
 export type EntryKind = (typeof entryKinds)[number];
 
 export const kindLabels: Record<EntryKind, string> = {
-  vacation: "Urlaub", sickness: "Krankheit", public_holiday: "Feiertag", day_off: "Freier Tag", flex_day: "Gleittag", school: "Berufsschule", standby: "Bereitschaft",
+  vacation: "Urlaub", sickness: "Krankheit", public_holiday: "Feiertag", day_off: "Freier Tag", flex_day: "Gleittag", leave_paid: "Freistellung bezahlt", leave_unpaid: "Freistellung unbezahlt", school: "Berufsschule", standby: "Bereitschaft",
 };
 
 /** Monday is 1 and Sunday is 7, as in the work schedules. */

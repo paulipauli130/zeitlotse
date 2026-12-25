@@ -12,7 +12,7 @@ import { apiFetch, errorText } from "@/lib/api-client";
 import { formatCalendarDate, formatHours, formatPlainHours, parseDuration, parseHours, todayIn, type TimeFormat } from "@/lib/format";
 import type { OnboardingAccount } from "@/server/account";
 
-const steps = ["Arbeitszeit", "Feiertage", "Berufsschule", "Startwerte", "Prüfen"] as const;
+const steps = ["Arbeitszeit", "Feiertage", "Ausbildung", "Startwerte", "Prüfen"] as const;
 const dayKeys = ["mondayMinutes", "tuesdayMinutes", "wednesdayMinutes", "thursdayMinutes", "fridayMinutes", "saturdayMinutes", "sundayMinutes"] as const;
 type Result = { schedule: boolean; holidays: number; holidaysFailed: boolean; schoolDays: number; balanceMinutes: number };
 
@@ -50,7 +50,9 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   const [perDay, setPerDay] = useState<string[] | null>(null);
   const [state, setState] = useState(account.federalState ?? "");
   const [holidays, setHolidays] = useState(true);
-  const [school, setSchool] = useState(false);
+  const [apprentice, setApprentice] = useState(account.hasTemplates);
+  const [weekly, setWeekly] = useState(false);
+  const school = apprentice && weekly;
   const [schoolDays, setSchoolDays] = useState<number[]>([]);
   const [schoolHours, setSchoolHours] = useState("8:00");
   const [schoolEnd, setSchoolEnd] = useState(schoolYearEnd(today));
@@ -131,7 +133,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   const summary: SummaryRow[] = ([
     ["Arbeitszeit", account.hasSchedule ? "Bereits angelegt, bleibt unverändert" : hours(total) + " h pro Woche ab " + formatCalendarDate(startsOn || today) + ": " + minutes.flatMap((value, index) => value ? [weekdays[index].slice(0, 2) + " " + hours(value)] : []).join(", "), 1],
     ["Feiertage", holidays ? "Gesetzliche Feiertage für " + stateName : "Werden nicht eingetragen", 2],
-    ["Berufsschule", school ? [...schoolDays].sort().map((day) => weekdays[day - 1]).join(", ") + " mit je " + hours(creditMinutes ?? 0) + " h bis " + (schoolEnd && formatCalendarDate(schoolEnd)) : "Keine", 3],
+    ["Ausbildung", school ? "Berufsschule " + [...schoolDays].sort().map((day) => weekdays[day - 1]).join(", ") + " mit je " + hours(creditMinutes ?? 0) + " h bis " + (schoolEnd && formatCalendarDate(schoolEnd)) : apprentice ? "Ja, ohne feste Schultage" : "Nein", 3],
     ["Gleitzeitkonto", account.hasLedger ? "Bereits in Benutzung, bleibt unverändert" : "Start mit " + hours((balanceMinutes ?? 0) * (minus ? -1 : 1)) + " h", 4],
     ["Stundenanzeige", timeFormat === "decimal" ? "Dezimalstunden, zum Beispiel 7,50 h" : "Stunden und Minuten, zum Beispiel 7:30 h", 4],
     ["Angaben für das PDF", Object.values(details).map((text) => text.trim()).filter(Boolean).join(" · ") || "Keine", 4],
@@ -165,7 +167,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
           <form onSubmit={next} onChange={() => setError("")} noValidate>
             {step === 0 && (
               <>
-                <Hint>In wenigen Schritten ist Zeitlotse startklar: Arbeitszeit, Feiertage, Berufsschule und dein bisheriges Gleitzeitkonto.</Hint>
+                <Hint>In wenigen Schritten ist Zeitlotse startklar: Arbeitszeit, Feiertage und dein bisheriges Gleitzeitkonto.</Hint>
                 <Hint>Gespeichert wird erst am Ende. Alles lässt sich später in den Einstellungen und im Kalender ändern.</Hint>
                 {deviceZone && deviceZone !== timezone && !account.hasWorkdays && (
                   <div className="mt-4 rounded-xl border border-[var(--line)] p-3 text-sm">
@@ -213,11 +215,21 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
 
             {step === 3 && (
               <>
-                <Hint>Gehst du an festen Wochentagen zur Berufsschule?</Hint>
+                <Hint>Bist du Azubi?</Hint>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  <Choice name="school" checked={!school} onChange={() => setSchool(false)} title="Nein">Oder Blockunterricht: den trägst du im Kalender ein</Choice>
-                  <Choice name="school" checked={school} onChange={() => setSchool(true)} title="Ja, jede Woche">Die Schultage werden eingetragen</Choice>
+                  <Choice name="apprentice" checked={!apprentice} onChange={() => setApprentice(false)} title="Nein">Weiter ohne Berufsschule</Choice>
+                  <Choice name="apprentice" checked={apprentice} onChange={() => setApprentice(true)} title="Ja">Ich mache eine Ausbildung</Choice>
                 </div>
+                {apprentice && (
+                  <>
+                    <h2 className="mt-5 font-bold">Berufsschule</h2>
+                    <Hint>Gehst du an festen Wochentagen zur Berufsschule?</Hint>
+                    <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                      <Choice name="school" checked={!weekly} onChange={() => setWeekly(false)} title="Nein">Oder Blockunterricht: den trägst du im Kalender ein</Choice>
+                      <Choice name="school" checked={weekly} onChange={() => setWeekly(true)} title="Ja, jede Woche">Die Schultage werden eingetragen</Choice>
+                    </div>
+                  </>
+                )}
                 {school && (
                   <>
                     <DayPicker legend="Schultage" value={schoolDays} onChange={setSchoolDays} />
@@ -228,7 +240,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
                     <Hint>Feiertage werden ausgelassen, sofern du sie eintragen lässt. Schulferien kennt Zeitlotse nicht, diese Tage löschst du im Kalender.</Hint>
                   </>
                 )}
-                {account.hasTemplates && <Hint>Du hast bereits Schultage als Vorlage. Wähle hier nur zusätzliche Wochentage.</Hint>}
+                {apprentice && account.hasTemplates && <Hint>Du hast bereits Schultage als Vorlage. Wähle hier nur zusätzliche Wochentage.</Hint>}
               </>
             )}
 
@@ -248,9 +260,9 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
                 <div className="mt-2 grid"><Select label="Dauern anzeigen als" value={timeFormat} onChange={(event) => setTimeFormat(event.target.value as TimeFormat)} options={[["clock", "Stunden und Minuten (7:30)"], ["decimal", "Dezimalstunden (7,50)"]]} /></div>
                 <h2 className="mt-5 font-bold">Angaben für den Arbeitszeitnachweis (PDF)</h2>
                 <div className="mt-2 grid gap-3">
-                  <Field label="Arbeitgeber" maxLength={120} value={details.employer} onChange={(event) => setDetails({ ...details, employer: event.target.value })} />
-                  <Field label="Personalnummer" maxLength={40} value={details.personnelNumber} onChange={(event) => setDetails({ ...details, personnelNumber: event.target.value })} />
-                  <Field label="Zeitausweisnummer" maxLength={40} value={details.timeCardNumber} onChange={(event) => setDetails({ ...details, timeCardNumber: event.target.value })} />
+                  <Field label="Arbeitgeber (optional)" maxLength={120} value={details.employer} onChange={(event) => setDetails({ ...details, employer: event.target.value })} />
+                  <Field label="Personalnummer (optional)" maxLength={40} value={details.personnelNumber} onChange={(event) => setDetails({ ...details, personnelNumber: event.target.value })} />
+                  <Field label="Zeitausweisnummer (optional)" maxLength={40} value={details.timeCardNumber} onChange={(event) => setDetails({ ...details, timeCardNumber: event.target.value })} />
                 </div>
               </>
             )}

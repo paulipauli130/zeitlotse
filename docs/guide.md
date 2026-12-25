@@ -29,7 +29,7 @@ Nach der Anmeldung öffnet sich die **Übersicht**. Die Hauptnavigation enthält
 | Bereich | Zweck |
 |---|---|
 | Übersicht | Aktueller Arbeitstag, Stempeluhr, Live-Zeit, Gleitzeitsaldo und letzte Buchungen |
-| Kalender | Urlaub, Krankheit, Feiertage, freie Tage, Gleittage, Berufsschule und Bereitschaft eintragen, iCal-Termine übernehmen |
+| Kalender | Urlaub, Krankheit, Feiertage, freie Tage, Gleittage, Freistellungen, Berufsschule und Bereitschaft eintragen, iCal-Termine übernehmen |
 | Auswertungen | Tagesjournal, Zeitraumsauswertung, PDF- und CSV-Export, Tagesabschluss und Gleitzeitkorrekturen |
 | Einstellungen | Zeitzone, Arbeitszeitmodelle, manuelle Buchungen, Angaben für den Arbeitszeitnachweis, Darstellung und Datenexport |
 | Sicherheit | Passkeys, Authenticator-App (TOTP), E-Mail-Einmalcodes und Recovery-Codes |
@@ -70,11 +70,15 @@ Nach der ersten Anmeldung führt dich ein Assistent durch die wichtigsten Angabe
 |---|---|
 | Arbeitszeit | Wochenstunden und Arbeitstage, auf Wunsch mit eigenen Stunden je Tag |
 | Feiertage | Gesetzliche Feiertage deines Bundeslands für dieses und das nächste Jahr |
-| Berufsschule | Feste Schultage pro Woche bis zum Ende des Schuljahrs |
+| Ausbildung | Nur für Azubis: feste Berufsschultage pro Woche bis zum Ende des Schuljahrs |
 | Startwerte | Bisheriger Gleitzeitsaldo, Stundenanzeige und Angaben für den Arbeitszeitnachweis |
 | Prüfen | Übersicht; erst hier wird alles zusammen gespeichert |
 
 Mit **Später einrichten** überspringst du den Assistenten. Du findest ihn jederzeit oben in den **Einstellungen**. Bis dahin gilt für neue Konten ein Standardmodell von Montag bis Freitag mit den Wochenstunden aus der Administration (ab Werk 40), das der Assistent ersetzt. Ein eigenes Arbeitszeitmodell und ein bereits benutztes Gleitzeitkonto ändert er nicht. Feiertage und Schultage werden ab dem Tag eingetragen, ab dem deine Arbeitszeit gilt. Schulferien kennt Zeitlotse nicht; diese Tage löschst du im Kalender. Ist der Feiertagsdienst nicht erreichbar, wird alles andere trotzdem gespeichert.
+
+### Weiteres Konto registrieren
+
+Tippe auf der Anmeldeseite auf **Registrieren**. Danach bekommst du eine E-Mail mit einem Bestätigungslink. Der Link meldet dich nicht an, sondern bestätigt nur deine Adresse. Die Seite kannst du danach schließen und dich in Zeitlotse anmelden. Ist der Link abgelaufen, melde dich mit E-Mail-Adresse und Passwort an; dann kommt automatisch ein neuer.
 
 ### Anmelden und Passwort zurücksetzen
 
@@ -161,6 +165,8 @@ Unter **Kalender** trägst du alles ein, was kein normaler Arbeitstag ist:
 | Urlaub, Krankheit, Feiertag | Die Sollzeit des Tages wird gutgeschrieben |
 | Freier Tag | Bezahlt frei, zum Beispiel Sonderurlaub: Die Sollzeit wird gutgeschrieben |
 | Gleittag | Keine Gutschrift: Die Sollzeit wird vom Gleitzeitkonto abgezogen |
+| Freistellung bezahlt | Die Sollzeit des Tages wird gutgeschrieben |
+| Freistellung unbezahlt | Die Sollzeit entfällt, das Gleitzeitkonto bleibt gleich. Arbeitest du an dem Tag trotzdem, zählt nur Arbeit über die normale Sollzeit hinaus als Plus |
 | Berufsschule | Die eingetragenen Stunden werden gutgeschrieben |
 | Bereitschaft | Nur der Teil, den du als Arbeitszeit anrechnest; kann zusätzlich zu Arbeitstag, Urlaub oder Schule bestehen |
 

@@ -117,7 +117,7 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Stunden pro Woche (Montag bis Freitag)" value={week} onChange={(e) => setWeek(e.target.value)} />
             <Select label="Bundesland für Feiertage" value={settings.defaultFederalState} onChange={(e) => update("defaultFederalState", e.target.value)} options={[["", "Keine Vorgabe"], ...federalStates]} />
-            <Field label="Arbeitgeber (steht im PDF)" maxLength={120} value={settings.defaultEmployer} onChange={(e) => update("defaultEmployer", e.target.value)} />
+            <Field label="Arbeitgeber (optional, steht im PDF)" maxLength={120} value={settings.defaultEmployer} onChange={(e) => update("defaultEmployer", e.target.value)} />
             <Select label="Dauern anzeigen als" value={settings.defaultTimeFormat} onChange={(e) => update("defaultTimeFormat", e.target.value as TimeFormat)} options={[["clock", "Stunden und Minuten (7:30)"], ["decimal", "Dezimalstunden (7,50)"]]} />
           </div>
         </section>

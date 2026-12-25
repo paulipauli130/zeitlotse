@@ -4,6 +4,8 @@ export type Day = {
   status: "open" | "closed" | "missing";
   /** Null when no work schedule is valid on that day. */
   targetMinutes: number | null;
+  /** Hours of the work schedule; differs from the target only on unpaid leave. */
+  scheduledMinutes: number | null;
   actualMinutes: number;
   balanceMinutes: number | null;
   ledgerMinutes: number;

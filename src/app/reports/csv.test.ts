@@ -7,8 +7,8 @@ it("exports the corrected balance so that the column adds up", () => {
     from: "2026-12-01", to: "2026-12-02", today: "2026-12-02", lifetimeBalanceMinutes: 45,
     totals: { targetMinutes: 960, actualMinutes: 1080, balanceMinutes: 30 },
     days: [
-      { local_date: "2026-12-01", status: "closed", targetMinutes: 480, actualMinutes: 600, balanceMinutes: 120, ledgerMinutes: 30 },
-      { local_date: "2026-12-02", status: "open", targetMinutes: null, actualMinutes: 480, balanceMinutes: null, ledgerMinutes: 0 },
+      { local_date: "2026-12-01", status: "closed", targetMinutes: 480, scheduledMinutes: 480, actualMinutes: 600, balanceMinutes: 120, ledgerMinutes: 30 },
+      { local_date: "2026-12-02", status: "open", targetMinutes: null, scheduledMinutes: null, actualMinutes: 480, balanceMinutes: null, ledgerMinutes: 0 },
     ],
   };
   const csv = buildCsv(data);

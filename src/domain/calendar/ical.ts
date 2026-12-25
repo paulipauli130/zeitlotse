@@ -23,6 +23,8 @@ const hints: Array<[EntryKind, RegExp]> = [
   ["school", /berufsschule|berufskolleg|blockunterricht|schultag|\bbs\b/i],
   ["public_holiday", /feiertag|neujahr|karfreitag|ostermontag|pfingstmontag|himmelfahrt|fronleichnam|tag der arbeit|tag der deutschen einheit|weihnachtstag|allerheiligen|reformationstag|heilige drei/i],
   ["flex_day", /gleittag|gleitzeit|überstunden|zeitausgleich/i],
+  ["leave_unpaid", /unbezahlt/i],
+  ["leave_paid", /freistellung|freigestellt/i],
   ["sickness", /krank|arbeitsunfähig/i],
   ["vacation", /urlaub|vacation/i],
   ["day_off", /\bfrei\b|freier tag|sonderurlaub/i],
