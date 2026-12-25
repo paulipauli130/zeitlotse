@@ -34,7 +34,7 @@ Nach der Anmeldung öffnet sich die **Übersicht**. Die Hauptnavigation enthält
 | Einstellungen | Zeitzone, Arbeitszeitmodelle, manuelle Buchungen, Angaben für den Arbeitszeitnachweis, Darstellung und Datenexport |
 | Sicherheit | Passkeys, Authenticator-App (TOTP), E-Mail-Einmalcodes und Recovery-Codes |
 
-Die Oberfläche ist responsiv gestaltet. Auf schmalen Bildschirmen wird die Navigation als mobile Navigation dargestellt.
+Die Oberfläche ist responsiv gestaltet. Die Navigation ist auf jeder Seite sichtbar: am Computer als Seitenleiste, am Handy als Leiste am unteren Rand. Dort stehen Sicherheit, Fehlerbericht und Administration unter **Mehr**, **Abmelden** oben rechts.
 
 ## Erstes Konto und Anmeldung
 

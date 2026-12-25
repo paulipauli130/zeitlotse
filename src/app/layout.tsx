@@ -21,6 +21,8 @@ export const viewport: Viewport = {
   themeColor: "#071a33",
   width: "device-width",
   initialScale: 1,
+  // The installed app draws below the status bar; globals.css keeps the content clear of it.
+  viewportFit: "cover",
 };
 
 const themeInitScript = `try {

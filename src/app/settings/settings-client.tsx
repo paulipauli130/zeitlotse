@@ -32,9 +32,7 @@ export function SettingsClient({ timezone }: { timezone: string }) {
   const props = { timezone, busy, run };
 
   return (
-    <main className="zeit-app zeit-settings-page mx-auto min-h-screen max-w-4xl px-4 py-8 sm:px-8">
-      <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Dashboard</Link>
-      <p className="mt-8 text-sm font-semibold text-[var(--brand)]">VERWALTUNG</p>
+    <main className="zeit-settings-page mx-auto max-w-4xl">
       <h1 className="mt-2 text-3xl font-bold">Einstellungen</h1>
       <p className="mt-2 text-sm"><Link href="/welcome" className="text-[var(--brand)] underline">Einrichtungsassistent öffnen</Link></p>
       <ThemeSettings />

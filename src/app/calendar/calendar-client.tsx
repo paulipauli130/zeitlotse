@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useHours } from "@/components/time-format";
 import type { Run } from "@/app/settings/types";
 import { deleteLink, Disclosure, editLink, Hint, listClass, reopenedText, rowClass, Section } from "@/app/settings/ui";
@@ -141,8 +140,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
   }
 
   return (
-    <main className="zeit-app zeit-settings-page mx-auto min-h-screen max-w-4xl px-4 py-8 sm:px-8">
-      <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Dashboard</Link>
+    <main className="zeit-settings-page mx-auto max-w-4xl">
       <h1 className="mt-6 text-3xl font-bold">Kalender</h1>
       <Hint>Urlaub, Krankheit, Feiertage, freie Tage, Berufsschule und Bereitschaft an einem Ort.</Hint>
       {message && <p role="status" className="sticky top-2 z-10 mt-4 rounded-xl border border-[var(--line)] bg-slate-50 p-3 text-sm shadow-sm">{message}</p>}

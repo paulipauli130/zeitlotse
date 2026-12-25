@@ -50,8 +50,8 @@ export function SetupForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10">
-      <section className="w-full max-w-md rounded-3xl border border-[var(--line)] bg-white p-6 shadow-sm sm:p-8">
+    <main className="zeit-login-page flex min-h-screen items-center justify-center px-4 py-10">
+      <section className="zeit-login-card w-full max-w-md rounded-2xl border border-[var(--line)] bg-white p-6 shadow-sm sm:p-8">
         <p className="text-sm font-semibold text-[var(--brand)]">ZEITLOTSE · ERSTEINRICHTUNG</p>
         <h1 className="mt-3 text-2xl font-bold">Dein Konto einrichten</h1>
         <p className="mt-2 text-sm leading-6 text-[var(--muted)]">Der einmalige Admin-Schlüssel wird vom Installationsskript in der Shell ausgegeben. Das erste Konto erhält damit Administratorrechte. SMTP richtest du anschließend in der Administration ein.</p>
@@ -65,7 +65,7 @@ export function SetupForm() {
             <label className="block text-sm font-medium">E-Mail-Adresse<input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
             <label className="block text-sm font-medium">Passwort (mindestens 12 Zeichen)<input required minLength={12} maxLength={128} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
             <label className="block text-sm font-medium">Einmaliger Installationscode<input required type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-3" /></label>
-            <button disabled={busy || available === null} className="w-full rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Konto wird angelegt …" : "Konto erstellen"}</button>
+            <button disabled={busy || available === null} className="w-full rounded-xl bg-[var(--action)] px-4 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Konto wird angelegt …" : "Konto erstellen"}</button>
           </form>
         )}
         {message && <p role="status" className="mt-4 rounded-xl bg-slate-50 p-3 text-sm">{message}</p>}

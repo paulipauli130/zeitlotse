@@ -75,9 +75,7 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
   }
 
   return (
-    <main className="zeit-app mx-auto min-h-screen max-w-4xl px-4 py-8 sm:px-8">
-      <Link href="/" className="text-sm font-semibold text-[var(--brand)] underline">← Zurück zum Dashboard</Link>
-      <p className="mt-8 text-sm font-semibold text-[var(--brand)]">ZEITLOTSE · BETREIBERKONSOLE</p>
+    <main className="zeit-settings-page mx-auto max-w-4xl">
       <h1 className="mt-2 text-3xl font-bold">Administration</h1>
       <p className="mt-2 max-w-2xl text-sm text-[var(--muted)]">Hier konfigurierst du die Installation. Zugangsdaten werden serverseitig gespeichert und niemals erneut im Klartext angezeigt.</p>
       <p className="mt-2 text-sm"><Link href="/admin/setup" className="text-[var(--brand)] underline">Einrichtungsassistent für die Installation öffnen</Link></p>
@@ -133,7 +131,7 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
         </section>
 
         <label className="block text-sm sm:max-w-sm">Dein aktuelles Passwort zur Bestätigung<input type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
-        <button disabled={busy || !currentPassword} className="rounded-xl bg-[var(--brand)] px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Speichere …" : "Konfiguration speichern"}</button>
+        <button disabled={busy || !currentPassword} className="rounded-xl bg-[var(--action)] px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Speichere …" : "Konfiguration speichern"}</button>
         <button type="button" disabled={busy || !currentPassword} onClick={() => void testMail()} className={"ml-2 " + secondaryButton}>Testmail an mich senden</button>
         <p className="text-xs text-[var(--muted)]">Die Testmail nutzt die gespeicherten Zugangsdaten. Speichere Änderungen vorher.</p>
       </form>

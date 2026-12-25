@@ -43,7 +43,7 @@ export function AccountAdjustments({ timezone, onChanged, onMessage }: { timezon
   }
 
   return (
-    <section className="mt-5 rounded-xl border border-[var(--line)] bg-white p-5 shadow-sm">
+    <section className="mt-5 rounded-2xl border border-[var(--line)] bg-white p-5 shadow-sm">
       <h2 className="font-bold text-slate-800">Gleitzeitkonto bearbeiten</h2>
       <p className="mt-1 text-xs text-slate-500">Gib Stunden ein, zum Beispiel 2:30 oder 2,5. Mit einem Minus davor wird die Zeit abgezogen. Eine falsche Anpassung gleichst du mit einer Gegenbuchung aus.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-end">
@@ -53,7 +53,7 @@ export function AccountAdjustments({ timezone, onChanged, onMessage }: { timezon
         <label className="text-xs font-semibold text-slate-600">Begründung
           <input value={reason} onChange={(event) => { setReason(event.target.value); setIdempotencyKey(null); }} minLength={5} maxLength={500} className={inputClass} />
         </label>
-        <button onClick={() => void save()} disabled={busy || !valid} className="rounded-lg bg-[#102b4b] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Saldo speichern</button>
+        <button onClick={() => void save()} disabled={busy || !valid} className="rounded-lg bg-[var(--action)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">Saldo speichern</button>
       </div>
       {items.length > 0 && (
         <details className="mt-4 text-sm">

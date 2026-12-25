@@ -4,7 +4,7 @@ import { apiFetch, errorText } from "@/lib/api-client";
 import { formatCalendarDate, todayIn } from "@/lib/format";
 
 export const inputClass = "mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2";
-export const primaryButton = "rounded-xl bg-[var(--brand)] px-4 py-3 font-semibold text-white disabled:opacity-50";
+export const primaryButton = "rounded-xl bg-[var(--action)] px-4 py-3 font-semibold text-white disabled:opacity-50";
 export const secondaryButton = "rounded-xl border border-[var(--line)] px-4 py-3 font-semibold disabled:opacity-50";
 export const editLink = "text-[var(--brand)] underline";
 export const deleteLink = "text-red-700 underline disabled:opacity-50";

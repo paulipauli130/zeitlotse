@@ -95,7 +95,7 @@ export function NotificationsClient({ email }: { email: string }) {
   useEffect(() => { void apiFetch<Answer>("/api/v1/notifications").then(setAnswer).catch((reason: unknown) => setError(errorText(reason))); }, []);
 
   return (
-    <main className="zeit-app zeit-settings-page mx-auto min-h-screen max-w-2xl px-4 py-8 sm:px-8">
+    <main className="zeit-settings-page mx-auto max-w-2xl">
       <Link href="/settings" className="text-sm font-semibold text-[var(--brand)] underline">← Einstellungen</Link>
       <h1 className="mt-8 text-3xl font-bold">Benachrichtigungen</h1>
       <Section title="E-Mails von Zeitlotse">

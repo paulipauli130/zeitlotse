@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { AppShell } from "@/components/app-shell";
 import { TimeFormatProvider } from "@/components/time-format";
 import { auth } from "@/lib/auth";
 import { Dashboard } from "./dashboard";
@@ -14,5 +15,5 @@ export default async function Home() {
   // First the installation, then the administrator's own account.
   if (admin && !(await getAdminSettings()).setupCompleted) redirect("/admin/setup");
   if (await needsOnboarding(session.user.id)) redirect("/welcome");
-  return <TimeFormatProvider value={await getTimeFormat(session.user.id)}><Dashboard userId={session.user.id} isAdmin={admin} /></TimeFormatProvider>;
+  return <TimeFormatProvider value={await getTimeFormat(session.user.id)}><AppShell isAdmin={admin}><Dashboard userId={session.user.id} /></AppShell></TimeFormatProvider>;
 }
