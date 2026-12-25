@@ -48,12 +48,15 @@ main() {
   esac
 
   local tool
-  for tool in git docker curl gpg openssl; do
+  for tool in git docker curl gpg openssl flock; do
     command -v "$tool" >/dev/null 2>&1 || fail "$tool ist nicht installiert. Führe zuerst bash install.sh aus oder installiere das Paket."
   done
   docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 ist nicht verfügbar."
   [[ -f .env ]] || fail ".env fehlt. Bitte zuerst die Installation ausführen."
   mkdir -p backups && chmod 700 backups
+  # The web interface and the command line must not update at the same time.
+  exec 9> backups/.update.lock
+  flock -n 9 || fail "Es läuft bereits ein Update."
 
   branch="$(git branch --show-current)"
   [[ "$branch" == "main" ]] || fail "Update nur auf dem Branch main möglich (aktuell: $branch)."

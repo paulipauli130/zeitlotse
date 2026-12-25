@@ -84,4 +84,28 @@ bash scripts/update.sh --yes
 [[ "$(git rev-parse HEAD)" == "$next" ]]
 healthy
 [[ "$(sql 'SELECT sum(amount_minutes) FROM ledger_entries')" == "60" ]]
-echo "Update from the old release, rollback and normal update passed."
+step "An update requested by the app"
+sudo bash scripts/enable-web-update.sh
+# The service must use the same local copy of the repository as the calls above.
+sudo mkdir -p /etc/systemd/system/zeitlotse-update.service.d
+printf '[Service]\nEnvironment="PATH=%s" "REAL_GIT=%s" "UPSTREAM=%s"\n' "$PATH" "$REAL_GIT" "$UPSTREAM" | sudo tee /etc/systemd/system/zeitlotse-update.service.d/ci.conf >/dev/null
+sudo systemctl daemon-reload
+git checkout --quiet --detach
+git commit --quiet --allow-empty --message "Requested version"
+next="$(git rev-parse HEAD)"
+publish HEAD
+git checkout --quiet main
+if docker compose exec -T app touch update-bridge/status/state; then echo "The app may write the update status"; exit 1; fi
+docker compose exec -T app touch update-bridge/request/update
+for _ in $(seq 1 120); do
+  if grep -Eqs '^(success|failed|current) ' update-bridge/status/state; then break; fi
+  sleep 3
+done
+cat update-bridge/status/state
+if ! grep -q '^success ' update-bridge/status/state; then tail -50 update-bridge/status/update.log; sudo journalctl -u zeitlotse-update --no-pager | tail -30; exit 1; fi
+[[ "$(git rev-parse HEAD)" == "$next" ]]
+healthy
+[[ -z "$(git status --porcelain)" ]]
+docker compose exec -T app grep -rlq "$next" .next/server
+sudo bash scripts/enable-web-update.sh --disable
+echo "Update from the old release, rollback, normal update and requested update passed."

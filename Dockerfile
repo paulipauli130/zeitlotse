@@ -28,7 +28,7 @@ COPY --from=builder /app/database/migrations ./database/migrations
 COPY --from=builder /app/scripts/migrate.mjs /app/scripts/start.mjs /app/scripts/start-settings.mjs ./scripts/
 COPY --from=builder /app/node_modules/postgres ./node_modules/postgres
 COPY --from=builder /app/LICENSE /app/THIRD_PARTY_NOTICES.md ./
-RUN mkdir -p .next/cache && chown nextjs:nodejs .next/cache
+RUN mkdir -p .next/cache update-bridge/request update-bridge/status && chown nextjs:nodejs .next/cache
 USER nextjs
 EXPOSE 3000
 CMD ["node", "scripts/start.mjs"]

@@ -185,6 +185,23 @@ Das Skript zeigt die neuen Commits und fragt nach, bevor es etwas ändert. Für 
 
 Die `.env` bleibt erhalten; fehlende neue Zufallswerte werden ergänzt. Datenbankmigrationen werden beim Zurücksetzen nicht rückgängig gemacht; dafür nennt das Skript das passende Backup.
 
+### Update über die Weboberfläche
+
+Administratoren können Updates auch unter **Administration → Version und Updates** starten. Dafür ist einmalig nötig:
+
+```bash
+sudo bash scripts/enable-web-update.sh
+```
+
+Das Skript richtet die systemd-Units `zeitlotse-update.path` und `zeitlotse-update.service` ein. Die App hat weiterhin keinen Zugriff auf Docker oder den Server. Sie kann nur eine leere Datei in `update-bridge/request` ablegen. Der Dienst auf dem Server bemerkt das und startet `scripts/update.sh --yes`, also denselben Ablauf mit Backup, Prüfung und Rückfall. Inhalte aus der Anforderung werden nicht ausgewertet, installiert wird immer der Stand von `main`. Den Ordner `update-bridge/status` kann die App nur lesen.
+
+- Voraussetzung ist ein Linux-Server mit systemd.
+- Der Dienst läuft unter dem Konto, dem das Projektverzeichnis gehört, wenn es Docker nutzen darf, sonst als root.
+- Protokoll: `update-bridge/status/update.log` und `journalctl -u zeitlotse-update`
+- Abschalten: `sudo bash scripts/enable-web-update.sh --disable`
+
+**Auf Update prüfen** fragt die öffentliche Liste der Änderungen bei `api.github.com` ab. Daten dieser Installation werden dabei nicht übermittelt.
+
 ## 9. Datenbank-Backup
 
 Im Projektverzeichnis:

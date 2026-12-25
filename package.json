@@ -18,6 +18,7 @@
     "@better-auth/passkey": "1.7.32",
     "@node-rs/argon2": "^2.0.2",
     "better-auth": "1.7.32",
+    "ical.js": "^2.2.1",
     "kysely": "0.29.10",
     "next": "16.5.3",
     "nodemailer": "10.6.11",

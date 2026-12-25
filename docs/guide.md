@@ -29,7 +29,7 @@ Nach der Anmeldung öffnet sich die **Übersicht**. Die Hauptnavigation enthält
 | Bereich | Zweck |
 |---|---|
 | Übersicht | Aktueller Arbeitstag, Stempeluhr, Live-Zeit, Gleitzeitsaldo und letzte Buchungen |
-| Kalender | Urlaub, Krankheit, Feiertage, freie Tage, Gleittage und Berufsschule eintragen, ändern und löschen |
+| Kalender | Urlaub, Krankheit, Feiertage, freie Tage, Gleittage, Berufsschule und Bereitschaft eintragen, iCal-Termine übernehmen |
 | Auswertungen | Tagesjournal, Zeitraumsauswertung, PDF- und CSV-Export, Tagesabschluss und Gleitzeitkorrekturen |
 | Einstellungen | Zeitzone, Arbeitszeitmodelle, manuelle Buchungen, Angaben für den Arbeitszeitnachweis, Darstellung und Datenexport |
 | Sicherheit | Passkeys, Authenticator-App (TOTP), E-Mail-Einmalcodes und Recovery-Codes |
@@ -134,6 +134,7 @@ Unter **Kalender** trägst du alles ein, was kein normaler Arbeitstag ist:
 | Freier Tag | Bezahlt frei, zum Beispiel Sonderurlaub: Die Sollzeit wird gutgeschrieben |
 | Gleittag | Keine Gutschrift: Die Sollzeit wird vom Gleitzeitkonto abgezogen |
 | Berufsschule | Die eingetragenen Stunden werden gutgeschrieben |
+| Bereitschaft | Nur der Teil, den du als Arbeitszeit anrechnest; kann zusätzlich zu Arbeitstag, Urlaub oder Schule bestehen |
 
 ### Eintragen
 
@@ -158,6 +159,22 @@ Die Gutschrift gibst du in Stunden an, zum Beispiel `8:00`, `7:30` oder `7,5`. V
 | Geplant | Der Schultag liegt in der Zukunft und wird bei der Tagesberechnung berücksichtigt |
 | Besucht | Voreinstellung für heutige und vergangene Tage |
 | Ausgefallen | Keine Zeitgutschrift; über **Bearbeiten** einstellbar |
+
+### Bereitschaft
+
+Für Rufbereitschaft oder Winterdienst trägst du die Stunden pro Tag frei ein, zum Beispiel `15:00`. Im Feld **Davon als Arbeitszeit angerechnet** legst du fest, wie viel davon auf dein Gleitzeitkonto zählt. Bei `0:00` wird die Bereitschaft nur dokumentiert. Welche Anrechnung gilt, richtet sich nach deinem Arbeits- oder Tarifvertrag; Zeitlotse macht dazu keine Vorgabe.
+
+Einsätze während der Bereitschaft stempelst du wie normale Arbeitszeit. Dauert eine Schicht über Mitternacht, gehört sie zu dem Tag, an dem sie beginnt. Das PDF nennt die Bereitschaftsstunden in der Bemerkung und als Summe.
+
+### Termine aus anderen Kalendern (iCal)
+
+Unter **Termine aus einem anderen Kalender übernehmen** liest du eine `.ics`-Datei ein oder speicherst einen iCal-Link (`https://` oder `webcal://`), zum Beispiel aus Google, Apple, Outlook oder vom Kalender deiner Schule.
+
+1. Wähle oben im Kalender das Jahr, für das du Termine übernehmen möchtest.
+2. Öffne die Datei oder tippe beim gespeicherten Link auf **Termine abrufen**.
+3. Lege in der Vorschau fest, als was jeder Termin eingetragen wird. Bekannte Bezeichnungen wie „Urlaub“, „Berufsschule“ oder „Rufbereitschaft“ sind vorausgewählt, alles andere wird nicht übernommen.
+
+Belegte Tage bleiben unverändert. Links werden verschlüsselt gespeichert und nur abgerufen, wenn du es anforderst. Es gibt keinen automatischen Abgleich: Ändert sich der fremde Kalender, rufst du ihn erneut ab. Möglich sind höchstens 10 Links, 2 MB je Kalender und 400 Termine je Vorschau. Kalender im eigenen Heim- oder Firmennetz sind über einen Link aus Sicherheitsgründen nicht erreichbar; nutze dafür die Datei.
 
 ### Feiertage und Vorlagen
 
@@ -224,19 +241,32 @@ Die Auswahl wird lokal in diesem Browser gespeichert. Sie ist geräte- bzw. brow
 
 Unter **Einstellungen → Datenschutz und Datenexport** kannst du **Meine Daten exportieren (JSON)** aufrufen. Der Export enthält die deinem Konto zugeordneten Profildaten einschließlich Arbeitgeber, Personal- und Zeitausweisnummer, Arbeitszeitmodelle, Arbeitstage, Zeitbuchungen, Abwesenheiten, Berufsschulvorlagen und -tage, Journalbuchungen sowie Audit-Ereignisse.
 
-Der Export ist ein Datenabzug und keine vollständige Server-Sicherung. Für eine vollständige Kontolöschung muss derzeit der Serverbetreiber kontaktiert werden; eine selbstständige Kontolöschung ist noch nicht implementiert.
+Der Export ist ein Datenabzug und keine vollständige Server-Sicherung. Für eine vollständige Kontolöschung nennst du dem Serverbetreiber deine Kontokennung aus **Einstellungen → Profil und Zeitzone**.
 
 ### Software aktualisieren
 
-Der Bereich **Software-Updates** zeigt den dafür vorgesehenen Befehl. Das Update wird auf dem Server im Projektverzeichnis ausgeführt:
+Administratoren sehen unter **Administration → Version und Updates** die installierte Version und prüfen mit **Auf Update prüfen**, ob es eine neue gibt. Ist das Web-Update auf dem Server [eingerichtet](installation.md#update-über-die-weboberfläche), startet **Jetzt aktualisieren** nach Eingabe des Passworts die Installation. Sonst wird das Update auf dem Server im Projektverzeichnis ausgeführt:
 
 ```bash
 bash scripts/update.sh
 ```
 
-Der Ablauf prüft den Git-Stand, erstellt vor der Aktualisierung ein verschlüsseltes PostgreSQL-Backup, übernimmt neue Commits per Fast-Forward, baut den App-Container neu und prüft den Health-Endpunkt. Die Anwendung selbst führt das Update nicht aus und erhält keinen Zugriff auf den Docker-Socket.
+Der Ablauf prüft den Git-Stand, erstellt vor der Aktualisierung ein verschlüsseltes PostgreSQL-Backup, übernimmt neue Commits per Fast-Forward, baut den App-Container neu und prüft den Health-Endpunkt. Die Anwendung selbst führt das Update nicht aus und erhält keinen Zugriff auf den Docker-Socket; sie kann es nur anfordern.
 
 Details, Voraussetzungen und Rückfallverhalten stehen in der [Installationsanleitung](installation.md#updates-installieren).
+
+### Nutzerverwaltung
+
+Unter **Administration → Nutzerverwaltung** sehen Administratoren alle Konten, aber keine Namen, E-Mail-Adressen, Arbeitszeiten oder Anmeldezeitpunkte. Jedes Konto hat eine kurze Kennung, die jede Person in den eigenen Einstellungen findet. Angezeigt werden außerdem Rolle, Monat der Anlage, Bestätigung der E-Mail, zusätzlicher Anmeldeschutz und Sperre.
+
+| Aktion | Wirkung |
+|---|---|
+| Überall abmelden | Beendet alle Sitzungen des Kontos |
+| Sperren / Entsperren | Meldet das Konto ab und verhindert neue Anmeldungen; die Daten bleiben erhalten |
+| Adminrechte geben / entziehen | Ändert die Rolle |
+| Löschen | Entfernt das Konto mit allen Daten endgültig |
+
+Jede Aktion verlangt dein aktuelles Passwort und wird protokolliert. Das eigene Konto lässt sich dort nicht ändern, damit immer ein Administrator übrig bleibt. Neue Konten entstehen über die Registrierung. Wer Zugriff auf Server und Datenbank hat, kann gespeicherte Daten technisch weiterhin einsehen.
 
 ## Sicherheit und Anmeldung
 
@@ -375,7 +405,7 @@ Prüfe, ob die richtige `BACKUP_ENCRYPTION_PASSPHRASE` aus der gesicherten `.env
 ## Bekannte Grenzen und nicht implementierte Funktionen
 
 - Es gibt derzeit keine selbstständige Kontolöschung in der Benutzeroberfläche.
-- Es gibt keine allgemeine Benutzer- oder Rollenadministration für Betreiber in der Anwendung.
+- iCal-Links werden nicht automatisch abgeglichen, und Zeitlotse stellt selbst keinen iCal-Kalender bereit.
 - Nach dem Tagesabschluss sind neue Buchungen und Änderungen gesperrt. Möglich sind dann eine Journal-Korrektur oder das Löschen eines Eintrags, das den Tag wieder öffnet.
 - Offline werden Zeitaktionen gepuffert, nicht sämtliche Bereiche der Anwendung.
 - Der JSON-Export ist kein vollständiges Datenbank- oder Server-Backup.

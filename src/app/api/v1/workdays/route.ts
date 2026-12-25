@@ -45,11 +45,12 @@ export const DELETE = writeRoute({ schema, invalid: "Ungültiges Datum.", failed
   const removal = await removeTimeEntries(client, userId, entries.map((entry) => entry.id), "Arbeitstag gelöscht");
   const absences = await removeDayFromAbsences(client, userId, localDate);
   const schoolDays = (await client.query("DELETE FROM school_days WHERE user_id = $1 AND local_date = $2 RETURNING id, status, credit_minutes", [userId, localDate])).rows;
+  const standby = (await client.query("DELETE FROM standby_days WHERE user_id = $1 AND local_date = $2 RETURNING id, duration_minutes, credit_minutes", [userId, localDate])).rows;
   // A day with journal entries has to stay because the journal refers to it.
   await client.query("DELETE FROM workdays w WHERE w.id = $1 AND w.user_id = $2 AND NOT EXISTS (SELECT 1 FROM ledger_entries l WHERE l.user_id = w.user_id AND l.workday_id = w.id)", [day.id, userId]);
   await audit(client, userId, {
     action: "workday.deleted", entityType: "workday", entityId: day.id,
-    details: { localDate, timeEntries: removal.removed.map((entry) => ({ entryType: entry.entry_type, startsAt: entry.starts_at, endsAt: entry.ends_at })), absences, schoolDays },
+    details: { localDate, timeEntries: removal.removed.map((entry) => ({ entryType: entry.entry_type, startsAt: entry.starts_at, endsAt: entry.ends_at })), absences, schoolDays, standby },
   });
   return { body: { success: true, reopenedDates: [...reopened, ...removal.reopened].filter((date) => date !== localDate) } };
 });

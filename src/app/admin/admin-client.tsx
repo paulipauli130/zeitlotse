@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { AdminSettings } from "@/server/admin-settings";
+import { UpdateSection } from "./update-section";
+import { UserSection } from "./user-section";
 
 export function AdminClient({ initialSettings }: { initialSettings: AdminSettings }) {
   const [settings, setSettings] = useState(initialSettings);
@@ -55,6 +57,9 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
       <h1 className="mt-2 text-3xl font-bold">Administration</h1>
       <p className="mt-2 max-w-2xl text-sm text-[var(--muted)]">Hier konfigurierst du die Installation. Zugangsdaten werden serverseitig gespeichert und niemals erneut im Klartext angezeigt.</p>
 
+      <UpdateSection />
+      <UserSection />
+
       <form onSubmit={save} className="mt-8 space-y-6">
         <section className="rounded-2xl border border-[var(--line)] p-5">
           <h2 className="text-lg font-bold">E-Mail und SMTP</h2>
@@ -87,7 +92,7 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
           <h2 className="text-lg font-bold">Registrierung</h2>
           <label className="mt-3 flex items-start gap-3 text-sm">
             <input type="checkbox" checked={settings.allowRegistration} onChange={(e) => update("allowRegistration", e.target.checked)} className="mt-1"/>
-            <span><strong>Neue Benutzerkonten zulassen</strong><span className="mt-1 block text-[var(--muted)]">Ist diese Option deaktiviert, können keine weiteren Benutzer registriert werden. Der Administrator kann sich weiterhin anmelden.</span></span>
+            <span><strong>Neue Benutzerkonten zulassen</strong><span className="mt-1 block text-[var(--muted)]">Ist diese Option deaktiviert, können keine weiteren Benutzer registriert werden. Bestehende Konten können sich weiterhin anmelden.</span></span>
           </label>
         </section>
 

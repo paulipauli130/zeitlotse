@@ -5,7 +5,7 @@ import { eachDay, isoWeekday } from "@/domain/calendar/entries";
 import type { DayDetail } from "./report-details";
 import { remark, renderReport, reportFileName } from "./report-pdf";
 
-const none: DayDetail = { intervals: [], breakMinutes: 0, kind: null, description: null };
+const none: DayDetail = { intervals: [], breakMinutes: 0, kind: null, description: null, standbyMinutes: 0 };
 const closed = (date: string, actual = 495): Day => ({ local_date: date, status: "closed", targetMinutes: 480, actualMinutes: actual, balanceMinutes: actual - 480, ledgerMinutes: actual - 480 });
 
 function sample(from: string, to: string) {
@@ -17,7 +17,7 @@ function sample(from: string, to: string) {
     if (isoWeekday(date) === 2) { days.push(closed(date, 480)); details.set(date, { ...none, kind: "school" }); continue; }
     if (date.endsWith("-30")) { days.push({ ...closed(date), status: "missing", ledgerMinutes: 0, actualMinutes: 0 }); continue; }
     days.push(closed(date));
-    details.set(date, { ...none, intervals: isoWeekday(date) === 3 ? [["06:58", "12:00"], ["12:45", "15:58"]] : [["07:00", "15:45"]], breakMinutes: 30 });
+    details.set(date, { ...none, intervals: isoWeekday(date) === 3 ? [["06:58", "12:00"], ["12:45", "15:58"]] : [["07:00", "15:45"]], breakMinutes: 30, standbyMinutes: isoWeekday(date) === 5 ? 900 : 0 });
   }
   const sum = (pick: (day: Day) => number) => days.reduce((total, day) => total + pick(day), 0);
   return {
@@ -52,6 +52,7 @@ describe("PDF time sheet", () => {
     expect(remark(closed("2026-12-25"), { ...none, kind: "public_holiday", description: "Erster Weihnachtstag" })).toBe("Erster Weihnachtstag");
     expect(remark({ ...closed("2026-12-01"), ledgerMinutes: 0 }, none)).toBe("Saldo korrigiert");
     expect(remark({ ...closed("2026-12-01"), status: "open" }, { ...none, kind: "vacation" })).toBe("Urlaub, noch offen");
+    expect(remark(closed("2026-12-01"), { ...none, standbyMinutes: 900 })).toBe("Bereitschaft 15:00 h");
     expect(remark(undefined, undefined)).toBe("");
   });
 });

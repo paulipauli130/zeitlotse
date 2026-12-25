@@ -28,7 +28,7 @@ Bestehende Technologie wird nicht ohne technischen Grund ersetzt.
 - API-Endpunkte leiten die Benutzer-ID ausschließlich aus der authentifizierten Sitzung ab.
 - Fremde Datensatz-IDs müssen stets zusammen mit `user_id` abgefragt werden.
 - Datenbank-Constraints und Trigger verhindern insbesondere die Verknüpfung eines Berufsschultags mit einer Vorlage eines anderen Kontos.
-- Es gibt keine gemeinsame Team-/Arbeitgeberansicht und keine administrativen Querzugriffe.
+- Es gibt keine gemeinsame Team-/Arbeitgeberansicht. Die Nutzerverwaltung (`/api/v1/admin/users`) ist der einzige kontoübergreifende Zugriff und liefert ausschließlich Kontokennung, Rolle, Sperre und Schutzmerkmale, keine Namen, E-Mail-Adressen oder Zeitdaten.
 
 ## API
 Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, werden serverseitig validiert und in Datenbanktransaktionen ausgeführt. `writeRoute` (`src/server/api.ts`) übernimmt Ursprungsprüfung, Sitzung, Validierung, Transaktion und Fehlerbehandlung und sperrt zuerst die Benutzerzeile, damit parallele Änderungen eines Kontos nacheinander laufen. Unerwartete Fehler werden mit Fehler-ID protokolliert und mit HTTP 500 beantwortet.
@@ -58,6 +58,9 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Rate-Limits pro Client-IP und zusätzlich pro Konto für Login, E-Mail-Codes und Passwortbestätigung. Die Kontolimits liegen im Arbeitsspeicher und gelten für genau einen App-Prozess.
 - Content Security Policy mit Nonce je Seitenaufruf (`src/proxy.ts`).
 - Eigene Datenbankrolle ohne Eigentümerrechte für die App; Journal und Audit-Ereignisse sind für sie nur anfügbar.
+- Gesperrte Konten (`locked_at`) erhalten über keinen Anmeldeweg eine Sitzung; der Hook sitzt auf der Sitzungserstellung.
+- Von Nutzern eingegebene iCal-Links ruft nur `src/server/public-fetch.ts` ab: nur HTTPS auf Port 443, Prüfung der tatsächlich verbundenen Adresse gegen private Netze (SSRF), auch bei Weiterleitungen, mit Größen-, Zeit- und Abruflimit. Kalender werden im Browser ausgewertet, nicht auf dem Server.
+- Web-Updates laufen über einen Dienst auf dem Host. Die App kann nur eine leere Anforderungsdatei ablegen und den Status lesen.
 - Container laufen ohne Linux-Capabilities und mit schreibgeschütztem Dateisystem.
 - Serverseitige Zod-Validierung; Clientdaten gelten nie als vertrauenswürdig.
 - Audit Events für relevante Änderungen.

@@ -155,6 +155,15 @@ export const auth = betterAuth({
     }),
   },
   databaseHooks: {
+    session: {
+      create: {
+        // Covers every way of signing in: password, passkey, second factor and e-mail verification.
+        before: async (session) => {
+          const account = await pool.query("SELECT locked_at FROM app_users WHERE id = $1", [session.userId]);
+          if (account.rows[0]?.locked_at) throw new APIError("FORBIDDEN", { message: "Dieses Konto ist gesperrt. Wende dich an den Betreiber." });
+        },
+      },
+    },
     user: {
       create: {
         after: async (user) => {
