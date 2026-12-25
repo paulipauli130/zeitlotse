@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useTimeFormat } from "@/components/time-format";
 import { ThemeSettings } from "@/components/theme-settings";
 import { apiFetch, errorText } from "@/lib/api-client";
 import { InfoSections } from "./sections/info-sections";
@@ -9,10 +10,12 @@ import { ProfileSection } from "./sections/profile-section";
 import { ReportDetailsSection } from "./sections/report-details-section";
 import { ScheduleSection } from "./sections/schedule-section";
 import { TimeEntrySection } from "./sections/time-entry-section";
+import { TimeFormatSection } from "./sections/time-format-section";
 import type { Profile, Run } from "./types";
 import { Hint, primaryButton, Section } from "./ui";
 
 export function SettingsClient({ timezone }: { timezone: string }) {
+  const timeFormat = useTimeFormat();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -39,7 +42,9 @@ export function SettingsClient({ timezone }: { timezone: string }) {
       {message && <p role="status" className="sticky top-2 z-10 mt-4 rounded-xl border border-[var(--line)] bg-slate-50 p-3 text-sm shadow-sm">{message}</p>}
       <ProfileSection {...props} profile={profile} />
       {profile && <ReportDetailsSection {...props} profile={profile} />}
-      <ScheduleSection {...props} />
+      <TimeFormatSection {...props} />
+      {/* A new form, so its hours follow a changed display. */}
+      <ScheduleSection key={timeFormat} {...props} />
       <TimeEntrySection {...props} />
       <Section title="Urlaub, Feiertage, freie Tage und Berufsschule">
         <Hint>Alle freien Tage trägst du direkt im Kalender ein, auch Krankheit, Berufsschule und gesetzliche Feiertage.</Hint>

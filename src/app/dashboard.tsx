@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useHours, useTimeFormat } from "@/components/time-format";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { signOutAndClear } from "@/lib/sign-out";
 import { applyPendingClockActions, discardClockAction, enqueueClockAction, listPendingClockActions, syncPendingClockActions, type PendingClockAction } from "@/lib/offline-queue";
-import { formatMinutes } from "@/lib/format";
 import { useOnline } from "@/lib/use-online";
 import { BrandLogo } from "@/components/brand";
 
@@ -49,6 +49,8 @@ function formatTime(value: string, timezone?: string) {
 }
 
 export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolean }) {
+  const hours = useHours();
+  const timeFormat = useTimeFormat();
   const router = useRouter();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -170,7 +172,7 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
       });
       const result = await response.json() as { error?: string; balanceMinutes?: number };
       if (!response.ok) setMessage(result.error || "Tagesabschluss fehlgeschlagen.");
-      else { setMessage("Tag abgeschlossen. Tagesbilanz: " + formatMinutes(result.balanceMinutes || 0) + " h"); await refresh(); }
+      else { setMessage("Tag abgeschlossen. Tagesbilanz: " + hours(result.balanceMinutes || 0) + " h"); await refresh(); }
     } catch {
       setMessage("Der Tagesabschluss konnte nicht übertragen werden.");
     } finally {
@@ -237,9 +239,9 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
             </section>
 
             <section className="zeit-stat-grid" aria-label="Kennzahlen">
-              <article className="zeit-stat-card zeit-stat-primary"><div className="zeit-stat-top"><span>Arbeitszeit heute</span><span className="zeit-stat-icon"><Icon name="clock" size={17} /></span></div><strong>{formatMinutes(snapshot?.live_work_minutes || 0)}<small> h</small></strong><p>{onBreak ? "Pause läuft gerade" : clockedIn ? "Deine Zeit läuft" : "Noch nicht eingestempelt"}</p><div className="zeit-stat-foot"><span className={"zeit-pill " + (onBreak ? "pause" : clockedIn ? "working" : "idle")}><i />{onBreak ? "In der Pause" : clockedIn ? "Eingestempelt" : "Nicht aktiv"}</span></div></article>
-              <article className="zeit-stat-card"><div className="zeit-stat-top"><span>Gleitzeitkonto</span><span className="zeit-stat-icon"><Icon name="chart" size={17} /></span></div><strong className={(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0) < 0 ? "negative" : ""}>{formatMinutes(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0)}<small> h</small></strong><p>Dein gesamter Saldo</p><div className="zeit-stat-foot"><span className="zeit-stat-detail">Fortlaufend berechnet</span></div></article>
-              <article className="zeit-stat-card"><div className="zeit-stat-top"><span>Monat bisher</span><span className="zeit-stat-icon"><Icon name="calendar" size={17} /></span></div><strong>{formatMinutes(summary?.totals.actualMinutes || 0)}<small> h</small></strong><p>Ist-Zeit im laufenden Monat</p><div className="zeit-stat-foot"><span className="zeit-stat-detail">Soll {formatMinutes(summary?.totals.targetMinutes || 0)} h</span><span className="zeit-stat-detail">{monthProgress}%</span></div><div className="zeit-progress"><span style={{ width: monthProgress + "%" }} /></div></article>
+              <article className="zeit-stat-card zeit-stat-primary"><div className="zeit-stat-top"><span>Arbeitszeit heute</span><span className="zeit-stat-icon"><Icon name="clock" size={17} /></span></div><strong>{hours(snapshot?.live_work_minutes || 0)}<small> h</small></strong><p>{onBreak ? "Pause läuft gerade" : clockedIn ? "Deine Zeit läuft" : "Noch nicht eingestempelt"}</p><div className="zeit-stat-foot"><span className={"zeit-pill " + (onBreak ? "pause" : clockedIn ? "working" : "idle")}><i />{onBreak ? "In der Pause" : clockedIn ? "Eingestempelt" : "Nicht aktiv"}</span></div></article>
+              <article className="zeit-stat-card"><div className="zeit-stat-top"><span>Gleitzeitkonto</span><span className="zeit-stat-icon"><Icon name="chart" size={17} /></span></div><strong className={(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0) < 0 ? "negative" : ""}>{hours(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0)}<small> h</small></strong><p>Dein gesamter Saldo</p><div className="zeit-stat-foot"><span className="zeit-stat-detail">Fortlaufend berechnet</span></div></article>
+              <article className="zeit-stat-card"><div className="zeit-stat-top"><span>Monat bisher</span><span className="zeit-stat-icon"><Icon name="calendar" size={17} /></span></div><strong>{hours(summary?.totals.actualMinutes || 0)}<small> h</small></strong><p>Ist-Zeit im laufenden Monat</p><div className="zeit-stat-foot"><span className="zeit-stat-detail">Soll {hours(summary?.totals.targetMinutes || 0)} h</span><span className="zeit-stat-detail">{monthProgress}%</span></div><div className="zeit-progress"><span style={{ width: monthProgress + "%" }} /></div></article>
             </section>
 
             <div className="zeit-workspace-grid">
@@ -273,7 +275,7 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
               </section>
             </div>
 
-            <footer className="zeit-footer"><span>ZEITLOTSE {process.env.APP_VERSION} <b>·</b> Deine Zeit. Dein Überblick.</span><span>Alle Zeiten in Stunden und Minuten · Keine Rundung auf Dezimalstunden</span></footer>
+            <footer className="zeit-footer"><span>ZEITLOTSE {process.env.APP_VERSION} <b>·</b> Deine Zeit. Dein Überblick.</span><span>{timeFormat === "decimal" ? "Dauern in Dezimalstunden · 7,50 h sind 7 Stunden und 30 Minuten" : "Alle Zeiten in Stunden und Minuten · Keine Rundung auf Dezimalstunden"}</span></footer>
           </div>
         </div>
       </div>

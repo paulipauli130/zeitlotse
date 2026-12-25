@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
+import { useHours } from "@/components/time-format";
 import type { SectionProps } from "@/app/settings/types";
 import { deleteLink, editLink, Field, Hint, listClass, primaryButton, rowClass, secondaryButton, Select, useList } from "@/app/settings/ui";
 import { eachDay, entryKinds, kindLabels, type EntryKind } from "@/domain/calendar/entries";
 import type { ImportedEvent } from "@/domain/calendar/ical";
 import { apiFetch } from "@/lib/api-client";
-import { formatCalendarDate, formatMinutes, parseDuration } from "@/lib/format";
+import { formatCalendarDate, parseDuration } from "@/lib/format";
 import type { CalendarEntry } from "./types";
 
 type StoredLink = { id: string; name: string; host: string | null };
@@ -16,12 +17,13 @@ const eventDate = (event: ImportedEvent) => formatCalendarDate(event.startsOn) +
 type Props = SectionProps & { year: string; entries: Map<string, CalendarEntry>; standby: Map<string, CalendarEntry>; onImported: () => Promise<void> };
 
 export function CalendarImport({ year, timezone, busy, run, entries, standby, onImported }: Props) {
+  const hours = useHours();
   const links = useList<StoredLink>("/api/v1/calendar/links");
   const [linkForm, setLinkForm] = useState({ name: "", url: "" });
   const [source, setSource] = useState("");
   const [events, setEvents] = useState<ImportedEvent[]>([]);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
-  const [schoolHours, setSchoolHours] = useState("8:00");
+  const [schoolHours, setSchoolHours] = useState(() => hours(480));
   const [share, setShare] = useState("0");
   const requestRef = useRef({ content: "", key: "" });
 
@@ -120,7 +122,7 @@ export function CalendarImport({ year, timezone, busy, run, entries, standby, on
               const kind = choices[index];
               return (
                 <li key={index} className={rowClass}>
-                  <span><strong>{event.title}</strong><span className="block text-xs text-[var(--muted)]">{eventDate(event)}{kind === "standby" && " · " + formatMinutes(event.minutes) + " h"}{kind && isTaken(event, kind) && " · bereits belegt"}</span></span>
+                  <span><strong>{event.title}</strong><span className="block text-xs text-[var(--muted)]">{eventDate(event)}{kind === "standby" && " · " + hours(event.minutes) + " h"}{kind && isTaken(event, kind) && " · bereits belegt"}</span></span>
                   <select aria-label={"Eintragen als: " + event.title + ", " + eventDate(event)} value={kind} onChange={(change) => setChoices({ ...choices, [index]: change.target.value as Choice })} className="rounded-lg border border-[var(--line)] px-2 py-1.5 text-sm">
                     {kindOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>

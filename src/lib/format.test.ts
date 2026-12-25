@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatCalendarDate, formatMinutes, parseDuration, parseHours } from "./format";
+import { formatCalendarDate, formatHours, formatMinutes, parseDuration, parseHours, parseSignedHours } from "./format";
 
 it("formats minutes and calendar dates", () => {
   expect([0, 495, -30, -485].map(formatMinutes)).toEqual(["0:00", "8:15", "−0:30", "−8:05"]);
@@ -15,4 +15,13 @@ it("reads longer periods up to a limit", () => {
   expect(parseHours("38,5", 10_080)).toBe(2310);
   expect(parseHours("120:15", 1_000_000)).toBe(7215);
   expect(parseHours("49", 2 * 1440)).toBeNull();
+});
+
+it("shows hours in both forms and reads both without losing a minute", () => {
+  expect([450, 440, 0, -30].map((minutes) => formatHours(minutes, "decimal"))).toEqual(["7,50", "7,33", "0,00", "−0,50"]);
+  expect(formatHours(-30, "clock")).toBe("−0:30");
+  for (let minutes = -1440; minutes <= 1440; minutes += 1) for (const format of ["clock", "decimal"] as const) {
+    if (parseSignedHours(formatHours(minutes, format), 1440) !== minutes) throw new Error(format + " " + minutes);
+  }
+  expect(["-1:30", "+2", "- ", "", "-x", "0"].map((text) => parseSignedHours(text, 1440))).toEqual([-90, 120, null, null, null, 0]);
 });

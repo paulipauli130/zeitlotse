@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as importHolidays } from "@/app/api/v1/holidays/import/route";
 import { POST as onboard } from "@/app/api/v1/onboarding/route";
+import { PATCH as updateProfile } from "@/app/api/v1/profile/route";
 import { DEFAULT_SCHEDULE_NAME } from "@/domain/schedule/week";
-import { getOnboardingAccount, needsOnboarding } from "@/server/account";
+import { getOnboardingAccount, getTimeFormat, needsOnboarding } from "@/server/account";
 import { call, createUser, pool, type TestUser } from "./helpers";
 
 const schedule = { name: "Arbeitszeitmodell", validFrom: "2027-01-01", mondayMinutes: 480, tuesdayMinutes: 480, wednesdayMinutes: 480, thursdayMinutes: 480, fridayMinutes: 300, saturdayMinutes: 0, sundayMinutes: 0 };
@@ -21,7 +22,7 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 const full = () => ({
-  idempotencyKey: randomUUID(), startsOn: "2027-01-04", profile: { timezone: "Europe/Vienna", federalState: "BY", employer: " Bauhof " }, schedule: { ...schedule, validFrom: "2027-01-04" },
+  idempotencyKey: randomUUID(), startsOn: "2027-01-04", profile: { timezone: "Europe/Vienna", federalState: "BY", employer: " Bauhof ", timeFormat: "decimal" }, schedule: { ...schedule, validFrom: "2027-01-04" },
   holidays: true, school: { weekdays: [3], creditMinutes: 420, endsOn: "2027-01-27" }, balanceMinutes: -90,
 });
 
@@ -38,6 +39,9 @@ describe("onboarding", () => {
 
     const account = (await pool.query("SELECT timezone, federal_state, employer FROM app_users WHERE id = $1", [user.id])).rows[0];
     expect(account).toEqual({ timezone: "Europe/Vienna", federal_state: "BY", employer: "Bauhof" });
+    expect(await getTimeFormat(user.id)).toBe("decimal");
+    expect((await call(updateProfile, user, "PATCH", { timeFormat: "sekunden" })).status).toBe(400);
+    expect((await call(updateProfile, user, "PATCH", { timeFormat: "clock" })).body).toMatchObject({ timeFormat: "clock", employer: "Bauhof" });
     const absences = (await pool.query("SELECT starts_on, description FROM absences WHERE user_id = $1 ORDER BY starts_on LIMIT 2", [user.id])).rows;
     expect(absences).toEqual([{ starts_on: "2027-01-06", description: "Heilige Drei Könige" }, { starts_on: "2027-05-01", description: "Tag der Arbeit" }]);
     expect((await pool.query("SELECT target_minutes FROM workdays WHERE user_id = $1 AND local_date = '2027-01-06'", [user.id])).rows[0].target_minutes).toBe(480);

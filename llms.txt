@@ -103,7 +103,7 @@ On `/setup`, enter:
 - Password (minimum 12 characters)
 - One-time setup key printed by `install.sh`
 
-The first account receives administrator privileges and is marked email-verified because possession of the one-time setup key proves control of the installation. SMTP is not required for this initial account. After creation, `/setup` is closed. On the first sign-in every new account sees a setup assistant (`/welcome`) for working hours, public holidays, vocational school days and an opening flexitime balance; it can be skipped and reopened from the settings.
+The first account receives administrator privileges and is marked email-verified because possession of the one-time setup key proves control of the installation. SMTP is not required for this initial account. After creation, `/setup` is closed. On the first sign-in every new account sees a setup assistant (`/welcome`) for working hours, public holidays, vocational school days and an opening flexitime balance; it can be skipped and reopened from the settings. Each account chooses in the settings whether durations appear as `7:30` or as decimal hours `7,50`, including PDF and CSV.
 
 ### 6. Configure SMTP after signing in
 

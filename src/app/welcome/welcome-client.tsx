@@ -8,7 +8,7 @@ import { Field, Hint, primaryButton, secondaryButton, Select, weekdays } from "@
 import { splitWeek } from "@/domain/schedule/week";
 import { daysBetween } from "@/domain/time/calendar";
 import { apiFetch, errorText } from "@/lib/api-client";
-import { formatCalendarDate, formatMinutes, parseDuration, parseHours, todayIn } from "@/lib/format";
+import { formatCalendarDate, formatHours, parseDuration, parseHours, todayIn, type TimeFormat } from "@/lib/format";
 import type { OnboardingAccount } from "@/server/account";
 
 const steps = ["Arbeitszeit", "Feiertage", "Berufsschule", "Startwerte", "Prüfen"] as const;
@@ -70,6 +70,8 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+  const [timeFormat, setTimeFormat] = useState(account.timeFormat);
+  const hours = (minutes: number) => formatHours(minutes, timeFormat);
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(false);
 
@@ -116,7 +118,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   }
   const skip = () => send({ startsOn: today }, () => router.push("/"));
   const finish = () => send({
-    profile: { ...details, ...(timezone === account.timezone ? {} : { timezone }), ...(state ? { federalState: state } : {}) },
+    profile: { ...details, timeFormat, ...(timezone === account.timezone ? {} : { timezone }), ...(state ? { federalState: state } : {}) },
     ...(account.hasSchedule ? {} : { schedule: { name: "Arbeitszeitmodell", validFrom: startsOn, ...Object.fromEntries(dayKeys.map((key, index) => [key, minutes[index]])) } }),
     holidays,
     ...(school ? { school: { weekdays: schoolDays, creditMinutes, endsOn: schoolEnd } } : {}),
@@ -135,10 +137,11 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
 
   const title = result ? "Alles eingerichtet" : step === 0 ? "Willkommen, " + account.name + "!" : steps[step - 1];
   const summary: Array<[string, string, number]> = [
-    ["Arbeitszeit", account.hasSchedule ? "Bereits angelegt, bleibt unverändert" : formatMinutes(total) + " h pro Woche ab " + formatCalendarDate(startsOn || today) + ": " + minutes.flatMap((value, index) => value ? [weekdays[index].slice(0, 2) + " " + formatMinutes(value)] : []).join(", "), 1],
+    ["Arbeitszeit", account.hasSchedule ? "Bereits angelegt, bleibt unverändert" : hours(total) + " h pro Woche ab " + formatCalendarDate(startsOn || today) + ": " + minutes.flatMap((value, index) => value ? [weekdays[index].slice(0, 2) + " " + hours(value)] : []).join(", "), 1],
     ["Feiertage", holidays ? "Gesetzliche Feiertage für " + stateName : "Werden nicht eingetragen", 2],
-    ["Berufsschule", school ? [...schoolDays].sort().map((day) => weekdays[day - 1]).join(", ") + " mit je " + formatMinutes(creditMinutes ?? 0) + " h bis " + (schoolEnd && formatCalendarDate(schoolEnd)) : "Keine", 3],
-    ["Gleitzeitkonto", account.hasLedger ? "Bereits in Benutzung, bleibt unverändert" : "Start mit " + formatMinutes((balanceMinutes ?? 0) * (minus ? -1 : 1)) + " h", 4],
+    ["Berufsschule", school ? [...schoolDays].sort().map((day) => weekdays[day - 1]).join(", ") + " mit je " + hours(creditMinutes ?? 0) + " h bis " + (schoolEnd && formatCalendarDate(schoolEnd)) : "Keine", 3],
+    ["Gleitzeitkonto", account.hasLedger ? "Bereits in Benutzung, bleibt unverändert" : "Start mit " + hours((balanceMinutes ?? 0) * (minus ? -1 : 1)) + " h", 4],
+    ["Stundenanzeige", timeFormat === "decimal" ? "Dezimalstunden, zum Beispiel 7,50 h" : "Stunden und Minuten, zum Beispiel 7:30 h", 4],
     ["Angaben für das PDF", Object.values(details).map((text) => text.trim()).filter(Boolean).join(" · ") || "Keine", 4],
   ];
 
@@ -160,7 +163,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
               {result.schedule && <li>Deine Arbeitszeit ist hinterlegt.</li>}
               {result.holidays > 0 && <li>{result.holidays} Feiertage sind eingetragen.</li>}
               {result.schoolDays > 0 && <li>{result.schoolDays} Berufsschultage sind eingetragen. Ferientage löschst du im Kalender.</li>}
-              {result.balanceMinutes !== 0 && <li>Dein Gleitzeitkonto startet mit {formatMinutes(result.balanceMinutes)} h.</li>}
+              {result.balanceMinutes !== 0 && <li>Dein Gleitzeitkonto startet mit {hours(result.balanceMinutes)} h.</li>}
             </ul>
             {result.holidaysFailed && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">Der Feiertagsdienst war nicht erreichbar. Alles andere ist gespeichert. Trage die Feiertage später im Kalender ein.</p>}
             <h2 className="mt-5 font-bold">Wenn du möchtest, geht es hier weiter</h2>
@@ -172,7 +175,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
             <button onClick={() => router.push("/")} className={"mt-5 " + primaryButton}>Zur Startseite</button>
           </>
         ) : (
-          <form onSubmit={next} noValidate>
+          <form onSubmit={next} onChange={() => setError("")} noValidate>
             {step === 0 && (
               <>
                 <Hint>In wenigen Schritten ist Zeitlotse startklar: Arbeitszeit, Feiertage, Berufsschule und dein bisheriges Gleitzeitkonto.</Hint>
@@ -197,13 +200,13 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
                   <>
                     <div className="mt-4 grid"><Field label="Stunden pro Woche" value={week} onChange={(event) => setWeek(event.target.value)} /></div>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {["20", "30", "35", "38,5", "40"].map((hours) => <button key={hours} type="button" aria-pressed={week === hours} onClick={() => setWeek(hours)} className="rounded-full border border-[var(--line)] px-3 py-1 text-sm aria-pressed:border-[var(--brand)] aria-pressed:font-bold">{hours} h</button>)}
+                      {["20", "30", "35", "38,5", "40"].map((preset) => <button key={preset} type="button" aria-pressed={week === preset} onClick={() => { setWeek(preset); setError(""); }} className="rounded-full border border-[var(--line)] px-3 py-1 text-sm aria-pressed:border-[var(--brand)] aria-pressed:font-bold">{preset} h</button>)}
                     </div>
                     <DayPicker legend="Arbeitstage" value={workdays} onChange={setWorkdays} />
                   </>
                 )}
-                <p className="mt-3 text-sm" aria-live="polite">{perDay || !total ? "Insgesamt " + formatMinutes(total) + " h pro Woche" : "Das sind " + formatMinutes(Math.max(...minutes)) + " h pro Arbeitstag."}</p>
-                <button type="button" onClick={() => setPerDay(perDay ? null : minutes.map(formatMinutes))} className="mt-2 text-sm text-[var(--brand)] underline">{perDay ? "Gleichmäßig verteilen" : "Stunden je Tag unterschiedlich"}</button>
+                <p className="mt-3 text-sm" aria-live="polite">{perDay || !total ? "Insgesamt " + hours(total) + " h pro Woche" : "Das sind " + hours(Math.max(...minutes)) + " h pro Arbeitstag."}</p>
+                <button type="button" onClick={() => setPerDay(perDay ? null : minutes.map(hours))} className="mt-2 text-sm text-[var(--brand)] underline">{perDay ? "Gleichmäßig verteilen" : "Stunden je Tag unterschiedlich"}</button>
                 <div className="mt-4 grid"><Field label="Gilt ab" type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} /></div>
                 <Hint>Wähle einen früheren Tag, wenn du vergangene Zeiten nachtragen möchtest.</Hint>
               </>
@@ -244,7 +247,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
 
             {step === 4 && (
               <>
-                <Hint>Beides ist freiwillig.</Hint>
+                <Hint>Alles hier ist freiwillig.</Hint>
                 {!account.hasLedger && (
                   <>
                     <h2 className="mt-4 font-bold">Bisheriges Gleitzeitkonto</h2>
@@ -254,6 +257,8 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
                     </div>
                   </>
                 )}
+                <h2 className="mt-5 font-bold">Stundenanzeige</h2>
+                <div className="mt-2 grid"><Select label="Dauern anzeigen als" value={timeFormat} onChange={(event) => setTimeFormat(event.target.value as TimeFormat)} options={[["clock", "Stunden und Minuten (7:30)"], ["decimal", "Dezimalstunden (7,50)"]]} /></div>
                 <h2 className="mt-5 font-bold">Angaben für den Arbeitszeitnachweis (PDF)</h2>
                 <div className="mt-2 grid gap-3">
                   <Field label="Arbeitgeber" maxLength={120} value={details.employer} onChange={(event) => setDetails({ ...details, employer: event.target.value })} />

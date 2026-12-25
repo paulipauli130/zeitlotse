@@ -50,6 +50,7 @@ Protokolliert relevante Änderungen mit Akteur, Aktion, Objekt, Zeitpunkt und Ä
 - Kalendereinträge über mehrere Tage lassen belegte und abgeschlossene Tage aus. Der Zeitraum wird dafür in Teilzeiträume zerlegt.
 - Wird ein Tag aus einer mehrtägigen Abwesenheit gelöscht, bleibt der übrige Zeitraum erhalten.
 - Vergangene Tage mit Sollzeit, aber ohne Erfassung, werden ausgewiesen und erst durch den Abschluss gebucht.
+- `app_users.time_format` bestimmt nur die Darstellung von Dauern (`clock` oder `decimal`). Gespeichert und gerechnet wird immer in Minuten.
 - Der Einrichtungsassistent (`POST /api/v1/onboarding`) speichert alle Angaben in einer Transaktion und ist über seinen Idempotency Key wiederholbar. Den Startsaldo bucht er nur, solange das Gleitzeitkonto leer ist. `app_users.onboarded_at` merkt sich, dass er abgeschlossen oder übersprungen wurde.
 - Tagesabschluss muss transaktional und idempotent sein.
 - Wiederholte Requests (Doppeltippen oder Offline-Synchronisation) dürfen keine doppelten Einträge oder Ledger-Buchungen erzeugen.

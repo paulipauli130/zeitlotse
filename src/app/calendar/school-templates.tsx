@@ -1,19 +1,24 @@
 import { useState } from "react";
 import type { SectionProps, Template } from "@/app/settings/types";
 import { deleteLink, editLink, Field, listClass, rowClass, secondaryButton, Select, useList, weekdays } from "@/app/settings/ui";
+import { useHours } from "@/components/time-format";
 import { apiFetch } from "@/lib/api-client";
-import { formatCalendarDate, todayIn } from "@/lib/format";
+import { formatCalendarDate, parseDuration, todayIn } from "@/lib/format";
 
 export function SchoolTemplates({ timezone, busy, run, onGenerated }: SectionProps & { onGenerated: () => void }) {
+  const hours = useHours();
   const { items, load, error } = useList<Template>("/api/v1/school-templates");
-  const empty = () => ({ weekday: 1, validFrom: todayIn(timezone), validUntil: "", creditMinutes: 480 });
+  const empty = () => ({ weekday: 1, validFrom: todayIn(timezone), validUntil: "", credit: hours(480) });
   const [form, setForm] = useState(empty);
   const [editId, setEditId] = useState("");
   const [period, setPeriod] = useState(() => ({ startsOn: todayIn(timezone), endsOn: todayIn(timezone) }));
   const reset = () => { setEditId(""); setForm(empty()); };
 
   const save = () => run(async () => {
-    await apiFetch("/api/v1/school-templates", { method: editId ? "PATCH" : "POST", body: { ...form, validUntil: form.validUntil || null, ...(editId ? { id: editId } : {}) } });
+    const { credit, ...rest } = form;
+    const creditMinutes = parseDuration(credit);
+    if (creditMinutes === null) throw new Error("Bitte gib die Gutschrift zum Beispiel als 7:30 oder 7,5 ein.");
+    await apiFetch("/api/v1/school-templates", { method: editId ? "PATCH" : "POST", body: { ...rest, creditMinutes, validUntil: form.validUntil || null, ...(editId ? { id: editId } : {}) } });
     reset();
     await load();
   });
@@ -31,7 +36,7 @@ export function SchoolTemplates({ timezone, busy, run, onGenerated }: SectionPro
     <>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <Select label="Wochentag" value={form.weekday} onChange={(event) => setForm({ ...form, weekday: Number(event.target.value) })} options={weekdays.map((day, index) => [index + 1, day] as const)} />
-        <Field label="Gutschrift (Minuten)" type="number" min="0" max="1440" value={form.creditMinutes} onChange={(event) => setForm({ ...form, creditMinutes: Number(event.target.value) })} />
+        <Field label="Gutschrift (Stunden)" value={form.credit} onChange={(event) => setForm({ ...form, credit: event.target.value })} />
         <Field label="Gültig ab" type="date" value={form.validFrom} onChange={(event) => setForm({ ...form, validFrom: event.target.value })} />
         <Field label="Gültig bis (optional, exklusiv)" type="date" value={form.validUntil} onChange={(event) => setForm({ ...form, validUntil: event.target.value })} />
       </div>
@@ -43,9 +48,9 @@ export function SchoolTemplates({ timezone, busy, run, onGenerated }: SectionPro
       <ul className={listClass}>
         {items.filter((item) => item.active).map((item) => (
           <li key={item.id} className={rowClass}>
-            <span>{weekdays[item.weekday - 1]} · ab {formatCalendarDate(item.valid_from)}{item.valid_until && " bis vor " + formatCalendarDate(item.valid_until)} · {item.credit_minutes} Min.</span>
+            <span>{weekdays[item.weekday - 1]} · ab {formatCalendarDate(item.valid_from)}{item.valid_until && " bis vor " + formatCalendarDate(item.valid_until)} · {hours(item.credit_minutes)} h</span>
             <span className="flex gap-3">
-              <button onClick={() => { setEditId(item.id); setForm({ weekday: item.weekday, validFrom: item.valid_from, validUntil: item.valid_until ?? "", creditMinutes: item.credit_minutes }); }} className={editLink}>Bearbeiten</button>
+              <button onClick={() => { setEditId(item.id); setForm({ weekday: item.weekday, validFrom: item.valid_from, validUntil: item.valid_until ?? "", credit: hours(item.credit_minutes) }); }} className={editLink}>Bearbeiten</button>
               <button disabled={busy} onClick={() => remove(item)} className={deleteLink}>Löschen</button>
             </span>
           </li>

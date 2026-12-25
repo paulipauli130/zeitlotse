@@ -57,7 +57,7 @@ Nach der ersten Anmeldung führt dich ein Assistent durch die wichtigsten Angabe
 | Arbeitszeit | Wochenstunden und Arbeitstage, auf Wunsch mit eigenen Stunden je Tag |
 | Feiertage | Gesetzliche Feiertage deines Bundeslands für dieses und das nächste Jahr |
 | Berufsschule | Feste Schultage pro Woche bis zum Ende des Schuljahrs |
-| Startwerte | Bisheriger Gleitzeitsaldo und Angaben für den Arbeitszeitnachweis |
+| Startwerte | Bisheriger Gleitzeitsaldo, Stundenanzeige und Angaben für den Arbeitszeitnachweis |
 | Prüfen | Übersicht; erst hier wird alles zusammen gespeichert |
 
 Mit **Später einrichten** überspringst du den Assistenten. Du findest ihn jederzeit oben in den **Einstellungen**. Bis dahin gilt für neue Konten ein Standardmodell mit 40 Stunden von Montag bis Freitag, das der Assistent ersetzt. Ein eigenes Arbeitszeitmodell und ein bereits benutztes Gleitzeitkonto ändert er nicht. Feiertage und Schultage werden ab dem Tag eingetragen, ab dem deine Arbeitszeit gilt. Schulferien kennt Zeitlotse nicht; diese Tage löschst du im Kalender. Ist der Feiertagsdienst nicht erreichbar, wird alles andere trotzdem gespeichert.
@@ -113,15 +113,15 @@ Die Zeitzone beeinflusst, welchem lokalen Kalendertag Zeitbuchungen zugeordnet w
 
 ### Arbeitszeitmodell anlegen
 
-Unter **Einstellungen → Arbeitszeitmodelle** legst du fest, wie viele Soll-Minuten pro Wochentag gelten.
+Unter **Einstellungen → Arbeitszeitmodelle** legst du fest, wie viele Stunden pro Wochentag gelten.
 
 1. Vergib eine Bezeichnung.
 2. Setze **Gültig ab** auf den ersten Tag, an dem das Modell gelten soll.
 3. Optional kannst du **Gültig bis** setzen. Dieses Enddatum ist exklusiv: Das Modell gilt nicht mehr ab diesem Tag.
-4. Trage für Montag bis Sonntag die täglichen Soll-Minuten ein.
+4. Trage für Montag bis Sonntag die täglichen Stunden ein, zum Beispiel `7:42` oder `7,7`.
 5. Speichere das Arbeitszeitmodell.
 
-Bei einem neuen Konto wird automatisch ein Standardmodell mit 480 Minuten (8 Stunden) von Montag bis Freitag angelegt; Samstag und Sonntag haben zunächst 0 Minuten Sollzeit.
+Bei einem neuen Konto wird automatisch ein Standardmodell mit 8 Stunden von Montag bis Freitag angelegt; Samstag und Sonntag haben zunächst keine Sollzeit.
 
 Arbeitszeitmodelle sind historisch. Lege für eine Änderung ein neues Modell mit einem passenden Gültigkeitsbeginn an, statt alte Zeiträume nachträglich umzuschreiben. Überlappende Gültigkeitszeiträume werden abgelehnt. Abgeschlossene Tage behalten ihre Sollzeit. Für offene Tage zählt das Modell, das beim Abschluss gilt. Nach einem befristeten Modell gilt automatisch wieder das vorherige.
 
@@ -223,7 +223,7 @@ Offene Tage können direkt aus der Tabelle abgeschlossen werden. Nach erfolgreic
 
 ### Gleitzeitkorrektur
 
-Bei einem abgeschlossenen Tag kannst du **Korrigieren** auswählen. Trage den gewünschten endgültigen Tagessaldo in ganzen Minuten sowie eine nachvollziehbare Begründung ein.
+Bei einem abgeschlossenen Tag kannst du **Korrigieren** auswählen. Trage den gewünschten endgültigen Tagessaldo in Stunden, zum Beispiel `-1:30`, sowie eine nachvollziehbare Begründung ein.
 
 Zeitlotse berechnet daraus die Differenz zum bisherigen Journalstand und fügt eine neue Korrekturbuchung hinzu. Die vorhandenen Buchungen bleiben bestehen. Die Korrektur ist damit nachvollziehbar und nicht als direktes Überschreiben des alten Werts ausgeführt. Wird der Tag später wieder geöffnet, gleicht Zeitlotse auch die Korrektur aus.
 
@@ -231,7 +231,7 @@ Unter **Gleitzeitkonto bearbeiten** buchst du eine Anpassung ohne Tagesbezug, zu
 
 ## Wie Zeitlotse rechnet
 
-Zeitwerte werden intern als ganze Minuten gespeichert. Die Anzeige `08:15` bedeutet 8 Stunden und 15 Minuten, nicht 8,15 Dezimalstunden.
+Zeitwerte werden intern als ganze Minuten gespeichert. Ob Dauern als `8:15` oder als `8,25` erscheinen, legst du mit der [Stundenanzeige](#stundenanzeige) fest. Gerechnet wird immer mit Minuten; Dezimalstunden sind auf zwei Stellen gerundet, deshalb kann die Summe angezeigter Werte um ein Hundertstel abweichen.
 
 - **Ist-Zeit:** abgeschlossene Arbeitsintervalle abzüglich der Pausen. Überschneiden sich Pausen, zählt die gemeinsame Zeit nur einmal.
 - **Soll-Zeit:** Tages-Soll aus dem Arbeitszeitmodell, das am betreffenden Tag gültig ist.
@@ -250,6 +250,10 @@ Unter **Einstellungen → Darstellung** wählst du:
 - Systemeinstellung
 
 Die Auswahl wird lokal in diesem Browser gespeichert. Sie ist geräte- bzw. browserbezogen und nicht Teil des Benutzerprofils.
+
+### Stundenanzeige
+
+Unter **Einstellungen → Stundenanzeige** wählst du zwischen **Stunden und Minuten** (`7:30`) und **Dezimalstunden** (`7,50`). Die Auswahl gilt für dein Konto auf allen Geräten, auch in PDF und CSV. Uhrzeiten wie Kommen und Gehen bleiben Uhrzeiten. In Eingabefeldern für Stunden kannst du immer beide Formen verwenden.
 
 ### Datenexport
 
