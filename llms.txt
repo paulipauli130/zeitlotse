@@ -232,7 +232,8 @@ Common causes:
 - Email not delivered: verify SMTP host/port/TLS/user/password/sender and check spam.
 - Passkeys fail: verify `BETTER_AUTH_URL`, `WEBAUTHN_RP_ID`, HTTPS and exact browser origin.
 - HTTP 403 invalid request origin: ensure `BETTER_AUTH_URL` matches the browser origin and list only necessary additional origins in `TRUSTED_ORIGINS`.
-- Offline action remains pending: reconnect on the same browser profile, reopen the app, sign in, and inspect any server rejection before manually adding another entry.
+- Offline action remains pending: reconnect on the same browser profile, reopen the app, sign in, then check the list of refused actions on the dashboard. Each shows its reason and can be discarded after adding the time manually in the settings.
+- Closing a day fails because no work schedule applies: create a schedule covering that date, or move the start of the existing one.
 - Migration error: inspect app logs; never edit a previously applied migration or delete `schema_migrations`.
 - Update refuses to run: verify branch `main`, clean `git status`, correct `origin`, GitHub access, Docker and Compose v2.
 - Restore fails: verify the encrypted file, GnuPG installation and original backup passphrase. A lost passphrase cannot be recovered from the encrypted dump.

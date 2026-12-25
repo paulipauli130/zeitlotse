@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { addDays, calendarDateSchema } from "@/lib/date-validation";
+import { addDays } from "@/domain/time/calendar";
+import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError, audit, writeRoute } from "@/server/api";
 import { removeTimeEntries, reopenWorkdays } from "@/server/workdays";
 

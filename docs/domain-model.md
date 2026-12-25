@@ -12,10 +12,10 @@
 Besitzer des persönlichen Arbeitszeitkontos und seiner Einstellungen.
 
 ### WorkSchedule
-Arbeitszeitmodell mit Gültigkeitszeitraum, täglicher Sollzeit je Wochentag, Pausenregeln und Zeitzone. Historische Tage referenzieren das damals gültige Modell oder einen Snapshot der angewandten Sollzeit.
+Arbeitszeitmodell mit Gültigkeitszeitraum, täglicher Sollzeit je Wochentag, Pausenregeln und Zeitzone. Abgeschlossene Tage speichern die angewandte Sollzeit und das Modell. Ein befristetes Modell unterbricht das vorherige nur.
 
 ### Workday
-Lokaler Kalendertag mit Status (offen/abgeschlossen), Sollzeit-Snapshot und aggregierten Ergebnissen. Pro Benutzer und lokalem Datum höchstens ein Datensatz.
+Lokaler Kalendertag mit Status (offen/abgeschlossen), Sollzeit und aggregierten Ergebnissen. Maßgeblich ist die beim Abschluss ermittelte Sollzeit; vorher ist sie vorläufig. Pro Benutzer und lokalem Datum höchstens ein Datensatz.
 
 ### TimeEntry
 Zeitintervall mit Typ (Arbeit, manuelle Pause, Berufsschule, Urlaub, Krankheit, Feiertag), Start/Ende, Quelle und Status. Offene Intervalle besitzen kein Ende. Überlappungen werden validiert.
@@ -43,10 +43,13 @@ Protokolliert relevante Änderungen mit Akteur, Aktion, Objekt, Zeitpunkt und Ä
 
 ## Tagesabschluss und Korrekturen
 - Vor Tagesabschluss gelten reguläre Bearbeitungs- und Validierungsregeln.
-- Nach Tagesabschluss werden Änderungen als Korrektur mit Grund und Auditspur verarbeitet.
+- Ohne gültiges Arbeitszeitmodell ist die Sollzeit unbekannt (nicht 0) und der Abschluss nicht möglich.
+- Nach Tagesabschluss sind neue Buchungen und Bearbeitungen gesperrt. Der Saldo lässt sich mit Grund und Auditspur korrigieren.
+- Das Löschen einer Buchung, Abwesenheit, eines Berufsschultags oder Arbeitstags öffnet jeden davon berührten abgeschlossenen Tag wieder. Alle Ledger-Buchungen des Tages, auch Korrekturen, erhalten dabei Gegenbuchungen (`reversal`). Der nächste Abschluss bucht neu.
+- Wird ein Tag aus einer mehrtägigen Abwesenheit gelöscht, bleibt der übrige Zeitraum erhalten.
+- Vergangene Tage mit Sollzeit, aber ohne Erfassung, werden ausgewiesen und erst durch den Abschluss gebucht.
 - Tagesabschluss muss transaktional und idempotent sein.
 - Wiederholte Requests (Doppeltippen oder Offline-Synchronisation) dürfen keine doppelten Einträge oder Ledger-Buchungen erzeugen.
-- Offene Intervalle, Überlappungen oder fehlende Sollzeitkonfiguration müssen klar behandelt werden.
 
 ## Vor Produktivsetzung zu spezifizieren
 Konkrete Pausenregel(n), Rundung, Schicht-/Nachtarbeitszuordnung, Feiertage je Bundesland, halbe Urlaubstage, untertägige Krankheit, mehrtägige Intervalle, Zeitzonenwechsel, Export und Aufbewahrung.

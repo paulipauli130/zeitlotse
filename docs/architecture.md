@@ -7,7 +7,7 @@ Modularer Next.js-Monolith mit klar getrennten Schichten:
 3. Domain: reine TypeScript-Fachlogik ohne Framework- oder Datenbankabhängigkeiten.
 4. Infrastructure: PostgreSQL mit parametrisierten `pg`-Abfragen, Better Auth, SMTP und Offline-Synchronisation.
 
-Reine Zeit- und Intervallregeln sind in Domain-Modulen gekapselt und isoliert testbar. Die persistente Tagesabschlussaggregation läuft derzeit transaktional in SQL; sie muss deshalb zusätzlich durch Datenbank-/API-Integrationstests gegen die Domain-Regeln abgesichert werden.
+Kalender-, Zeitzonen- und Abschlussregeln ohne Datenbankbezug liegen in Domain-Modulen mit eigenen Tests. Die Tagesberechnung (Soll, Arbeitszeit, Pausen, Gutschriften) steht an genau einer Stelle in SQL: `calculateDays` in `src/server/workdays.ts`, genutzt von Abschluss und Auswertung. Integrationstests in `tests/integration/` prüfen sie über die echten Route-Handler gegen PostgreSQL.
 
 ## Vorgesehener Stack
 - Next.js, TypeScript und React
@@ -31,13 +31,13 @@ Bestehende Technologie wird nicht ohne technischen Grund ersetzt.
 - Es gibt keine gemeinsame Team-/Arbeitgeberansicht und keine administrativen Querzugriffe.
 
 ## API
-Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, werden serverseitig validiert und in Datenbanktransaktionen ausgeführt.
+Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, werden serverseitig validiert und in Datenbanktransaktionen ausgeführt. `writeRoute` (`src/server/api.ts`) übernimmt Ursprungsprüfung, Sitzung, Validierung, Transaktion und Fehlerbehandlung und sperrt zuerst die Benutzerzeile, damit parallele Änderungen eines Kontos nacheinander laufen. Unerwartete Fehler werden mit Fehler-ID protokolliert und mit HTTP 500 beantwortet.
 
 ## Datenintegrität
 - PostgreSQL-Constraints für Eindeutigkeit und referenzielle Integrität.
 - Transaktionen für Tagesabschluss und Ledger-Buchungen.
 - Idempotenzschlüssel für wiederholbare Schreiboperationen.
-- Abgeschlossene Ledger-Buchungen werden nicht direkt verändert.
+- Ledger-Buchungen werden nie geändert oder gelöscht; ein wieder geöffneter Tag erhält Gegenbuchungen. Einzige Ausnahme ist die Löschung des gesamten Kontos.
 - Zeitpunkte als UTC-Instant; fachliche Tageszuordnung mit expliziter IANA-Zeitzone.
 - Integer-Minuten für alle Dauern.
 
@@ -68,7 +68,7 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 ## PWA und Offline
 - Offline-Erfassung wird lokal als ausstehende Operation gespeichert und an die angemeldete Benutzer-ID gebunden. Der Service Worker überträgt nur Einträge dieses Kontos; ältere Einträge ohne Kontozuordnung werden nicht automatisch synchronisiert.
 - Jede Operation besitzt eine stabile UUID/Idempotency Key.
-- Synchronisation ist wiederholbar und serverseitig idempotent.
+- Synchronisation ist wiederholbar und serverseitig idempotent. Die Reihenfolge folgt Zeitpunkt und laufender Nummer; endgültig abgelehnte Einträge bleiben zur Klärung gespeichert und halten die übrigen nicht auf.
 - Konflikte werden sichtbar gemacht und nicht stillschweigend überschrieben.
 - Synchronisationsstatus wird im Client eindeutig dargestellt.
 

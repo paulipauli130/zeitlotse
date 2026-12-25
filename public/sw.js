@@ -61,18 +61,18 @@ async function getPendingActions() {
   const db = await openQueueDatabase();
   const items = await new Promise((resolve, reject) => {
     const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
-    request.onsuccess = () => resolve(request.result.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)));
+    request.onsuccess = () => resolve(request.result.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || (a.sequence ?? 0) - (b.sequence ?? 0)));
     request.onerror = () => reject(request.error);
   });
   db.close();
   return items;
 }
 
-async function deletePendingAction(idempotencyKey) {
+async function writeQueue(change) {
   const db = await openQueueDatabase();
   await new Promise((resolve, reject) => {
     const transaction = db.transaction(STORE_NAME, "readwrite");
-    transaction.objectStore(STORE_NAME).delete(idempotencyKey);
+    change(transaction.objectStore(STORE_NAME));
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error);
   });
@@ -94,39 +94,49 @@ async function getSignedInUserId() {
   }
 }
 
+// Keep the behaviour in line with syncPendingClockActions in src/lib/offline-queue.ts.
 async function syncClockQueue() {
   // Never replay a queue item unless it is explicitly bound to this session's user.
   const ownerUserId = await getSignedInUserId();
   if (!ownerUserId) return;
 
-  const storedActions = await getPendingActions();
-  const actions = storedActions.filter((action) => action.ownerUserId === ownerUserId);
+  const actions = (await getPendingActions()).filter((action) => action.ownerUserId === ownerUserId && !action.rejection);
   let synced = 0;
+  let rejected = 0;
+  let failure = null;
   for (const action of actions) {
-    const response = await fetch("/api/v1/clock", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: action.action,
-        idempotencyKey: action.idempotencyKey,
-        occurredAt: action.occurredAt,
-      }),
-    });
-    if (response.status === 401 || !response.ok) break;
-    await deletePendingAction(action.idempotencyKey);
-    synced += 1;
+    let response;
+    try {
+      response = await fetch("/api/v1/clock", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: action.action, idempotencyKey: action.idempotencyKey, occurredAt: action.occurredAt }),
+      });
+    } catch (error) {
+      failure = error;
+      break;
+    }
+    if (response.ok) {
+      await writeQueue((store) => store.delete(action.idempotencyKey));
+      synced += 1;
+    } else if (response.status >= 400 && response.status < 500 && ![401, 403, 408, 429].includes(response.status)) {
+      const body = await response.json().catch(() => ({}));
+      await writeQueue((store) => store.put({ ...action, rejection: body.error || "Vom Server abgelehnt." }));
+      rejected += 1;
+    } else {
+      if (response.status >= 500) failure = new Error("Server nicht erreichbar.");
+      break;
+    }
   }
-  if (synced > 0) {
+  if (synced + rejected > 0) {
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const client of clients) client.postMessage({ type: "ZEITLOTSE_SYNC_COMPLETE", synced });
+    for (const client of clients) client.postMessage({ type: "ZEITLOTSE_SYNC_COMPLETE", synced, rejected });
   }
+  // A failed sync event makes the browser try again later.
+  if (failure) throw failure;
 }
 
 self.addEventListener("sync", (event) => {
-  if (event.tag === "zeitlotse-clock-sync") event.waitUntil(syncClockQueue());
-});
-
-self.addEventListener("message", (event) => {
-  if (event.data?.type === "ZEITLOTSE_SYNC_CLOCK_QUEUE") event.waitUntil(syncClockQueue());
+  if (event.tag === "zeitlotse-clock-sync") event.waitUntil(self.navigator.locks ? self.navigator.locks.request("zeitlotse-clock-sync", syncClockQueue) : syncClockQueue());
 });

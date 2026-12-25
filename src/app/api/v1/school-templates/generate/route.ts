@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { calendarDateSchema, daysBetween } from "@/lib/date-validation";
+import { daysBetween } from "@/domain/time/calendar";
+import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError, audit, writeRoute } from "@/server/api";
 import { ensureWorkday } from "@/server/workdays";
 

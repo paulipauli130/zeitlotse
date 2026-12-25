@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { signOutAndClear } from "@/lib/sign-out";
-import { enqueueClockAction, syncPendingClockActions } from "@/lib/offline-queue";
+import { applyPendingClockActions, discardClockAction, enqueueClockAction, listPendingClockActions, syncPendingClockActions, type PendingClockAction } from "@/lib/offline-queue";
+import { formatMinutes } from "@/lib/format";
+import { useOnline } from "@/lib/use-online";
 import { BrandLogo } from "@/components/brand";
 
 type Summary = {
@@ -20,11 +22,7 @@ type Snapshot = {
   recent_entries: Array<{ id: string; entry_type: string; starts_at: string; ends_at: string | null; note: string | null }> | null;
 };
 
-function durationLabel(minutes: number) {
-  const sign = minutes < 0 ? "−" : "";
-  const absolute = Math.abs(Math.trunc(minutes));
-  return sign + Math.floor(absolute / 60) + ":" + String(absolute % 60).padStart(2, "0");
-}
+const actionLabels = { clock_in: "Kommen", clock_out: "Gehen", break_start: "Pause starten", break_end: "Pause beenden" };
 
 function Icon({ name, size = 18 }: { name: "clock" | "chart" | "settings" | "shield" | "logout" | "arrow" | "calendar" | "refresh" | "sun" | "check"; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -42,14 +40,9 @@ function Icon({ name, size = 18 }: { name: "clock" | "chart" | "settings" | "shi
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-function subscribeToNetwork(callback: () => void) {
-  window.addEventListener("online", callback);
-  window.addEventListener("offline", callback);
-  return () => { window.removeEventListener("online", callback); window.removeEventListener("offline", callback); };
+function formatDay(value: string, timezone?: string) {
+  return new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: timezone || "Europe/Berlin" }).format(new Date(value));
 }
-
-function getNetworkStatus() { return navigator.onLine; }
-function getServerNetworkStatus() { return true; }
 
 function formatTime(value: string, timezone?: string) {
   return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: timezone || "Europe/Berlin" }).format(new Date(value));
@@ -64,9 +57,12 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
   const [now, setNow] = useState(() => new Date());
   const [loading, setLoading] = useState(true);
   const [closing, setClosing] = useState(false);
-  const online = useSyncExternalStore(subscribeToNetwork, getNetworkStatus, getServerNetworkStatus);
+  const [queue, setQueue] = useState<PendingClockAction[]>([]);
+  const online = useOnline();
 
   const refresh = useCallback(async () => {
+    // Offline, the last known state plus the local queue is all there is; that is not an error.
+    if (!navigator.onLine) { setLoading(false); return; }
     try {
       const response = await fetch("/api/v1/clock", { cache: "no-store" });
       if (response.status === 401) { router.replace("/login"); return; }
@@ -84,31 +80,34 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
     }
   }, [router]);
 
+  const synchronize = useCallback(async () => {
+    const result = await syncPendingClockActions(userId);
+    setQueue(await listPendingClockActions(userId));
+    if (result.synced > 0) setMessage(result.synced + " Offline-Buchung(en) synchronisiert.");
+    if (result.error) setMessage(result.error);
+    if (result.synced > 0) await refresh();
+  }, [refresh, userId]);
+
   useEffect(() => {
-    const synchronize = async () => {
-      const result = await syncPendingClockActions(userId);
-      if (result.synced > 0) { setMessage(result.synced + " Offline-Buchung(en) synchronisiert."); await refresh(); }
-      if (result.error) setMessage(result.error);
-      if (result.unassigned > 0) setMessage(result.unassigned + " ältere Offline-Buchung(en) ohne Benutzerzuordnung wurden aus Sicherheitsgründen nicht automatisch übertragen. Bitte prüfe sie manuell.");
-    };
-    void Promise.resolve().then(async () => { await refresh(); await synchronize(); });
+    const retry = () => { if (navigator.onLine) void synchronize().catch(() => setMessage("Offline-Buchungen konnten nicht gelesen werden.")); };
+    void Promise.resolve().then(async () => { await refresh(); setQueue(await listPendingClockActions(userId)); retry(); }).catch(() => undefined);
     const onServiceWorkerMessage = (event: MessageEvent<{ type?: string; synced?: number }>) => {
-      if (event.data?.type === "ZEITLOTSE_SYNC_COMPLETE") {
-        setMessage((event.data.synced || 0) + " Offline-Buchung(en) im Hintergrund synchronisiert.");
-        void refresh();
-      }
+      if (event.data?.type !== "ZEITLOTSE_SYNC_COMPLETE") return;
+      if (event.data.synced) setMessage(event.data.synced + " Offline-Buchung(en) im Hintergrund synchronisiert.");
+      void listPendingClockActions(userId).then(setQueue).catch(() => undefined);
+      void refresh();
     };
-    const refreshInterval = window.setInterval(() => { setNow(new Date()); void refresh(); }, 60_000);
+    const refreshInterval = window.setInterval(() => { void refresh(); retry(); }, 60_000);
     const clockInterval = window.setInterval(() => setNow(new Date()), 1_000);
-    window.addEventListener("online", synchronize);
+    window.addEventListener("online", retry);
     navigator.serviceWorker?.addEventListener("message", onServiceWorkerMessage);
     return () => {
       window.clearInterval(refreshInterval);
       window.clearInterval(clockInterval);
-      window.removeEventListener("online", synchronize);
+      window.removeEventListener("online", retry);
       navigator.serviceWorker?.removeEventListener("message", onServiceWorkerMessage);
     };
-  }, [refresh, userId]);
+  }, [refresh, synchronize, userId]);
 
   async function act(action: "clock_in" | "clock_out" | "break_start" | "break_end") {
     setBusy(true);
@@ -118,30 +117,43 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
       idempotencyKey: crypto.randomUUID(),
       occurredAt: new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString(),
     };
+    const keepLocally = async (text: string) => {
+      await enqueueClockAction(event, userId);
+      setQueue(await listPendingClockActions(userId));
+      setMessage(text);
+    };
     try {
       if (!navigator.onLine) {
-        await enqueueClockAction(event, userId);
-        setMessage("Offline gespeichert. Die Buchung wird bei bestehender Verbindung synchronisiert.");
+        await keepLocally("Offline gespeichert. Die Buchung wird bei bestehender Verbindung synchronisiert.");
         return;
       }
-      const response = await fetch("/api/v1/clock", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(event),
-      });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) setMessage(data.error || "Buchung fehlgeschlagen.");
-      else await refresh();
-    } catch {
-      try {
-        await enqueueClockAction(event, userId);
-        setMessage("Verbindung unterbrochen. Buchung wurde lokal gespeichert.");
-      } catch {
-        setMessage("Buchung konnte nicht gespeichert werden. Bitte Verbindung prüfen und erneut versuchen.");
+      // Earlier actions have to arrive first, so this one joins the end of the queue.
+      if (queue.some((item) => !item.rejection)) {
+        await keepLocally("");
+        await synchronize();
+        return;
       }
+      let response: Response;
+      try {
+        response = await fetch("/api/v1/clock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event) });
+      } catch {
+        await keepLocally("Verbindung unterbrochen. Buchung wurde lokal gespeichert.");
+        return;
+      }
+      if (response.ok) { await refresh(); return; }
+      const data = await response.json().catch(() => ({})) as { error?: string };
+      setMessage(data.error || "Buchung fehlgeschlagen.");
+    } catch {
+      setMessage("Buchung konnte nicht gespeichert werden. Bitte Verbindung prüfen und erneut versuchen.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function discard(item: PendingClockAction) {
+    if (!window.confirm("Diese nicht übertragene Buchung verwerfen?")) return;
+    await discardClockAction(item.idempotencyKey);
+    setQueue(await listPendingClockActions(userId));
   }
 
   async function closeDay() {
@@ -158,7 +170,7 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
       });
       const result = await response.json() as { error?: string; balanceMinutes?: number };
       if (!response.ok) setMessage(result.error || "Tagesabschluss fehlgeschlagen.");
-      else { setMessage("Tag abgeschlossen. Tagesbilanz: " + durationLabel(result.balanceMinutes || 0) + " h"); await refresh(); }
+      else { setMessage("Tag abgeschlossen. Tagesbilanz: " + formatMinutes(result.balanceMinutes || 0) + " h"); await refresh(); }
     } catch {
       setMessage("Der Tagesabschluss konnte nicht übertragen werden.");
     } finally {
@@ -175,8 +187,10 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
     router.refresh();
   }
 
-  const clockedIn = Boolean(snapshot?.open_work);
-  const onBreak = Boolean(snapshot?.open_break);
+  const { working: clockedIn, onBreak } = applyPendingClockActions({ working: Boolean(snapshot?.open_work), onBreak: Boolean(snapshot?.open_break) }, queue);
+  const startedAt = queue.findLast((item) => item.action === "clock_in" && !item.rejection)?.occurredAt ?? snapshot?.open_work?.starts_at;
+  const waiting = queue.filter((item) => !item.rejection);
+  const refused = queue.filter((item) => item.rejection);
   const monthProgress = useMemo(() => {
     if (!summary?.totals.targetMinutes) return 0;
     return Math.min(100, Math.max(0, Math.round(summary.totals.actualMinutes / summary.totals.targetMinutes * 100)));
@@ -222,9 +236,9 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
             </section>
 
             <section className="zeit-stat-grid" aria-label="Kennzahlen">
-              <article className="zeit-stat-card zeit-stat-primary"><div className="zeit-stat-top"><span>Arbeitszeit heute</span><span className="zeit-stat-icon"><Icon name="clock" size={17} /></span></div><strong>{durationLabel(snapshot?.live_work_minutes || 0)}<small> h</small></strong><p>{onBreak ? "Pause läuft gerade" : clockedIn ? "Deine Zeit läuft" : "Noch nicht eingestempelt"}</p><div className="zeit-stat-foot"><span className={"zeit-pill " + (onBreak ? "pause" : clockedIn ? "working" : "idle")}><i />{onBreak ? "In der Pause" : clockedIn ? "Eingestempelt" : "Nicht aktiv"}</span></div></article>
-              <article className="zeit-stat-card"><div className="zeit-stat-top"><span>Gleitzeitkonto</span><span className="zeit-stat-icon"><Icon name="chart" size={17} /></span></div><strong className={(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0) < 0 ? "negative" : ""}>{durationLabel(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0)}<small> h</small></strong><p>Dein gesamter Saldo</p><div className="zeit-stat-foot"><span className="zeit-stat-detail">Fortlaufend berechnet</span></div></article>
-              <article className="zeit-stat-card"><div className="zeit-stat-top"><span>Monat bisher</span><span className="zeit-stat-icon"><Icon name="calendar" size={17} /></span></div><strong>{durationLabel(summary?.totals.actualMinutes || 0)}<small> h</small></strong><p>Ist-Zeit im laufenden Monat</p><div className="zeit-stat-foot"><span className="zeit-stat-detail">Soll {durationLabel(summary?.totals.targetMinutes || 0)} h</span><span className="zeit-stat-detail">{monthProgress}%</span></div><div className="zeit-progress"><span style={{ width: monthProgress + "%" }} /></div></article>
+              <article className="zeit-stat-card zeit-stat-primary"><div className="zeit-stat-top"><span>Arbeitszeit heute</span><span className="zeit-stat-icon"><Icon name="clock" size={17} /></span></div><strong>{formatMinutes(snapshot?.live_work_minutes || 0)}<small> h</small></strong><p>{onBreak ? "Pause läuft gerade" : clockedIn ? "Deine Zeit läuft" : "Noch nicht eingestempelt"}</p><div className="zeit-stat-foot"><span className={"zeit-pill " + (onBreak ? "pause" : clockedIn ? "working" : "idle")}><i />{onBreak ? "In der Pause" : clockedIn ? "Eingestempelt" : "Nicht aktiv"}</span></div></article>
+              <article className="zeit-stat-card"><div className="zeit-stat-top"><span>Gleitzeitkonto</span><span className="zeit-stat-icon"><Icon name="chart" size={17} /></span></div><strong className={(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0) < 0 ? "negative" : ""}>{formatMinutes(summary?.lifetimeBalanceMinutes ?? snapshot?.balance_minutes ?? 0)}<small> h</small></strong><p>Dein gesamter Saldo</p><div className="zeit-stat-foot"><span className="zeit-stat-detail">Fortlaufend berechnet</span></div></article>
+              <article className="zeit-stat-card"><div className="zeit-stat-top"><span>Monat bisher</span><span className="zeit-stat-icon"><Icon name="calendar" size={17} /></span></div><strong>{formatMinutes(summary?.totals.actualMinutes || 0)}<small> h</small></strong><p>Ist-Zeit im laufenden Monat</p><div className="zeit-stat-foot"><span className="zeit-stat-detail">Soll {formatMinutes(summary?.totals.targetMinutes || 0)} h</span><span className="zeit-stat-detail">{monthProgress}%</span></div><div className="zeit-progress"><span style={{ width: monthProgress + "%" }} /></div></article>
             </section>
 
             <div className="zeit-workspace-grid">
@@ -232,20 +246,26 @@ export function Dashboard({ userId, isAdmin }: { userId: string; isAdmin: boolea
                 <div className="zeit-panel-heading"><div><p className="zeit-section-kicker">ZEITERFASSUNG</p><h2>Dein Arbeitstag</h2></div><span className="zeit-panel-date"><Icon name="sun" size={15} /> Heute</span></div>
                 <div className="zeit-clock-state">
                   <div className={"zeit-state-mark " + (onBreak ? "is-break" : clockedIn ? "is-running" : "")}><Icon name={onBreak ? "sun" : "clock"} size={21} /></div>
-                  <div><strong>{onBreak ? "Zeit für eine Pause." : clockedIn ? "Du bist auf der Uhr." : "Bereit, wenn du es bist."}</strong><p>{snapshot?.open_work ? "Gestartet um " + formatTime(snapshot.open_work.starts_at, snapshot.timezone) + " Uhr" : "Starte deine Erfassung mit einem Klick."}</p></div>
+                  <div><strong>{onBreak ? "Zeit für eine Pause." : clockedIn ? "Du bist auf der Uhr." : "Bereit, wenn du es bist."}</strong><p>{clockedIn && startedAt ? "Gestartet um " + formatTime(startedAt, snapshot?.timezone) + " Uhr" : "Starte deine Erfassung mit einem Klick."}</p></div>
                 </div>
                 <div className="zeit-action-grid">
                   {!clockedIn ? <button disabled={busy || loading} onClick={() => void act("clock_in")} className="zeit-action zeit-action-primary"><span>KOMMEN</span><small>Arbeitszeit starten <Icon name="arrow" size={15} /></small></button> : <button disabled={busy || onBreak} onClick={() => void act("clock_out")} className="zeit-action zeit-action-primary"><span>GEHEN</span><small>Arbeitszeit beenden <Icon name="arrow" size={15} /></small></button>}
                   {clockedIn && (onBreak ? <button disabled={busy} onClick={() => void act("break_end")} className="zeit-action zeit-action-secondary"><span>PAUSE BEENDEN</span><small>Zurück an die Arbeit <Icon name="arrow" size={15} /></small></button> : <button disabled={busy} onClick={() => void act("break_start")} className="zeit-action zeit-action-secondary"><span>PAUSE STARTEN</span><small>Erholung gehört dazu <Icon name="arrow" size={15} /></small></button>)}
                 </div>
-                {!clockedIn && <button disabled={busy || closing || loading} onClick={() => void closeDay()} className="zeit-close-day">{closing ? "Wird abgeschlossen …" : "Arbeitstag abschließen"} <Icon name="arrow" size={14} /></button>}
+                {!clockedIn && !waiting.length && <button disabled={busy || closing || loading} onClick={() => void closeDay()} className="zeit-close-day">{closing ? "Wird abgeschlossen …" : "Arbeitstag abschließen"} <Icon name="arrow" size={14} /></button>}
                 {message && <p role="status" className="zeit-feedback">{message}</p>}
+                {waiting.length > 0 && <p role="status" className="zeit-feedback">{waiting.length} Buchung(en) warten auf die Übertragung.</p>}
+                {refused.length > 0 && <div role="alert" className="zeit-feedback">
+                  <strong>Nicht übernommene Buchungen</strong>
+                  <p>Trage fehlende Zeiten in den <Link href="/settings#manual-entry" className="underline">Einstellungen</Link> nach und verwirf danach den Eintrag.</p>
+                  <ul>{refused.map((item) => <li key={item.idempotencyKey} className="mt-2 flex flex-wrap items-center justify-between gap-2"><span>{actionLabels[item.action]} · {formatDay(item.occurredAt, snapshot?.timezone)} {formatTime(item.occurredAt, snapshot?.timezone)} · {item.rejection}</span><button onClick={() => void discard(item)} className="underline">Verwerfen</button></li>)}</ul>
+                </div>}
               </section>
 
               <section className="zeit-panel zeit-entries-panel">
                 <div className="zeit-panel-heading"><div><p className="zeit-section-kicker">DEIN VERLAUF</p><h2>Letzte Buchungen</h2></div><button onClick={() => void refresh()} className="zeit-icon-button" aria-label="Buchungen aktualisieren"><Icon name="refresh" /></button></div>
                 <div className="zeit-entry-list">
-                  {snapshot?.recent_entries?.length ? snapshot.recent_entries.slice(0, 6).map((entry) => <div key={entry.id} className="zeit-entry"><span className={"zeit-entry-marker " + (entry.entry_type === "work" ? "work" : "break")} /><div className="zeit-entry-main"><strong>{entry.entry_type === "work" ? "Arbeitszeit" : "Pause"}</strong><small>{new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }).format(new Date(entry.starts_at))}</small></div><div className="zeit-entry-time"><strong>{formatTime(entry.starts_at, snapshot.timezone)} – {entry.ends_at ? formatTime(entry.ends_at, snapshot.timezone) : "läuft"}</strong><small>{entry.ends_at ? "Erfasst" : "Offener Eintrag"}</small></div></div>) : <div className="zeit-empty"><span><Icon name="calendar" size={22} /></span><strong>Noch ist es ruhig.</strong><p>Deine Buchungen erscheinen hier, sobald du startest.</p></div>}
+                  {snapshot?.recent_entries?.length ? snapshot.recent_entries.slice(0, 6).map((entry) => <div key={entry.id} className="zeit-entry"><span className={"zeit-entry-marker " + (entry.entry_type === "work" ? "work" : "break")} /><div className="zeit-entry-main"><strong>{entry.entry_type === "work" ? "Arbeitszeit" : "Pause"}</strong><small>{formatDay(entry.starts_at, snapshot.timezone)}</small></div><div className="zeit-entry-time"><strong>{formatTime(entry.starts_at, snapshot.timezone)} – {entry.ends_at ? formatTime(entry.ends_at, snapshot.timezone) : "läuft"}</strong><small>{entry.ends_at ? "Erfasst" : "Offener Eintrag"}</small></div></div>) : <div className="zeit-empty"><span><Icon name="calendar" size={22} /></span><strong>Noch ist es ruhig.</strong><p>Deine Buchungen erscheinen hier, sobald du startest.</p></div>}
                 </div>
                 <a href="/reports" className="zeit-text-link">Zum vollständigen Journal <Icon name="arrow" size={15} /></a>
               </section>

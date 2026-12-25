@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { pool } from "@/lib/auth";
-import { offsetDateTimeSchema, addDays } from "@/lib/date-validation";
+import { addDays } from "@/domain/time/calendar";
+import { offsetDateTimeSchema } from "@/lib/date-validation";
 import { ApiError, audit, readRoute, writeRoute } from "@/server/api";
 import { parseDateFilter } from "@/server/date-filter";
 import { assertDaysOpen, ensureWorkday, localDateSpan, removeTimeEntries } from "@/server/workdays";

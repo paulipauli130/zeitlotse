@@ -5,19 +5,51 @@ export type PendingClockAction = {
   occurredAt: string;
   /** Missing only on legacy entries created before user-scoped queues were introduced. */
   ownerUserId?: string;
+  /** Order of creation; several actions can fall into the same minute. */
+  sequence?: number;
+  /** Set when the server refused the action for good. It is kept for the user but not sent again. */
+  rejection?: string;
 };
+
+export type SyncResult = { synced: number; rejected: number; error?: string };
 
 const DATABASE = "zeitlotse-offline";
 const STORE = "pending-clock-actions";
 
 export function partitionPendingClockActions(actions: PendingClockAction[], ownerUserId: string) {
   const owned: PendingClockAction[] = [];
-  let unassigned = 0;
+  const unassigned: PendingClockAction[] = [];
   for (const action of actions) {
-    if (!action.ownerUserId) unassigned += 1;
+    if (!action.ownerUserId) unassigned.push(action);
     else if (action.ownerUserId === ownerUserId) owned.push(action);
   }
   return { owned, unassigned };
+}
+
+export function comparePendingClockActions(a: PendingClockAction, b: PendingClockAction): number {
+  return a.occurredAt.localeCompare(b.occurredAt) || (a.sequence ?? 0) - (b.sequence ?? 0);
+}
+
+/** A 4xx answer will not change on a retry, except for missing sign-in, origin or rate limits. */
+export function isFinalRejection(status: number): boolean {
+  return status >= 400 && status < 500 && ![401, 403, 408, 429].includes(status);
+}
+
+type ClockState = { working: boolean; onBreak: boolean };
+
+/** The state after the waiting actions, so that the matching buttons are offered while offline. */
+export function applyPendingClockActions(state: ClockState, actions: PendingClockAction[]): ClockState {
+  return actions.filter((action) => !action.rejection).reduce((current, { action }) => {
+    if (action === "clock_in") return { working: true, onBreak: false };
+    if (action === "clock_out") return { working: false, onBreak: false };
+    return { working: current.working, onBreak: action === "break_start" };
+  }, state);
+}
+
+let lastSequence = 0;
+function nextSequence(): number {
+  lastSequence = Math.max(Date.now(), lastSequence + 1);
+  return lastSequence;
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -34,72 +66,81 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export async function enqueueClockAction(action: Omit<PendingClockAction, "ownerUserId">, ownerUserId: string): Promise<void> {
-  if (!ownerUserId) throw new Error("Offline-Buchung kann keinem Benutzerkonto zugeordnet werden.");
+async function write(change: (store: IDBObjectStore) => void): Promise<void> {
   const db = await openDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(STORE, "readwrite");
-    transaction.objectStore(STORE).put({ ...action, ownerUserId });
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error || new Error("Offline-Buchung konnte nicht gespeichert werden."));
-    transaction.onabort = () => reject(transaction.error || new Error("Offline-Buchung wurde abgebrochen."));
-  });
-  db.close();
   try {
-    const registration = await navigator.serviceWorker?.ready;
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, "readwrite");
+      change(transaction.objectStore(STORE));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = transaction.onabort = () => reject(transaction.error || new Error("Offline-Buchung konnte nicht gespeichert werden."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function enqueueClockAction(action: Pick<PendingClockAction, "idempotencyKey" | "action" | "occurredAt">, ownerUserId: string): Promise<void> {
+  if (!ownerUserId) throw new Error("Offline-Buchung kann keinem Benutzerkonto zugeordnet werden.");
+  await write((store) => store.put({ ...action, ownerUserId, sequence: nextSequence() }));
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration();
     const syncRegistration = registration as (ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } }) | undefined;
     await syncRegistration?.sync?.register("zeitlotse-clock-sync");
-  } catch { /* Online-page synchronization remains the fallback. */ }
+  } catch { /* The open page synchronises on its own as well. */ }
 }
 
-async function listPending(): Promise<PendingClockAction[]> {
+export const discardClockAction = (idempotencyKey: string) => write((store) => store.delete(idempotencyKey));
+
+/** Waiting and refused actions of this account, plus entries from before queues were bound to one. */
+export async function listPendingClockActions(ownerUserId: string): Promise<PendingClockAction[]> {
   const db = await openDatabase();
-  const items = await new Promise<PendingClockAction[]>((resolve, reject) => {
-    const request = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
-    request.onsuccess = () => resolve((request.result as PendingClockAction[]).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)));
-    request.onerror = () => reject(request.error || new Error("Offline-Buchungen konnten nicht gelesen werden."));
-  });
-  db.close();
-  return items;
-}
-
-async function removePending(idempotencyKey: string): Promise<void> {
-  const db = await openDatabase();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(STORE, "readwrite");
-    transaction.objectStore(STORE).delete(idempotencyKey);
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error || new Error("Offline-Buchung konnte nicht entfernt werden."));
-  });
-  db.close();
-}
-
-export async function syncPendingClockActions(ownerUserId: string): Promise<{ synced: number; remaining: number; unassigned: number; error?: string }> {
-  const { owned: pending, unassigned } = partitionPendingClockActions(await listPending(), ownerUserId);
-  let synced = 0;
-  for (const action of pending) {
-    let response: Response;
-    try {
-      response = await fetch("/api/v1/clock", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: action.action,
-          idempotencyKey: action.idempotencyKey,
-          occurredAt: action.occurredAt,
-        }),
-      });
-    } catch {
-      return { synced, remaining: pending.length - synced, unassigned, error: "Keine Verbindung. Buchungen bleiben lokal gespeichert." };
-    }
-    if (response.status === 401) return { synced, remaining: pending.length - synced, unassigned, error: "Bitte erneut anmelden, um Offline-Buchungen zu synchronisieren." };
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({})) as { error?: string };
-      return { synced, remaining: pending.length - synced, unassigned, error: body.error || "Eine Offline-Buchung benötigt eine manuelle Prüfung." };
-    }
-    await removePending(action.idempotencyKey);
-    synced += 1;
+  try {
+    const items = await new Promise<PendingClockAction[]>((resolve, reject) => {
+      const request = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
+      request.onsuccess = () => resolve(request.result as PendingClockAction[]);
+      request.onerror = () => reject(request.error || new Error("Offline-Buchungen konnten nicht gelesen werden."));
+    });
+    const { owned, unassigned } = partitionPendingClockActions(items.sort(comparePendingClockActions), ownerUserId);
+    return [...unassigned.map((item) => ({ ...item, rejection: "Ohne Benutzerzuordnung gespeichert und deshalb nicht übertragen." })), ...owned];
+  } finally {
+    db.close();
   }
-  return { synced, remaining: 0, unassigned };
+}
+
+/** Page and service worker must not send the queue at the same time. */
+function exclusive<T>(work: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request("zeitlotse-clock-sync", work) as Promise<T> : work();
+}
+
+/** Keep the behaviour in line with syncClockQueue in public/sw.js. */
+export function syncPendingClockActions(ownerUserId: string): Promise<SyncResult> {
+  return exclusive(async () => {
+    const result: SyncResult = { synced: 0, rejected: 0 };
+    const pending = (await listPendingClockActions(ownerUserId)).filter((action) => !action.rejection);
+    for (const action of pending) {
+      let response: Response;
+      try {
+        response = await fetch("/api/v1/clock", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: action.action, idempotencyKey: action.idempotencyKey, occurredAt: action.occurredAt }),
+        });
+      } catch {
+        return { ...result, error: "Keine Verbindung. Buchungen bleiben lokal gespeichert." };
+      }
+      if (response.ok) {
+        await discardClockAction(action.idempotencyKey);
+        result.synced += 1;
+      } else if (isFinalRejection(response.status)) {
+        const body = await response.json().catch(() => ({})) as { error?: string };
+        await write((store) => store.put({ ...action, rejection: body.error || "Vom Server abgelehnt." }));
+        result.rejected += 1;
+      } else {
+        return { ...result, error: response.status === 401 ? "Bitte erneut anmelden, um Offline-Buchungen zu synchronisieren." : "Der Server ist gerade nicht erreichbar. Buchungen bleiben lokal gespeichert." };
+      }
+    }
+    return result;
+  });
 }

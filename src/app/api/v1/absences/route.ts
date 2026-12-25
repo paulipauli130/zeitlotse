@@ -1,7 +1,8 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { pool } from "@/lib/auth";
-import { addDays, calendarDateSchema, daysBetween } from "@/lib/date-validation";
+import { addDays, daysBetween } from "@/domain/time/calendar";
+import { calendarDateSchema } from "@/lib/date-validation";
 import { ApiError, audit, readRoute, writeRoute } from "@/server/api";
 import { assertDaysOpen, assertNoDayConflict, calculateDays, ensureWorkday, reopenWorkdays } from "@/server/workdays";
 

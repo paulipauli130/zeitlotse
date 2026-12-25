@@ -1,0 +1,62 @@
+import { useState } from "react";
+import { apiFetch } from "@/lib/api-client";
+import { formatCalendarDate, todayIn } from "@/lib/format";
+import type { Schedule, SectionProps } from "../types";
+import { deleteLink, editLink, Field, Hint, listClass, primaryButton, rowClass, secondaryButton, Section, useList, weekdays } from "../ui";
+
+const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
+type Minutes = Record<`${(typeof days)[number]}Minutes`, number>;
+
+const fromSchedule = (item: Schedule) => ({
+  name: item.name, validFrom: item.valid_from, validUntil: item.valid_until ?? "",
+  ...Object.fromEntries(days.map((day) => [day + "Minutes", item[`${day}_minutes`]])) as Minutes,
+});
+const defaults: Minutes = { mondayMinutes: 480, tuesdayMinutes: 480, wednesdayMinutes: 480, thursdayMinutes: 480, fridayMinutes: 480, saturdayMinutes: 0, sundayMinutes: 0 };
+
+export function ScheduleSection({ timezone, busy, run }: SectionProps) {
+  const { items, load, error } = useList<Schedule>("/api/v1/work-schedules");
+  const empty = () => ({ name: "Arbeitszeitmodell", validFrom: todayIn(timezone), validUntil: "", ...defaults });
+  const [form, setForm] = useState(empty);
+  const [editId, setEditId] = useState("");
+  const reset = () => { setEditId(""); setForm(empty()); };
+
+  const save = () => run(async () => {
+    await apiFetch("/api/v1/work-schedules", { method: editId ? "PATCH" : "POST", body: { ...form, validUntil: form.validUntil || null, ...(editId ? { id: editId } : {}) } });
+    reset();
+    await load();
+  });
+  const remove = (item: Schedule) => {
+    if (!window.confirm("Arbeitszeitmodell wirklich löschen? Das vorherige Modell gilt dann weiter. Modelle, mit denen bereits Tage abgeschlossen wurden, können nicht gelöscht werden.")) return;
+    void run(async () => { await apiFetch("/api/v1/work-schedules", { method: "DELETE", body: { id: item.id } }); if (editId === item.id) reset(); await load(); });
+  };
+
+  return (
+    <Section title="Arbeitszeitmodelle">
+      <Hint>Abgeschlossene Tage behalten ihre Sollzeit, offene Tage übernehmen Änderungen. Nach einem befristeten Modell gilt automatisch wieder das vorherige.</Hint>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Field label="Bezeichnung" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+        <Field label="Gültig ab" type="date" value={form.validFrom} onChange={(event) => setForm({ ...form, validFrom: event.target.value })} />
+        <Field label="Gültig bis (optional, exklusiv)" type="date" value={form.validUntil} onChange={(event) => setForm({ ...form, validUntil: event.target.value })} />
+        {days.map((day, index) => (
+          <Field key={day} label={weekdays[index] + " (Minuten)"} type="number" min="0" max="1440" step="1" value={form[`${day}Minutes`]} onChange={(event) => setForm({ ...form, [`${day}Minutes`]: Number(event.target.value) })} />
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button disabled={busy} onClick={() => void save()} className={primaryButton}>{editId ? "Änderungen speichern" : "Arbeitszeitmodell hinzufügen"}</button>
+        {editId && <button onClick={reset} className={secondaryButton}>Abbrechen</button>}
+      </div>
+      {error}
+      <ul className={listClass}>
+        {items.map((item) => (
+          <li key={item.id} className={rowClass}>
+            <span><strong>{item.name}</strong> · ab {formatCalendarDate(item.valid_from)}{item.valid_until ? " bis vor " + formatCalendarDate(item.valid_until) : " · unbefristet"}</span>
+            <span className="flex gap-3">
+              <button onClick={() => { setEditId(item.id); setForm(fromSchedule(item)); }} className={editLink}>Bearbeiten</button>
+              <button disabled={busy} onClick={() => remove(item)} className={deleteLink}>Löschen</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}

@@ -125,6 +125,7 @@ Für den Serverbetrieb werden die Abhängigkeiten im mehrstufigen Docker-Build i
 - Dependabot schlägt wöchentlich Updates für npm, Docker-Images und GitHub Actions auf `dev` vor. Images sind per Digest und Actions per Commit-SHA festgelegt.
 - Pakete für die Anmeldung (`better-auth`, `@better-auth/passkey`, `kysely`) sind exakt festgelegt und werden bewusst aktualisiert.
 - ESLint bleibt auf Version 9, bis die von `eslint-config-next` eingebundenen Plugins Version 10 unterstützen.
+- `better-call` ist zweimal installiert, weil `better-auth` und `@better-auth/passkey` unterschiedliche Versionen fest vorgeben. Eine erzwungene gemeinsame Version wäre von beiden Paketen ungetestet; die Dopplung entfällt, sobald sie dieselbe Version verlangen.
 - Nach geänderten Laufzeit-Paketen `node scripts/third-party-notices.mjs` ausführen; die CI prüft `THIRD_PARTY_NOTICES.md`.
 
 Die Tabellen oben dokumentieren die direkten Projekt-Abhängigkeiten. Transitive npm-Pakete werden nicht einzeln aufgelistet, da sie aus den Abhängigkeiten der direkten Pakete entstehen und im Lockfile vollständig festgehalten sind.

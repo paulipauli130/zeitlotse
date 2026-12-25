@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { readClientDiagnostics, type ClientDiagnosticEvent } from "@/lib/diagnostics";
+import { useOnline } from "@/lib/use-online";
 
 type ServerEvent = {
   timestamp: string;
@@ -27,6 +28,7 @@ type ServerInfo = {
 type HealthInfo = { status?: string; service?: string; database?: string; timestamp?: string };
 
 export function DiagnosticsClient() {
+  const online = useOnline();
   const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [serverError, setServerError] = useState("");
@@ -153,7 +155,7 @@ export function DiagnosticsClient() {
           <div className="mt-4 space-y-2 text-sm">
             <p className="flex items-center justify-between gap-4"><span className="text-slate-500">App-Verbindung</span><strong className="text-slate-800">{health?.status ?? (loading ? "Wird geprüft …" : "Unbekannt")}</strong></p>
             <p className="flex items-center justify-between gap-4"><span className="text-slate-500">Datenbank</span><strong className="text-slate-800">{health?.database ?? serverInfo?.database?.status ?? "Unbekannt"}</strong></p>
-            <p className="flex items-center justify-between gap-4"><span className="text-slate-500">Netzwerk im Browser</span><strong className="text-slate-800">{typeof navigator !== "undefined" && navigator.onLine ? "Online" : "Offline"}</strong></p>
+            <p className="flex items-center justify-between gap-4"><span className="text-slate-500">Netzwerk im Browser</span><strong className="text-slate-800">{online ? "Online" : "Offline"}</strong></p>
             {serverInfo?.app && <p className="flex items-center justify-between gap-4"><span className="text-slate-500">App-Version</span><strong className="text-slate-800">{serverInfo.app.version}</strong></p>}
           </div>
           {serverError && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{serverError} Der Bericht enthält trotzdem alle lokal verfügbaren Browserdaten.</p>}
