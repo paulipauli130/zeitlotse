@@ -493,7 +493,7 @@ Kontrolliere in dieser Reihenfolge:
 4. Abwesenheits- oder Berufsschulgutschriften.
 5. Ob der Tag bereits abgeschlossen wurde.
 
-Laufende Arbeitszeit wird live angezeigt, ist aber noch nicht endgültig in das Journal übernommen. Die Auswertung zeigt Zeiten in Stunden und Minuten (`hh:mm`), nicht als Dezimalstunden.
+Laufende Arbeitszeit wird live angezeigt, ist aber noch nicht endgültig in das Journal übernommen. Ob die Auswertung Stunden und Minuten oder Dezimalstunden zeigt, legt jede Person unter **Einstellungen → Stundenanzeige** fest.
 
 ### Update-Skript bricht ab
 

@@ -279,7 +279,7 @@ Die Auswahl wird lokal in diesem Browser gespeichert. Sie ist geräte- bzw. brow
 
 ### Stundenanzeige
 
-Unter **Einstellungen → Stundenanzeige** wählst du zwischen **Stunden und Minuten** (`7:30`) und **Dezimalstunden** (`7,50`). Die Auswahl gilt für dein Konto auf allen Geräten, auch in PDF und CSV. Uhrzeiten wie Kommen und Gehen bleiben Uhrzeiten. In Eingabefeldern für Stunden kannst du immer beide Formen verwenden.
+Unter **Einstellungen → Stundenanzeige** wählst du jederzeit zwischen **Normale Stunden und Minuten** (`7:30`) und **Dezimalstunden (Industriestunden)** (`7,50`). Die Auswahl gilt für dein Konto auf allen Geräten, auch in PDF und CSV. Uhrzeiten wie Kommen und Gehen bleiben Uhrzeiten. In Eingabefeldern für Stunden kannst du immer beide Formen verwenden.
 
 ### Datenexport
 

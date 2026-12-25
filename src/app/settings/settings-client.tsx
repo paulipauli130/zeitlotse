@@ -38,9 +38,9 @@ export function SettingsClient({ timezone }: { timezone: string }) {
       <ThemeSettings />
       {/* Sticky, because the forms are far below the top of this long page. */}
       {message && <p role="status" className="sticky top-2 z-10 mt-4 rounded-xl border border-[var(--line)] bg-slate-50 p-3 text-sm shadow-sm">{message}</p>}
+      <TimeFormatSection {...props} />
       <ProfileSection {...props} profile={profile} />
       {profile && <ReportDetailsSection {...props} profile={profile} />}
-      <TimeFormatSection {...props} />
       <Section title="Benachrichtigungen">
         <Hint>Lass dich per Push-Nachricht oder E-Mail an fehlende Tage, vergessenes Ausstempeln oder deinen Gleitzeitsaldo erinnern.</Hint>
         <Link href="/settings/notifications" className={"mt-4 inline-flex text-sm " + primaryButton}>Benachrichtigungen einstellen</Link>

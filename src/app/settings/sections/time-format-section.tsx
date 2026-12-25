@@ -6,8 +6,8 @@ import type { SectionProps } from "../types";
 import { Hint, Section } from "../ui";
 
 const options: Array<{ value: TimeFormat; label: string; description: string }> = [
-  { value: "clock", label: "Stunden und Minuten", description: "Siebeneinhalb Stunden erscheinen als 7:30 h." },
-  { value: "decimal", label: "Dezimalstunden", description: "Siebeneinhalb Stunden erscheinen als 7,50 h." },
+  { value: "clock", label: "Normale Stunden und Minuten", description: "Siebeneinhalb Stunden erscheinen als 7:30 h." },
+  { value: "decimal", label: "Dezimalstunden (Industriestunden)", description: "Siebeneinhalb Stunden erscheinen als 7,50 h." },
 ];
 
 export function TimeFormatSection({ busy, run }: SectionProps) {
