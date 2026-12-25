@@ -18,6 +18,7 @@ test("the operator's details from the administration appear on the public privac
   await page.context().clearCookies();
   await page.goto("/privacy");
   await expect(page.getByText("Beispiel <b>GmbH</b>")).toBeVisible();
+  await expect(page.getByText("nicht Ende-zu-Ende-verschlüsselt")).toBeVisible();
   await expect(page.getByText("12345 Musterstadt")).toBeVisible();
   await expect(page.getByRole("link", { name: "datenschutz@example.test" })).toBeVisible();
   await expect(page.getByText(/noch nicht vollständig.*Eingesetzte Dienstleister/)).toBeVisible();

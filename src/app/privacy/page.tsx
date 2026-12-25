@@ -29,8 +29,29 @@ export default async function PrivacyPage() {
       <h2 className="text-xl font-bold">3. Zweck und Zugriffstrennung</h2>
       <p>Die Daten dienen ausschließlich der persönlichen Arbeitszeitverwaltung und dem sicheren Betrieb. Datensätze werden einem Benutzerkonto zugeordnet. Anwendungsabfragen müssen serverseitig auf die ID der angemeldeten Sitzung beschränkt sein. Andere Benutzer erhalten über die Anwendung keinen Zugriff auf diese Daten. Administratoren sehen in der Nutzerverwaltung nur Kontokennung, Rolle, Monat der Anlage und Sicherheitsstatus.</p>
       {privacy.legalBasis && <><h3 className="font-bold">Rechtsgrundlage</h3><Entry>{privacy.legalBasis}</Entry></>}
-      <h2 className="text-xl font-bold">4. Speicherung und Sicherheit</h2>
-      <p>Die Anwendung verwendet PostgreSQL auf dem Server, Passwort-Hashing mit Argon2id, geschützte Sitzungs-Cookies, Mehrfaktor-Authentifizierung und HTTPS im produktiven Betrieb. Datenbankzugriffe sind auf das interne Docker-Netz beschränkt. Für echte Verschlüsselung ruhender Daten muss der Betreiber zusätzlich den Datenträger bzw. das Dateisystem des Servers mit LUKS/dm-crypt verschlüsseln und Backups separat verschlüsselt aufbewahren. Dateirechte allein sind keine Verschlüsselung. Der Verschlüsselungsschlüssel darf nicht auf demselben ungeschützten Datenträger liegen.</p>
+      <h2 id="security" className="text-xl font-bold">4. Privatsphäre und Verschlüsselung</h2>
+      <h3 className="font-bold">Deine Privatsphäre</h3>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>Zeitlotse enthält keine Werbung, kein Tracking und keine Analysedienste. Cookies dienen nur der Anmeldung.</li>
+        <li>Andere Nutzer sehen deine Zeiten nicht. Auch die Nutzerverwaltung zeigt weder Namen noch E-Mail-Adressen oder Zeitdaten.</li>
+        <li>Benachrichtigungen per E-Mail und Push enthalten keine Zeiten, Tage oder Salden.</li>
+      </ul>
+      <h3 className="font-bold">So sind die Daten geschützt</h3>
+      <ul className="list-disc space-y-1 pl-5">
+        <li><strong>Übertragung:</strong> Im produktiven Betrieb läuft die Verbindung verschlüsselt über HTTPS. Du erkennst es daran, dass die Adresse mit „https://“ beginnt.</li>
+        <li><strong>Passwort:</strong> Gespeichert wird nur ein Hash (Argon2id). Dein Passwort lässt sich daraus nicht auslesen.</li>
+        <li><strong>Zugangsdaten:</strong> Schlüssel der Authenticator-App, Einmal- und Recovery-Codes sowie Links zu iCal-Kalendern liegen verschlüsselt in der Datenbank.</li>
+        <li><strong>Backups:</strong> Die Backup-Funktion von Zeitlotse verschlüsselt Datenbank-Backups mit AES-256.</li>
+      </ul>
+      <h3 className="font-bold">Was du wissen solltest</h3>
+      <p>Arbeitszeiten, Abwesenheiten, Name und E-Mail-Adresse sind nicht Ende-zu-Ende-verschlüsselt. Wer den Server betreibt und Zugriff auf die Datenbank hat, kann sie technisch lesen. Ob zusätzlich der Datenträger des Servers verschlüsselt ist, hängt vom Betreiber ab.</p>
+      {privacy.security && <><h3 className="font-bold">Zusätzliche Schutzmaßnahmen des Betreibers</h3><Entry>{privacy.security}</Entry></>}
+      <h3 className="font-bold">Das kannst du selbst tun</h3>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>Nutze ein eigenes, langes Passwort und schütze dein Konto mit einem Passkey oder zweitem Faktor.</li>
+        <li>Sperre dein Gerät. Buchungen ohne Netz liegen bis zur Übertragung unverschlüsselt im Browser.</li>
+        <li>Melde dich auf fremden Geräten wieder ab und bewahre exportierte Dateien sicher auf. PDF, CSV und Datenexport sind nicht verschlüsselt.</li>
+      </ul>
       <h2 className="text-xl font-bold">5. Empfänger und Drittlandübermittlung</h2>
       <p>Je nach Serverkonfiguration können der Hostinganbieter, E-Mail-Versanddienstleister und technische Infrastruktur-Anbieter Zugriff auf erforderliche Verbindungs- oder Betriebsdaten haben. Beim Eintragen gesetzlicher Feiertage ruft der Server das gewählte Jahr beim Feiertagsdienst Nager.Date (nagerholidays.com) ab; Konto-, Zeit- und Bundeslanddaten werden dabei nicht übermittelt. Ruft ein Benutzer einen gespeicherten iCal-Link ab, verbindet sich der Server mit dem Anbieter dieses Kalenders. Schaltet ein Benutzer Push-Nachrichten ein, übergibt der Server verschlüsselte Hinweise ohne Zeitdaten an den Push-Dienst des Browserherstellers (zum Beispiel Apple, Google, Mozilla oder Microsoft, auch außerhalb der EU); gespeichert wird dafür die Geräteadresse bei diesem Dienst. Die Updateprüfung durch Administratoren fragt GitHub ab, ohne Daten der Installation zu übermitteln.</p>
       {privacy.providers && <><h3 className="font-bold">Eingesetzte Dienstleister</h3><Entry>{privacy.providers}</Entry></>}
