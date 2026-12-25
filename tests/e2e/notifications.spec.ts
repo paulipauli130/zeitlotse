@@ -54,11 +54,17 @@ test("push messages are turned on per device and shown by the service worker", a
   await expect(page.getByRole("button", { name: "Testnachricht senden" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  const devtools = await context.newCDPSession(page);
-  const registrationId = new Promise<string>((resolve) => devtools.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => { if (registrations[0]) resolve(registrations[0].registrationId); }));
-  await devtools.send("ServiceWorker.enable");
-  await devtools.send("ServiceWorker.deliverPushMessage", { origin: baseURL!, registrationId: await registrationId, data: JSON.stringify({ title: "Deine Arbeitszeit läuft noch", body: "Text", tag: "1" }) });
-  await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((item) => item.title))).toEqual(["Deine Arbeitszeit läuft noch"]);
+  // Not every test browser has a notification display, so the call to it is recorded instead.
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  const shown = await worker.evaluate(() => {
+    const scope = self as unknown as { registration: ServiceWorkerRegistration; dispatchEvent(event: Event): boolean; PushEvent: new (type: string, init: { data: string }) => Event };
+    const calls: unknown[] = [];
+    scope.registration.showNotification = async (title, options) => { calls.push([title, options?.body, options?.tag]); };
+    scope.dispatchEvent(new scope.PushEvent("push", { data: JSON.stringify({ title: "Deine Arbeitszeit läuft noch", body: "Text", tag: "1" }) }));
+    scope.dispatchEvent(new scope.PushEvent("push", { data: "no JSON" }));
+    return calls;
+  });
+  expect(shown).toEqual([["Deine Arbeitszeit läuft noch", "Text", "1"], ["Zeitlotse", "Es gibt etwas Neues.", undefined]]);
 
   await page.getByRole("button", { name: "Ausschalten", exact: true }).click();
   await expect(page.getByRole("button", { name: "Auf diesem Gerät einschalten" })).toBeVisible();
