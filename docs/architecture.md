@@ -5,14 +5,14 @@ Modularer Next.js-Monolith mit klar getrennten Schichten:
 1. Presentation: responsive React-Oberfläche, mobile-first, installierbare PWA.
 2. Application: Use Cases für Kommen, Gehen, Pause, Tagesabschluss, Korrektur und Abwesenheit.
 3. Domain: reine TypeScript-Fachlogik ohne Framework- oder Datenbankabhängigkeiten.
-4. Infrastructure: PostgreSQL mit Drizzle und gezielten `pg`-Abfragen, Better Auth, SMTP und Offline-Synchronisation.
+4. Infrastructure: PostgreSQL mit parametrisierten `pg`-Abfragen, Better Auth, SMTP und Offline-Synchronisation.
 
-Reine Zeit- und Intervallregeln sind in Domain-Modulen gekapselt und isoliert testbar. Die persistente Tagesabschlussaggregation läuft derzeit transaktional in SQL; sie muss deshalb zusätzlich durch Datenbank-/API-Integrationstests gegen die Domain-Regeln abgesichert werden.
+Kalender-, Zeitzonen- und Abschlussregeln ohne Datenbankbezug liegen in Domain-Modulen mit eigenen Tests. Die Tagesberechnung (Soll, Arbeitszeit, Pausen, Gutschriften) steht an genau einer Stelle in SQL: `calculateDays` in `src/server/workdays.ts`, genutzt von Abschluss und Auswertung. Integrationstests in `tests/integration/` prüfen sie über die echten Route-Handler gegen PostgreSQL.
 
 ## Vorgesehener Stack
 - Next.js, TypeScript und React
 - Tailwind CSS und projektspezifische React-Komponenten
-- PostgreSQL und Drizzle ORM
+- PostgreSQL mit `pg`; Better Auth nutzt Kysely
 - Better Auth für Authentifizierung, Sessions, E-Mail-OTP, TOTP und Passkeys/WebAuthn
 - Zod für Eingabevalidierung
 - Vitest für Unit-/Integrationstests
@@ -31,13 +31,13 @@ Bestehende Technologie wird nicht ohne technischen Grund ersetzt.
 - Es gibt keine gemeinsame Team-/Arbeitgeberansicht und keine administrativen Querzugriffe.
 
 ## API
-Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, werden serverseitig validiert und in Datenbanktransaktionen ausgeführt.
+Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, werden serverseitig validiert und in Datenbanktransaktionen ausgeführt. `writeRoute` (`src/server/api.ts`) übernimmt Ursprungsprüfung, Sitzung, Validierung, Transaktion und Fehlerbehandlung und sperrt zuerst die Benutzerzeile, damit parallele Änderungen eines Kontos nacheinander laufen. Unerwartete Fehler werden mit Fehler-ID protokolliert und mit HTTP 500 beantwortet.
 
 ## Datenintegrität
 - PostgreSQL-Constraints für Eindeutigkeit und referenzielle Integrität.
 - Transaktionen für Tagesabschluss und Ledger-Buchungen.
 - Idempotenzschlüssel für wiederholbare Schreiboperationen.
-- Abgeschlossene Ledger-Buchungen werden nicht direkt verändert.
+- Ledger-Buchungen werden nie geändert oder gelöscht; ein wieder geöffneter Tag erhält Gegenbuchungen. Einzige Ausnahme ist die Löschung des gesamten Kontos.
 - Zeitpunkte als UTC-Instant; fachliche Tageszuordnung mit expliziter IANA-Zeitzone.
 - Integer-Minuten für alle Dauern.
 
@@ -45,7 +45,9 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Argon2id für lokale Passwort-Hashes (64 MiB Speicher, drei Iterationen, vier Lanes).
 - Mehrfaktor-Authentifizierung (MFA) mit einzeln verwaltbaren Faktoren: E-Mail-OTP, Passkeys/WebAuthn und TOTP-Authenticator-Apps (RFC 6238, kompatibel mit Google Authenticator).
 - E-Mail-OTP: verifizierte E-Mail-Adresse, kurze Ablaufzeit, Einmalverwendung, verschlüsselte Speicherung des Codes, begrenzte Fehlversuche, Account-Lockout und Rate-Limits.
-- SMTP-Konfiguration ausschließlich über Secrets/Umgebungsvariablen; Absenderadresse `noreply@paulbuettner.de`. Die Mailbox-Adresse allein ist keine SMTP-Konfiguration.
+- SMTP-Konfiguration über `/admin` (Passwort verschlüsselt gespeichert) oder Umgebungsvariablen. TLS ist Pflicht; eine Änderung des Mailservers verlangt die erneute Eingabe des SMTP-Passworts.
+- E-Mail-Codes gelten nur für Konten ohne eingerichtete Authenticator-App. Bei Verlust der App dienen Recovery-Codes als Ersatz.
+- Änderungen in der Administration verlangen das aktuelle Passwort. Änderungen an Passwort oder MFA melden alle anderen Geräte ab.
 - Passkeys: serverseitig validierte WebAuthn-Challenges mit Origin-/RP-ID-Prüfung, User Verification und Einmalverwendung; nur Credential Public Key und Metadaten speichern.
 - TOTP-Secrets nach Enrollment-Verifikation verschlüsselt speichern; Better Auth verwendet dafür das Auth-Secret.
 - E-Mail-OTP-Codes und Recovery-Codes werden mit dem Auth-Secret verschlüsselt in PostgreSQL abgelegt. Verifikationskennungen (u. a. Passwort-Reset- und MFA-Challenge-IDs) werden vor der Speicherung gehasht.
@@ -53,7 +55,10 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Die Anwendung besitzt Audit-Ereignisse für fachliche Datenänderungen. Eine vollständige Auditierung sämtlicher Better-Auth-MFA-Faktoränderungen ist derzeit noch nicht durchgängig implementiert und bleibt eine offene Härtungsaufgabe.
 - Sichere HttpOnly-, Secure- und SameSite-Cookies für Sessions.
 - CSRF-Schutz für cookie-authentifizierte schreibende Requests über Origin-Prüfung; Anfragen ohne Origin werden nur bei explizitem `Sec-Fetch-Site: same-origin` akzeptiert.
-- Rate-Limits und Brute-Force-Schutz für Login und sensible Endpunkte.
+- Rate-Limits pro Client-IP und zusätzlich pro Konto für Login, E-Mail-Codes und Passwortbestätigung. Die Kontolimits liegen im Arbeitsspeicher und gelten für genau einen App-Prozess.
+- Content Security Policy mit Nonce je Seitenaufruf (`src/proxy.ts`).
+- Eigene Datenbankrolle ohne Eigentümerrechte für die App; Journal und Audit-Ereignisse sind für sie nur anfügbar.
+- Container laufen ohne Linux-Capabilities und mit schreibgeschütztem Dateisystem.
 - Serverseitige Zod-Validierung; Clientdaten gelten nie als vertrauenswürdig.
 - Audit Events für relevante Änderungen.
 - Secrets ausschließlich über Umgebungsvariablen oder Secret Stores.
@@ -63,7 +68,7 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 ## PWA und Offline
 - Offline-Erfassung wird lokal als ausstehende Operation gespeichert und an die angemeldete Benutzer-ID gebunden. Der Service Worker überträgt nur Einträge dieses Kontos; ältere Einträge ohne Kontozuordnung werden nicht automatisch synchronisiert.
 - Jede Operation besitzt eine stabile UUID/Idempotency Key.
-- Synchronisation ist wiederholbar und serverseitig idempotent.
+- Synchronisation ist wiederholbar und serverseitig idempotent. Die Reihenfolge folgt Zeitpunkt und laufender Nummer; endgültig abgelehnte Einträge bleiben zur Klärung gespeichert und halten die übrigen nicht auf.
 - Konflikte werden sichtbar gemacht und nicht stillschweigend überschrieben.
 - Synchronisationsstatus wird im Client eindeutig dargestellt.
 

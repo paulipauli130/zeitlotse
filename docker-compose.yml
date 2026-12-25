@@ -1,40 +1,84 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+x-app-hardening: &app-hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: *logging
+  networks:
+    - zeitlotse-internal
+
 services:
-  app:
+  # Runs once per start with the owner role: migrations and privileges of the restricted app role.
+  migrate:
+    <<: *app-hardening
+    image: zeitlotse-app
     build:
       context: .
       dockerfile: Dockerfile
+    command: ["node", "scripts/migrate.mjs"]
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-zeitlotse}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-zeitlotse}
+      APP_DB_USER: zeitlotse_app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-${POSTGRES_PASSWORD}}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app-hardening
+    image: zeitlotse-app
+    pull_policy: never
     container_name: zeitlotse-app
     restart: unless-stopped
     environment:
       NODE_ENV: production
       HOSTNAME: 0.0.0.0
       PORT: 3000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-zeitlotse}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-zeitlotse}
+      # The app connects without owner or superuser rights and cannot change or delete ledger rows.
+      DATABASE_URL: postgresql://zeitlotse_app:${APP_DB_PASSWORD:-${POSTGRES_PASSWORD}}@db:5432/${POSTGRES_DB:-zeitlotse}
       AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET fehlt in .env}
-      BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN:-}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3180}
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-x-forwarded-for}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_ALLOW_PLAINTEXT: ${SMTP_ALLOW_PLAINTEXT:-false}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-Zeitlotse <noreply@example.invalid>}
       APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Berlin}
-      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
     ports:
       - "127.0.0.1:${APP_PORT:-3180}:3000"
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1001,gid=1001
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     depends_on:
       db:
         condition: service_healthy
-    networks:
-      - zeitlotse-internal
+      migrate:
+        condition: service_completed_successfully
 
   db:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     container_name: zeitlotse-db
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-zeitlotse}
       POSTGRES_USER: ${POSTGRES_USER:-zeitlotse}

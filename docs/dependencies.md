@@ -13,21 +13,16 @@ Diese Pakete werden für den Betrieb der Anwendung benötigt.
 | `better-auth` | Authentifizierung, Sitzungen, E-Mail-Verifizierung, Passwort-Reset und Zwei-Faktor-Funktionen. |
 | `@better-auth/passkey` | Passkey-/WebAuthn-Integration als Better-Auth-Plugin. |
 | `@node-rs/argon2` | Argon2id-Passwort-Hashing und Passwortprüfung. |
-| `drizzle-orm` | TypeScript-ORM und typisierte Datenbankzugriffe auf PostgreSQL. |
-| `postgres` | postgres.js-Treiber für Drizzle sowie den versionierten SQL-Migrationsrunner. |
-| `pg` | node-postgres-Pool für Better Auth und zusätzliche Authentifizierungs-/Kontodatenbankabfragen. |
+| `kysely` | Datenbankschicht von Better Auth, setzt auf dem `pg`-Pool auf. |
+| `pg` | node-postgres-Pool für alle Abfragen der Anwendung. |
+| `postgres` | postgres.js-Treiber für die Startskripte `scripts/migrate.mjs` und `scripts/start.mjs`. |
 | `nodemailer` | Versand von Verifizierungs-, Passwort-Reset- und E-Mail-OTP-Nachrichten über SMTP. |
 | `qrcode` | Erzeugung von QR-Codes für die Einrichtung eines TOTP-Authenticators. |
 | `zod` | Serverseitige Validierung von API-Eingaben und Datenstrukturen. |
 
 ### Warum zwei PostgreSQL-Treiber?
 
-Die beiden Treiber sind derzeit bewusst parallel vorhanden und erfüllen unterschiedliche Aufgaben:
-
-- `postgres` (postgres.js) wird von Drizzle und `scripts/migrate.mjs` verwendet.
-- `pg` (node-postgres) stellt den Connection-Pool bereit, den Better Auth verwendet; darüber laufen auch explizite Authentifizierungs- und Kontenabfragen.
-
-Eine Zusammenführung wäre eine Architekturänderung und sollte erst nach Prüfung der Better-Auth-Adapter-Kompatibilität und vollständigen Integrationstests erfolgen.
+Die Anwendung nutzt ausschließlich den `pg`-Pool aus `src/lib/db-pool.ts`. `postgres` läuft nur in den kurzlebigen Startskripten vor der Anwendung.
 
 ## 2. Entwicklungs- und Test-Abhängigkeiten (npm `devDependencies`)
 
@@ -56,10 +51,11 @@ Diese Komponenten werden nicht über npm installiert, sind aber für Installatio
 |---|---|---|
 | Node.js 22 | Build und lokale Entwicklung; im Dockerfile als Basisimage | Next.js, TypeScript-Build, Migrationen und npm-Skripte. |
 | npm | Build und Entwicklung | Installation anhand des Lockfiles, Skripte und Dependency-Audit. |
-| Git | Installation und Updates | Klonen des privaten Repositories und Fast-Forward-Updates. |
+| Git | Installation und Updates | Klonen des öffentlichen Repositories und Fast-Forward-Updates. |
+| OpenSSL, curl | Installation und Updates | Erzeugen der Zufallswerte, Health-Check und Docker-Paketschlüssel. |
 | Docker Engine | Serverbetrieb | Ausführung der App- und Datenbankcontainer. |
 | Docker Compose v2 | Serverbetrieb | Orchestrierung der Container und Volumes. |
-| PostgreSQL 17 (Docker-Image `postgres:17-alpine`) | Serverbetrieb | Persistente Speicherung; das Datenbank-Image wird separat von Docker bezogen. |
+| PostgreSQL 17 (Docker-Image `postgres:17-alpine`) | Serverbetrieb | Persistente Speicherung; per Digest festgelegt, `scripts/update.sh` lädt es bei Änderungen neu. |
 | GnuPG (`gpg`) | Für verschlüsselte Backups/Wiederherstellungen | OpenPGP-/AES-256-Verschlüsselung und Entschlüsselung der Datenbank-Backups. |
 | SMTP-Server und Zugangsdaten | Für Registrierung und E-Mail-Funktionen erforderlich | E-Mail-Verifizierung, Passwort-Reset und E-Mail-OTP. Ohne SMTP-Konfiguration wird die Registrierung bewusst abgewiesen. |
 | Browser mit WebAuthn-Unterstützung | Für Passkeys | Passkey-Registrierung und -Anmeldung; im Produktivbetrieb ist HTTPS erforderlich. |
@@ -76,14 +72,17 @@ Die vollständige Vorlage liegt in [`.env.example`](../.env.example). Die tatsä
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL-Verbindung | Wird im Compose-Betrieb aus den PostgreSQL-Variablen zusammengesetzt; für lokale Entwicklung separat setzen. |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Datenbankinitialisierung | Passwort muss zum bestehenden PostgreSQL-Volume passen. |
+| `APP_DB_PASSWORD` | Passwort der eingeschränkten Datenbankrolle `zeitlotse_app` | Wird von `install.sh`/`update.sh` erzeugt. Fehlt es, gilt übergangsweise `POSTGRES_PASSWORD`. |
 | `AUTH_SECRET` | Signierung/Verschlüsselung der Authentifizierung | Mindestens 32 Zeichen; als starkes Secret generieren. |
 | `BOOTSTRAP_TOKEN` | Schutz der allerersten Registrierung | Nur für die Ersteinrichtung; nicht öffentlich weitergeben. |
 | `BETTER_AUTH_URL` | Öffentliche Origin der Authentifizierung | Muss exakt zur Browser-Origin passen. |
 | `WEBAUTHN_RP_ID` | WebAuthn-Relying-Party-ID | Im Produktivbetrieb Domainname ohne Schema oder Port. |
-| `TRUSTED_ORIGINS` | Zusätzliche vertrauenswürdige Origins | Kommagetrennte Liste; nur tatsächlich benötigte Origins eintragen. |
+| `TRUSTED_ORIGINS` | Zusätzliche vertrauenswürdige Origins | Kommagetrennte Liste exakter Origins; Platzhalter werden ignoriert. |
+| `CLIENT_IP_HEADER`, `TRUSTED_PROXIES` | Client-IP hinter einem Reverse Proxy | Siehe [Installationsanleitung](installation.md#client-ip-hinter-dem-reverse-proxy). |
+| `SMTP_ALLOW_PLAINTEXT` | SMTP ohne TLS erlauben | Standard `false`; nur für ein Relay auf demselben Host. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | SMTP-Versand | SMTP_HOST, SMTP_USER und SMTP_PASSWORD sind für Registrierung und Mailversand nötig. |
 | `APP_PORT` | Host-Port der Web-App | Standard: 3180; Bindung bleibt auf localhost. |
-| `APP_TIMEZONE` | Standard-Zeitzone des Betriebs | Standard: `Europe/Berlin`. |
+| `APP_TIMEZONE` | Zeitzone neuer Konten | Vorgabe bis zur Änderung unter `/admin`; Standard `Europe/Berlin`. |
 
 Zusätzliche Backup-Konfiguration wie `BACKUP_ENCRYPTION_PASSPHRASE` wird vom Installations-/Backup-Skript verwaltet und muss getrennt vom verschlüsselten Backup sicher verwahrt werden.
 
@@ -104,6 +103,9 @@ npm run typecheck
 npm test
 npm run test:e2e
 
+# Integrationstests; legen auf dem angegebenen Server eine eigene Wegwerf-Datenbank an
+TEST_DATABASE_URL=postgresql://postgres:PASSWORT@127.0.0.1:5432/postgres npm run test:integration
+
 # Produktions-Build
 npm run build
 ```
@@ -119,6 +121,12 @@ Für den Serverbetrieb werden die Abhängigkeiten im mehrstufigen Docker-Build i
 - `npm ci` installiert reproduzierbar anhand des Lockfiles und schlägt fehl, wenn Manifest und Lockfile nicht zusammenpassen.
 - Änderungen an direkten Abhängigkeiten müssen gemeinsam mit dem aktualisierten `package-lock.json` committet werden.
 - Nach Updates sind `npm audit`, Linting, Typprüfung, Unit-Tests, E2E-Tests und Produktions-Build auszuführen.
+
+- Dependabot schlägt wöchentlich Updates für npm, Docker-Images und GitHub Actions auf `dev` vor. Images sind per Digest und Actions per Commit-SHA festgelegt.
+- Pakete für die Anmeldung (`better-auth`, `@better-auth/passkey`, `kysely`) sind exakt festgelegt und werden bewusst aktualisiert.
+- ESLint bleibt auf Version 9, bis die von `eslint-config-next` eingebundenen Plugins Version 10 unterstützen.
+- `better-call` ist zweimal installiert, weil `better-auth` und `@better-auth/passkey` unterschiedliche Versionen fest vorgeben. Eine erzwungene gemeinsame Version wäre von beiden Paketen ungetestet; die Dopplung entfällt, sobald sie dieselbe Version verlangen.
+- Nach geänderten Laufzeit-Paketen `node scripts/third-party-notices.mjs` ausführen; die CI prüft `THIRD_PARTY_NOTICES.md`.
 
 Die Tabellen oben dokumentieren die direkten Projekt-Abhängigkeiten. Transitive npm-Pakete werden nicht einzeln aufgelistet, da sie aus den Abhängigkeiten der direkten Pakete entstehen und im Lockfile vollständig festgehalten sind.
 

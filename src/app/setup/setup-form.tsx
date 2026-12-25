@@ -16,7 +16,7 @@ export function SetupForm() {
     void fetch("/api/setup/status", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Datenbank ist noch nicht bereit.");
-        const data = (await response.json()) as { setupAvailable: boolean; smtpConfigured: boolean };
+        const data = (await response.json()) as { setupAvailable: boolean };
         setAvailable(data.setupAvailable);
       })
       .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Einrichtung nicht verfügbar."));

@@ -1,22 +1,23 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isTrustedRequestOrigin } from "@/server/security";
+import { readJson } from "@/server/request-body";
 import { requireAdminApi } from "@/server/admin-api";
+import { confirmPassword } from "@/server/reauth";
+import { isKnownTimezone } from "@/server/timezone";
 import { getAdminSettings, saveAdminSettings } from "@/server/admin-settings";
 
 export const runtime = "nodejs";
 const schema = z.object({
-  smtpHost: z.string().max(255),
+  smtpHost: z.string().trim().max(255).regex(/^[A-Za-z0-9.:_-]*$/),
   smtpPort: z.number().int().min(1).max(65535),
   smtpSecure: z.boolean(),
-  smtpUser: z.string().max(255),
+  smtpUser: z.string().trim().max(255),
   smtpPassword: z.string().max(500).optional(),
-  smtpFrom: z.string().max(255),
-  betterAuthUrl: z.string().url().max(500),
-  webauthnRpId: z.string().min(1).max(255),
-  trustedOrigins: z.string().max(2000),
+  smtpFrom: z.string().trim().max(255),
   allowRegistration: z.boolean(),
-  defaultTimezone: z.string().min(1).max(100),
+  defaultTimezone: z.string().max(100).refine(isKnownTimezone),
+  currentPassword: z.string().min(1).max(128),
 });
 
 export async function GET() {
@@ -31,20 +32,20 @@ export async function PATCH(request: Request) {
   if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
   const admin = await requireAdminApi();
   if (!admin) return NextResponse.json({ error: "Admin-Berechtigung erforderlich." }, { status: 403 });
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  const parsed = await schema.safeParseAsync(await readJson(request));
   if (!parsed.success) return NextResponse.json({ error: "Ungültige Konfiguration.", details: parsed.error.flatten() }, { status: 400 });
 
-  const value = parsed.data;
-  try {
-    new Intl.DateTimeFormat("de-DE", { timeZone: value.defaultTimezone });
-    const authUrl = new URL(value.betterAuthUrl);
-    if (!["http:", "https:"].includes(authUrl.protocol)) throw new Error("INVALID_URL");
-    if (value.trustedOrigins.split(",").map((item) => item.trim()).filter(Boolean).some((item) => {
-      const parsedOrigin = new URL(item);
-      return parsedOrigin.origin !== item.replace(/\/$/, "");
-    })) throw new Error("INVALID_ORIGIN");
-  } catch {
-    return NextResponse.json({ error: "Zeitzone, Auth-URL oder zusätzliche Origins sind ungültig." }, { status: 400 });
+  const { currentPassword, smtpPassword, ...value } = parsed.data;
+  const confirmation = await confirmPassword(admin.userId, currentPassword);
+  if (confirmation === "blocked") return NextResponse.json({ error: "Zu viele falsche Passworteingaben. Versuche es in 15 Minuten erneut." }, { status: 429 });
+  if (confirmation === "invalid") return NextResponse.json({ error: "Das aktuelle Passwort ist falsch." }, { status: 403 });
+
+  const current = await getAdminSettings();
+  const changed = (Object.keys(value) as Array<keyof typeof value>).filter((key) => value[key] !== current[key]);
+  // The stored SMTP password must not be sent to a server chosen later without knowing it.
+  const connectionChanged = changed.some((key) => ["smtpHost", "smtpPort", "smtpSecure", "smtpUser"].includes(key));
+  if (connectionChanged && value.smtpHost && current.smtpPasswordConfigured && !smtpPassword) {
+    return NextResponse.json({ error: "Gib bei geändertem SMTP-Server, Port, TLS-Modus oder Benutzer auch das SMTP-Passwort erneut ein." }, { status: 400 });
   }
 
   await saveAdminSettings({
@@ -52,18 +53,14 @@ export async function PATCH(request: Request) {
     smtp_port: String(value.smtpPort),
     smtp_secure: String(value.smtpSecure),
     smtp_user: value.smtpUser,
-    ...(value.smtpPassword ? { smtp_password: value.smtpPassword } : {}),
+    ...(smtpPassword ? { smtp_password: smtpPassword } : {}),
     smtp_from: value.smtpFrom,
-    better_auth_url: value.betterAuthUrl,
-    webauthn_rp_id: value.webauthnRpId,
-    trusted_origins: value.trustedOrigins,
     registration_enabled: String(value.allowRegistration),
     app_timezone: value.defaultTimezone,
-  }, admin.userId);
+  }, admin.userId, [...changed, ...(smtpPassword ? ["smtpPassword"] : [])]);
 
   return NextResponse.json({
     success: true,
-    restartRequired: true,
-    message: "Konfiguration gespeichert. SMTP, Auth-URL, Passkey-RP-ID und Origins werden nach einem App-Neustart aktiv.",
+    message: "Konfiguration gespeichert. Die Änderungen sind sofort aktiv.",
   }, { headers: { "Cache-Control": "no-store, private" } });
 }

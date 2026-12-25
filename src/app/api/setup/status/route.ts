@@ -14,7 +14,6 @@ export async function GET() {
     return NextResponse.json(
       {
         setupAvailable: !initialized && Boolean(setup.rows[0]?.key_available),
-        smtpConfigured: Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

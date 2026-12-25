@@ -7,3 +7,10 @@ node_modules
 npm-debug.log*
 coverage
 backups
+.zeitlotse-restore.*
+.vitest
+test-results
+playwright-report
+tests
+docs
+.github

@@ -1,93 +1,63 @@
-import { NextResponse } from "next/server";
-import { headers } from "next/headers";
+import type { PoolClient } from "pg";
 import { z } from "zod";
-import { isTrustedRequestOrigin } from "@/server/security";
-import { auth, pool } from "@/lib/auth";
+import { pool } from "@/lib/auth";
 import { calendarDateSchema } from "@/lib/date-validation";
+import { ApiError, audit, readRoute, writeRoute } from "@/server/api";
 
 export const runtime = "nodejs";
-const schema = z.object({
+
+const fields = z.object({
   weekday: z.number().int().min(1).max(7),
   validFrom: calendarDateSchema,
   validUntil: calendarDateSchema.nullable().optional(),
   creditMinutes: z.number().int().min(0).max(1440).default(480),
 });
-
-export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const result = await pool.query("SELECT * FROM school_day_templates WHERE user_id = $1 ORDER BY weekday, valid_from DESC", [session.user.id]);
-  return NextResponse.json(result.rows, { headers: { "Cache-Control": "no-store, private" } });
-}
-
-export async function POST(request: Request) {
-  if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Ungültige Vorlage.", details: parsed.error.flatten() }, { status: 400 });
-  const value = parsed.data;
-  if (value.validUntil && value.validUntil <= value.validFrom) return NextResponse.json({ error: "Das Enddatum muss nach dem Startdatum liegen." }, { status: 400 });
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query("SELECT id FROM app_users WHERE id = $1 FOR UPDATE", [session.user.id]);
-    const overlap = await client.query(
-      "SELECT 1 FROM school_day_templates WHERE user_id = $1 AND weekday = $2 AND active = true AND valid_from < COALESCE($4::date, 'infinity'::date) AND COALESCE(valid_until, 'infinity'::date) > $3::date LIMIT 1",
-      [session.user.id, value.weekday, value.validFrom, value.validUntil || null],
-    );
-    if (overlap.rowCount) throw new Error("TEMPLATE_OVERLAP");
-    const result = await client.query(
-      "INSERT INTO school_day_templates (user_id, weekday, valid_from, valid_until, credit_minutes) VALUES ($1,$2,$3,$4,$5) RETURNING *",
-      [session.user.id, value.weekday, value.validFrom, value.validUntil || null, value.creditMinutes],
-    );
-    await client.query("COMMIT");
-    return NextResponse.json(result.rows[0], { status: 201 });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    const code = error instanceof Error ? error.message : "";
-    return NextResponse.json({ error: code === "TEMPLATE_OVERLAP" ? "Für diesen Wochentag existiert bereits eine überlappende Vorlage." : "Vorlage konnte nicht gespeichert werden." }, { status: code === "TEMPLATE_OVERLAP" ? 409 : 400 });
-  } finally { client.release(); }
-}
-
-const updateSchema = schema.extend({ id: z.string().uuid() });
+const updateSchema = fields.extend({ id: z.string().uuid() });
 const idSchema = z.object({ id: z.string().uuid() });
 
-export async function PATCH(request: Request) {
-  if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed = updateSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Ungültige Vorlagendaten." }, { status: 400 });
-  const { id, ...value } = parsed.data;
-  if (value.validUntil && value.validUntil <= value.validFrom) return NextResponse.json({ error: "Das Enddatum muss nach dem Startdatum liegen." }, { status: 400 });
-  const client=await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query("SELECT id FROM app_users WHERE id=$1 FOR UPDATE",[session.user.id]);
-    const current=await client.query("SELECT id FROM school_day_templates WHERE id=$1 AND user_id=$2 AND active=true FOR UPDATE",[id,session.user.id]);
-    if(!current.rowCount) throw new Error("NOT_FOUND");
-    const overlap=await client.query("SELECT 1 FROM school_day_templates WHERE user_id=$1 AND id<>$2 AND active=true AND weekday=$3 AND valid_from < COALESCE($5::date,'infinity'::date) AND COALESCE(valid_until,'infinity'::date) > $4::date LIMIT 1",[session.user.id,id,value.weekday,value.validFrom,value.validUntil||null]);
-    if(overlap.rowCount) throw new Error("TEMPLATE_OVERLAP");
-    const updated=await client.query("UPDATE school_day_templates SET weekday=$3,valid_from=$4,valid_until=$5,credit_minutes=$6 WHERE id=$1 AND user_id=$2 RETURNING *",[id,session.user.id,value.weekday,value.validFrom,value.validUntil||null,value.creditMinutes]);
-    await client.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id,details) VALUES($1,$1,'school_template.updated','school_template',$2,$3::jsonb)",[session.user.id,id,JSON.stringify(value)]);
-    await client.query("COMMIT");
-    return NextResponse.json(updated.rows[0]);
-  } catch(error) {
-    await client.query("ROLLBACK");
-    const code=error instanceof Error?error.message:"";
-    return NextResponse.json({error:code==="NOT_FOUND"?"Berufsschulvorlage nicht gefunden.":code==="TEMPLATE_OVERLAP"?"Für diesen Wochentag existiert bereits eine überlappende Vorlage.":"Vorlage konnte nicht geändert werden."},{status:code==="NOT_FOUND"?404:code==="TEMPLATE_OVERLAP"?409:400});
-  } finally {client.release();}
+async function checkTemplate(client: PoolClient, userId: string, value: z.infer<typeof fields>, id: string | null) {
+  if (value.validUntil && value.validUntil <= value.validFrom) throw new ApiError("Das Enddatum muss nach dem Startdatum liegen.", 400);
+  const overlap = await client.query(
+    `SELECT 1 FROM school_day_templates WHERE user_id = $1 AND id IS DISTINCT FROM $2::uuid AND active AND weekday = $3
+       AND valid_from < COALESCE($5::date, 'infinity') AND COALESCE(valid_until, 'infinity') > $4::date LIMIT 1`,
+    [userId, id, value.weekday, value.validFrom, value.validUntil ?? null],
+  );
+  if (overlap.rowCount) throw new ApiError("Für diesen Wochentag existiert bereits eine überlappende Vorlage.");
 }
 
-export async function DELETE(request: Request) {
-  if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  const parsed=idSchema.safeParse(await request.json().catch(()=>null));
-  if(!parsed.success) return NextResponse.json({error:"Ungültige Vorlagen-ID."},{status:400});
-  const result=await pool.query("UPDATE school_day_templates SET active=false WHERE id=$1 AND user_id=$2 AND active=true RETURNING id",[parsed.data.id,session.user.id]);
-  if(!result.rowCount) return NextResponse.json({error:"Berufsschulvorlage nicht gefunden."},{status:404});
-  await pool.query("INSERT INTO audit_events(user_id,actor_user_id,action,entity_type,entity_id) VALUES($1,$1,'school_template.deleted','school_template',$2)",[session.user.id,parsed.data.id]);
-  return NextResponse.json({success:true});
-}
+export const GET = readRoute("Vorlagen konnten nicht geladen werden.", async ({ userId }) =>
+  (await pool.query("SELECT * FROM school_day_templates WHERE user_id = $1 ORDER BY weekday, valid_from DESC", [userId])).rows);
+
+export const POST = writeRoute({ schema: fields, invalid: "Ungültige Vorlage.", failed: "Vorlage konnte nicht gespeichert werden." }, async ({ client, userId, value }) => {
+  await checkTemplate(client, userId, value, null);
+  const created = (await client.query(
+    "INSERT INTO school_day_templates (user_id, weekday, valid_from, valid_until, credit_minutes) VALUES ($1, $2, $3, $4, $5) RETURNING *",
+    [userId, value.weekday, value.validFrom, value.validUntil ?? null, value.creditMinutes],
+  )).rows[0];
+  await audit(client, userId, { action: "school_template.created", entityType: "school_template", entityId: created.id, details: value });
+  return { body: created, status: 201 };
+});
+
+export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültige Vorlagendaten.", failed: "Vorlage konnte nicht geändert werden." }, async ({ client, userId, value: { id, ...value } }) => {
+  const current = (await client.query("SELECT * FROM school_day_templates WHERE id = $1 AND user_id = $2 AND active FOR UPDATE", [id, userId])).rows[0];
+  if (!current) throw new ApiError("Berufsschulvorlage nicht gefunden.", 404);
+  // A client that does not know the end date must not remove it silently.
+  const next = { ...value, validUntil: value.validUntil === undefined ? current.valid_until as string | null : value.validUntil };
+  await checkTemplate(client, userId, next, id);
+  const updated = (await client.query(
+    "UPDATE school_day_templates SET weekday = $3, valid_from = $4, valid_until = $5, credit_minutes = $6 WHERE id = $1 AND user_id = $2 RETURNING *",
+    [id, userId, next.weekday, next.validFrom, next.validUntil, next.creditMinutes],
+  )).rows[0];
+  await audit(client, userId, {
+    action: "school_template.updated", entityType: "school_template", entityId: id,
+    details: { previous: { weekday: current.weekday, validFrom: current.valid_from, validUntil: current.valid_until, creditMinutes: current.credit_minutes }, ...next },
+  });
+  return { body: updated };
+});
+
+export const DELETE = writeRoute({ schema: idSchema, invalid: "Ungültige Vorlagen-ID.", failed: "Vorlage konnte nicht gelöscht werden." }, async ({ client, userId, value }) => {
+  const removed = await client.query("UPDATE school_day_templates SET active = false WHERE id = $1 AND user_id = $2 AND active RETURNING id", [value.id, userId]);
+  if (!removed.rowCount) throw new ApiError("Berufsschulvorlage nicht gefunden.", 404);
+  await audit(client, userId, { action: "school_template.deleted", entityType: "school_template", entityId: value.id });
+  return { body: { success: true } };
+});

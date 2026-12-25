@@ -61,6 +61,8 @@ npm ci
 npm run lint
 npm run typecheck
 npm test
+# benötigt eine PostgreSQL-Instanz, siehe docs/dependencies.md
+npm run test:integration
 npm run test:e2e
 npm run build
 ```

@@ -80,11 +80,11 @@ Zeitpunkte werden auf volle Minuten erfasst. Eine Buchung mit Sekunden oder Mill
 
 Ein abgeschlossener Arbeitstag wird in das Gleitzeitjournal übernommen. Der Abschluss ist möglich, wenn keine Arbeits- oder Pausenbuchung mehr offen ist.
 
-Für den laufenden Tag mit positiver Sollzeit muss zusätzlich mindestens eine abgeschlossene Arbeitszeit oder eine gültige Abwesenheits-/Berufsschulgutschrift vorhanden sein. So kann ein Arbeitstag nicht versehentlich schon morgens ohne Erfassung mit dem kompletten Soll als Minusstunden abgeschlossen werden. Tage mit 0 Minuten Sollzeit (z. B. ein arbeitsfreier Samstag) sowie vergangene Tage können auch ohne Buchungen abgeschlossen werden.
+Für den laufenden Tag mit positiver Sollzeit muss zusätzlich mindestens eine abgeschlossene Arbeitszeit oder eine gültige Abwesenheits-/Berufsschulgutschrift vorhanden sein. So kann ein Arbeitstag nicht versehentlich schon morgens ohne Erfassung mit dem kompletten Soll als Minusstunden abgeschlossen werden. Tage mit 0 Minuten Sollzeit (z. B. ein arbeitsfreier Samstag) sowie vergangene Tage können auch ohne Buchungen abgeschlossen werden. Gilt für einen Tag kein Arbeitszeitmodell, lehnt Zeitlotse den Abschluss ab, weil die Sollzeit unbekannt ist.
 
 Du kannst den Abschluss im Dashboard ausführen, wenn du nicht mehr eingestempelt bist, oder in **Auswertungen** beim jeweiligen offenen Tag. Vor dem Abschluss prüft Zeitlotse die erfasste Arbeitszeit, Pausen, Sollzeit und vorhandene Zeitgutschriften.
 
-**Wichtig:** Ein abgeschlossener Tag ist für normale Buchungen und Stammdatenänderungen gesperrt. Wenn der Saldo falsch ist, verwende die Funktion **Korrigieren** in den Auswertungen. Bereits vorhandene Journalbuchungen werden nicht überschrieben.
+**Wichtig:** Ein abgeschlossener Tag nimmt keine neuen Buchungen und Änderungen mehr an. Ist nur der Saldo falsch, verwende **Korrigieren** in den Auswertungen. Sind die erfassten Daten falsch, lösche die betreffende Buchung, Abwesenheit oder den Berufsschultag: Der Tag wird dadurch wieder geöffnet, und du kannst ihn nach der Berichtigung erneut abschließen. Vorhandene Journalbuchungen werden dabei nie überschrieben, sondern durch Gegenbuchungen ausgeglichen.
 
 ## Arbeitszeit richtig einrichten
 
@@ -108,7 +108,7 @@ Unter **Einstellungen → Arbeitszeitmodelle** legst du fest, wie viele Soll-Min
 
 Bei einem neuen Konto wird automatisch ein Standardmodell mit 480 Minuten (8 Stunden) von Montag bis Freitag angelegt; Samstag und Sonntag haben zunächst 0 Minuten Sollzeit.
 
-Arbeitszeitmodelle sind historisch. Lege für eine Änderung ein neues Modell mit einem passenden Gültigkeitsbeginn an, statt alte Zeiträume nachträglich umzuschreiben. Überlappende Gültigkeitszeiträume werden abgelehnt. Bereits erzeugte Arbeitstage behalten ihre gespeicherte Sollzeit.
+Arbeitszeitmodelle sind historisch. Lege für eine Änderung ein neues Modell mit einem passenden Gültigkeitsbeginn an, statt alte Zeiträume nachträglich umzuschreiben. Überlappende Gültigkeitszeiträume werden abgelehnt. Abgeschlossene Tage behalten ihre Sollzeit. Für offene Tage zählt das Modell, das beim Abschluss gilt. Nach einem befristeten Modell gilt automatisch wieder das vorherige.
 
 ## Manuelle Zeitbuchungen
 
@@ -131,9 +131,9 @@ Unter **Einstellungen → Abwesenheiten** kannst du einen Zeitraum folgender Art
 - Krankheit
 - Feiertag
 
-Wähle Beginn und Ende des Zeitraums. Der Zeitraum darf sich nicht mit einer anderen bestätigten Abwesenheit oder einem Berufsschultag überschneiden. Ein bereits abgeschlossener Tag kann nicht durch Stornieren einer Abwesenheit nachträglich verändert werden.
+Wähle Beginn und Ende des Zeitraums. Der Zeitraum darf sich nicht mit einer anderen bestätigten Abwesenheit oder einem Berufsschultag überschneiden.
 
-Bei der Berechnung wird eine bestätigte Abwesenheit grundsätzlich mit der Sollzeit des jeweiligen Tages gutgeschrieben. An Tagen ohne Sollzeit entsteht dadurch keine zusätzliche Zeitgutschrift. Eine Abwesenheit kann storniert werden, solange keiner der betroffenen Tage bereits abgeschlossen ist.
+Bei der Berechnung wird eine bestätigte Abwesenheit grundsätzlich mit der Sollzeit des jeweiligen Tages gutgeschrieben. An Tagen ohne Sollzeit entsteht dadurch keine zusätzliche Zeitgutschrift. Eine Abwesenheit kann bearbeitet werden, solange keiner der betroffenen Tage bereits abgeschlossen ist. Das Löschen öffnet abgeschlossene Tage wieder.
 
 ## Berufsschule
 
@@ -153,7 +153,7 @@ Für regelmäßige Schultage kannst du eine Vorlage mit Wochentag, Gültigkeitsb
 
 Anschließend wählst du einen Zeitraum und klickst auf **Vorlagen in einzelne Tage umwandeln**. Zeitlotse erzeugt daraus geplante Schultage, soweit eine passende Vorlage gilt. Bereits vorhandene Einträge werden nicht überschrieben. Tage mit bestätigter Abwesenheit werden ausgelassen. Die Generierung ist auf höchstens 367 Kalendertage pro Vorgang begrenzt.
 
-Ein Schultag kann später auf **Besucht** oder **Ausgefallen** gesetzt werden. Ein abgeschlossener Arbeitstag lässt sich nicht mehr über die Berufsschulverwaltung ändern.
+Ein Schultag kann später auf **Besucht** oder **Ausgefallen** gesetzt werden. An einem abgeschlossenen Arbeitstag ist das nicht mehr möglich; das Löschen des Schultags öffnet den Tag wieder.
 
 ## Auswertungen und Korrekturen
 
@@ -162,23 +162,31 @@ Ein Schultag kann später auf **Besucht** oder **Ausgefallen** gesetzt werden. E
 - Wähle **Von** und **Bis**.
 - Die Seite zeigt Ist-Zeit, Soll-Zeit, Tageswerte und den fortlaufenden Gesamtsaldo.
 - Der Auswertungszeitraum darf höchstens 366 Kalendertage umfassen.
-- Über **CSV exportieren** lädst du die angezeigten Tagesdaten herunter.
+- Vergangene Arbeitstage ohne jede Erfassung erscheinen als **Ohne Buchung**. Sie belasten das Gleitzeitkonto erst, wenn du sie abschließt.
+- Offene Tage zeigen den bisher erfassten Stand, der Tagessaldo wird erst mit dem Abschluss gebucht.
+- Über **CSV exportieren** lädst du die angezeigten Tagesdaten herunter. Der Tagessaldo enthält auch spätere Korrekturen.
 
 ### Tagesabschluss aus dem Journal
 
 Offene Tage können direkt aus der Tabelle abgeschlossen werden. Nach erfolgreichem Abschluss wird der Tag als abgeschlossen markiert. Normale Zeitbuchungen und nachträgliche Änderungen sind danach gesperrt.
 
+### Arbeitstag löschen
+
+**Löschen** entfernt die Zeitbuchungen und den Berufsschultag dieses Tages. Eine mehrtägige Abwesenheit wird nur um diesen Tag gekürzt. War der Tag abgeschlossen, gleicht eine Gegenbuchung den Saldo aus; die alten Werte bleiben im Journal und im Änderungsprotokoll nachvollziehbar.
+
 ### Gleitzeitkorrektur
 
 Bei einem abgeschlossenen Tag kannst du **Korrigieren** auswählen. Trage den gewünschten endgültigen Tagessaldo in ganzen Minuten sowie eine nachvollziehbare Begründung ein.
 
-Zeitlotse berechnet daraus die Differenz zum bisherigen Journalstand und fügt eine neue Korrekturbuchung hinzu. Die vorhandenen Buchungen bleiben bestehen. Die Korrektur ist damit nachvollziehbar und nicht als direktes Überschreiben des alten Werts ausgeführt.
+Zeitlotse berechnet daraus die Differenz zum bisherigen Journalstand und fügt eine neue Korrekturbuchung hinzu. Die vorhandenen Buchungen bleiben bestehen. Die Korrektur ist damit nachvollziehbar und nicht als direktes Überschreiben des alten Werts ausgeführt. Wird der Tag später wieder geöffnet, gleicht Zeitlotse auch die Korrektur aus.
+
+Unter **Gleitzeitkonto bearbeiten** buchst du eine Anpassung ohne Tagesbezug, zum Beispiel einen Übertrag. Bisherige Anpassungen sind dort aufgelistet.
 
 ## Wie Zeitlotse rechnet
 
 Zeitwerte werden intern als ganze Minuten gespeichert. Die Anzeige `08:15` bedeutet 8 Stunden und 15 Minuten, nicht 8,15 Dezimalstunden.
 
-- **Ist-Zeit:** abgeschlossene Arbeitsintervalle abzüglich überlappender Pausen.
+- **Ist-Zeit:** abgeschlossene Arbeitsintervalle abzüglich der Pausen. Überschneiden sich Pausen, zählt die gemeinsame Zeit nur einmal.
 - **Soll-Zeit:** Tages-Soll aus dem Arbeitszeitmodell, das am betreffenden Tag gültig ist.
 - **Tagessaldo:** Ist-Zeit einschließlich anrechenbarer Gutschriften minus Soll-Zeit.
 - **Gleitzeitkonto:** Summe der Buchungen im Gleitzeitjournal einschließlich späterer Korrekturen.
@@ -247,7 +255,9 @@ Die Offline-Funktion ist gezielt begrenzt:
 - Jede Aktion besitzt einen eindeutigen Schlüssel, damit eine erneute Übertragung nicht versehentlich dieselbe Buchung doppelt anlegt.
 - Sobald die Verbindung zurückkehrt, versucht Zeitlotse die Warteschlange zu synchronisieren.
 - Unterstützt der Browser Background Sync, kann die Synchronisierung im Hintergrund angestoßen werden. Andernfalls erfolgt sie beim erneuten Öffnen der App bzw. bei wiederhergestellter Verbindung.
-- Wenn der Server eine Buchung ablehnt oder die Anmeldung fehlt, bleibt sie zur Prüfung in der Warteschlange.
+- Das Dashboard bietet auch ohne Verbindung die passende nächste Aktion an, zum Beispiel **Gehen** nach einem vorgemerkten **Kommen**.
+- Fehlt die Anmeldung oder ist der Server nicht erreichbar, bleibt die Buchung vorgemerkt und wird erneut gesendet.
+- Lehnt der Server eine Buchung endgültig ab, erscheint sie unter **Nicht übernommene Buchungen**. Spätere Buchungen werden trotzdem übertragen.
 
 **Offline bedeutet nicht, dass die gesamte Anwendung offline verfügbar ist.** Auswertungen, Einstellungen und Datenbankänderungen benötigen eine Serververbindung. Melde dich nach einer Offline-Phase wieder an und prüfe, ob alle vorgemerkten Buchungen synchronisiert wurden.
 
@@ -308,11 +318,11 @@ Der Browser-Origin wird nicht als vertrauenswürdig erkannt. Setze `BETTER_AUTH_
 
 ### Offline-Buchungen bleiben offen
 
-Stelle eine Internetverbindung her, öffne Zeitlotse erneut und melde dich bei Bedarf wieder an. Warte auf die Synchronisationsmeldung und kontrolliere anschließend den Buchungsverlauf. Eine vom Server abgelehnte Buchung wird nicht stillschweigend verworfen. Prüfe die Fehlermeldung; bei zeitlichen Überschneidungen oder falscher Reihenfolge muss der Eintrag manuell geklärt werden.
+Stelle eine Internetverbindung her, öffne Zeitlotse erneut und melde dich bei Bedarf wieder an. Warte auf die Synchronisationsmeldung und kontrolliere anschließend den Buchungsverlauf. Eine vom Server abgelehnte Buchung wird nicht stillschweigend verworfen, sondern im Dashboard mit Grund angezeigt. Trage die Zeit bei Bedarf unter **Einstellungen → Manuelle Zeitbuchung** nach und entferne den Eintrag danach mit **Verwerfen**.
 
 ### Tagesabschluss wird abgelehnt
 
-Prüfe, ob noch eine Arbeits- oder Pausenbuchung offen ist. Beende zuerst die Arbeitszeit und alle Pausen. Ein bereits abgeschlossener Tag kann nicht erneut abgeschlossen werden. Wenn du einen abgeschlossenen Tag berichtigen musst, nutze **Auswertungen → Korrigieren**.
+Prüfe, ob noch eine Arbeits- oder Pausenbuchung offen ist. Beende zuerst die Arbeitszeit und alle Pausen. Ein bereits abgeschlossener Tag kann nicht erneut abgeschlossen werden. Fehlt ein Arbeitszeitmodell für das Datum, lege in den Einstellungen eines für diesen Zeitraum an oder ziehe den Beginn des vorhandenen vor. Wenn du einen abgeschlossenen Tag berichtigen musst, nutze **Auswertungen → Korrigieren**.
 
 ### Manuelle Zeitbuchung wird abgelehnt
 
@@ -326,7 +336,7 @@ Prüfe:
 
 ### Berufsschul- oder Abwesenheitseintrag wird abgelehnt
 
-Prüfe, ob für dasselbe Datum bereits eine kollidierende Abwesenheit oder Berufsschule erfasst ist. Ein Zeitraum muss chronologisch korrekt sein. Bereits abgeschlossene Tage können nicht mehr über diese Verwaltungsbereiche verändert werden; verwende bei Bedarf eine Journal-Korrektur.
+Prüfe, ob für dasselbe Datum bereits eine kollidierende Abwesenheit oder Berufsschule erfasst ist. Ein Zeitraum muss chronologisch korrekt sein. Einträge an bereits abgeschlossenen Tagen lassen sich nicht bearbeiten. Lösche den Eintrag, um den Tag wieder zu öffnen, oder verwende eine Journal-Korrektur.
 
 ### Gleitzeitsaldo weicht von deiner Erwartung ab
 
@@ -350,7 +360,7 @@ Prüfe, ob die richtige `BACKUP_ENCRYPTION_PASSPHRASE` aus der gesicherten `.env
 
 - Es gibt derzeit keine selbstständige Kontolöschung in der Benutzeroberfläche.
 - Es gibt keine allgemeine Benutzer- oder Rollenadministration für Betreiber in der Anwendung.
-- Manuelle Zeitbuchungen und Stammdatenänderungen sind nach Tagesabschluss gesperrt; vorgesehen ist dann nur eine Journal-Korrektur des Saldos.
+- Nach dem Tagesabschluss sind neue Buchungen und Änderungen gesperrt. Möglich sind dann eine Journal-Korrektur oder das Löschen eines Eintrags, das den Tag wieder öffnet.
 - Offline werden Zeitaktionen gepuffert, nicht sämtliche Bereiche der Anwendung.
 - Der JSON-Export ist kein vollständiges Datenbank- oder Server-Backup.
 - Verschlüsselte Datenbank-Backups schützen nicht automatisch die aktive Datenbank auf dem Server. Für Verschlüsselung ruhender Daten ist zusätzlich ein geeignet verschlüsseltes Host-Dateisystem erforderlich.

@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Installs the last release before the hardened Compose setup, updates it with its own update.sh to
+# the checked-out commit, and then tests a failing and a normal update with the current script.
+# Needs Docker and the full git history. Only for disposable CI machines.
+set -Eeuo pipefail
+
+OLD_RELEASE=3ea691f988663a24d90e36d1e2fbad793b6bdbb4
+SOURCE="$(git rev-parse --show-toplevel)"
+COMMIT="$(git rev-parse HEAD)"
+WORK="$(mktemp -d)"
+SERVER="$WORK/server"
+UPSTREAM="$WORK/upstream.git"
+REAL_GIT="$(command -v git)"
+export REAL_GIT UPSTREAM
+export GIT_AUTHOR_NAME=CI GIT_AUTHOR_EMAIL=ci@example.test GIT_COMMITTER_NAME=CI GIT_COMMITTER_EMAIL=ci@example.test
+
+finish() {
+  status=$?
+  if [[ "$status" -ne 0 ]]; then docker compose ps -a || true; docker compose logs --no-color --tail=100 || true; fi
+  docker compose down -v --remove-orphans >/dev/null 2>&1 || true
+  exit "$status"
+}
+step() { printf '\n=== %s\n' "$*"; }
+sql() { docker compose exec -T db psql -X -At -v ON_ERROR_STOP=1 -U zeitlotse -d zeitlotse -c "$1"; }
+healthy() { grep -q '"status":"ok"' <<<"$(curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3180/api/health)"; }
+publish() { git push --quiet --force "$UPSTREAM" "$1:refs/heads/main"; }
+
+# The update scripts insist on the official origin; only the fetch is redirected to a local copy.
+mkdir "$WORK/bin"
+cat > "$WORK/bin/git" <<'SHIM'
+#!/usr/bin/env bash
+if [[ "${1:-}" == "fetch" ]]; then exec "$REAL_GIT" fetch --quiet "$UPSTREAM" "+refs/heads/main:refs/remotes/origin/main"; fi
+exec "$REAL_GIT" "$@"
+SHIM
+chmod +x "$WORK/bin/git"
+
+git init --quiet --bare "$UPSTREAM"
+git clone --quiet "$SOURCE" "$SERVER"
+cd "$SERVER"
+trap finish EXIT
+git checkout --quiet -B main "$OLD_RELEASE"
+git remote set-url origin https://github.com/paulipauli130/zeitlotse.git
+# Like a merged pull request: main moves on from the old release to a merge with the tested commit.
+git checkout --quiet --detach
+git merge --quiet --no-ff --no-edit "$COMMIT"
+TARGET="$(git rev-parse HEAD)"
+publish "$TARGET"
+git checkout --quiet main
+export PATH="$WORK/bin:$PATH"
+
+step "Install the old release"
+bash install.sh > "$WORK/install.log" 2>&1 || { tail -50 "$WORK/install.log"; exit 1; }
+healthy
+user=00000000-0000-4000-8000-000000000001
+day=00000000-0000-4000-8000-000000000002
+sql "INSERT INTO app_users (id, email, name) VALUES ('$user', 'ci@example.test', 'CI');
+     INSERT INTO workdays (id, user_id, local_date, target_minutes, status, closed_at) VALUES ('$day', '$user', '2026-12-01', 480, 'closed', now());
+     INSERT INTO ledger_entries (user_id, workday_id, entry_type, amount_minutes, source_key) VALUES ('$user', '$day', 'daily_balance', 60, 'daily:2026-12-01');"
+
+step "Update with the old script"
+bash scripts/update.sh
+[[ "$(git rev-parse HEAD)" == "$TARGET" ]]
+healthy
+[[ "$(sql 'SELECT sum(amount_minutes) FROM ledger_entries')" == "60" ]]
+[[ "$(docker compose exec -T app node -e 'console.log(new URL(process.env.DATABASE_URL).username)')" == "zeitlotse_app" ]]
+
+step "A failing update restores the previous version"
+git checkout --quiet --detach
+printf '\nRUN false\n' >> Dockerfile
+git commit --quiet --all --message "Broken build"
+publish HEAD
+git checkout --quiet main
+if bash scripts/update.sh --yes; then echo "A broken update was reported as successful"; exit 1; fi
+[[ "$(git rev-parse HEAD)" == "$TARGET" ]]
+healthy
+
+step "A normal update succeeds afterwards"
+git checkout --quiet --detach
+git commit --quiet --allow-empty --message "Next version"
+next="$(git rev-parse HEAD)"
+publish HEAD
+git checkout --quiet main
+bash scripts/update.sh --yes
+[[ "$(git rev-parse HEAD)" == "$next" ]]
+healthy
+[[ "$(sql 'SELECT sum(amount_minutes) FROM ledger_entries')" == "60" ]]
+echo "Update from the old release, rollback and normal update passed."

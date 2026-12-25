@@ -1,13 +1,13 @@
 # Roadmap
 
 ## Phase 0 – Projektgrundlage
-- [x] Privates GitHub-Repository angelegt.
+- [x] GitHub-Repository angelegt.
 - [x] Produktname und Repositoryname festgelegt.
 - [x] Fachliche Kernregeln dokumentiert.
 - [x] Architektur- und Sicherheitsleitplanken dokumentiert.
 - [x] Next.js-/TypeScript-Projektgerüst und CI eingerichtet.
 - [x] Docker-Compose-Deployment und Debian-Installationsskript erstellt.
-- [x] PostgreSQL-Grundschema und Drizzle-Verbindung eingerichtet.
+- [x] PostgreSQL-Grundschema und Datenbankverbindung eingerichtet.
 
 ## Phase 1 – Domänenkern
 - [x] Zeit-/Dauer-Utilities auf Integer-Minuten-Basis.
@@ -16,7 +16,7 @@
 - [x] Kommen-/Gehen-/Pausen-Zustandsautomat und Live-Berechnung offener Intervalle.
 - [x] Abwesenheits- und Berufsschulgutschriften (inkl. Standard 480 Minuten und Ausfall ohne Gutschrift).
 - [x] Tagesabschluss und append-only Gleitzeit-Ledger mit unveränderlichen Korrekturbuchungen.
-- [ ] Vollständige API-/PostgreSQL-Integrationstests für Mitternachtszuordnung, Idempotenz, Tagesabschluss und Ledger-Aggregation.
+- [x] API-/PostgreSQL-Integrationstests für Mitternachtszuordnung, Idempotenz, Tagesabschluss und Ledger-Aggregation.
 - [x] Manuelle Zeitintervalle prüfen den vollständigen lokalen Datumsbereich mit halboffener Intervallgrenze (Ende exklusiv).
 - [x] Strikte Kalenderdatum-Validierung für Datums- und manuelle ISO-Zeitstempel.
 
@@ -45,8 +45,7 @@
 - [x] Zeitzonenfeste manuelle Zeitbuchungen mit DST-Prüfung; historische Profilzeitzone nach vorhandenen Zeitdaten gesperrt.
 - [x] Tagesabschluss verhindert zukünftige Tage und verfrühte Abschlüsse von Tagen mit positiver Sollzeit.
 - [x] Background Sync API für unterstützte Browser; Online-Event als Fallback.
-- [ ] Interaktive Konfliktauflösung für abgelehnte Offline-Buchungen.
-- [ ] Konfliktbehandlung und Statusanzeige.
+- [x] Statusanzeige für wartende und Verwerfen abgelehnter Offline-Buchungen.
 - [x] Playwright-Smoke-Tests für Login, Passwort-Reset und SMTP-geschützte Ersteinrichtung.
 - [ ] Vollständige Auth-/MFA-Integrationstests und authentifizierte Zeiterfassungs-End-to-End-Tests (die vorhandenen Playwright-Tests sind UI-Smoke-Tests für öffentliche Auth-Seiten).
 - [ ] Accessibility- und Responsive-Tests.

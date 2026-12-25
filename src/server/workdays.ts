@@ -1,21 +1,172 @@
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
+import { ApiError } from "@/server/api";
 
-export async function ensureWorkday(client: PoolClient, userId: string, localDate: string) {
-  await client.query(
-    `INSERT INTO workdays (user_id, local_date, target_minutes, schedule_id)
-     SELECT $1, d.local_date,
-       COALESCE(CASE EXTRACT(ISODOW FROM d.local_date)
-         WHEN 1 THEN s.monday_minutes WHEN 2 THEN s.tuesday_minutes
-         WHEN 3 THEN s.wednesday_minutes WHEN 4 THEN s.thursday_minutes
-         WHEN 5 THEN s.friday_minutes WHEN 6 THEN s.saturday_minutes WHEN 7 THEN s.sunday_minutes
-       END, 0), s.id
-     FROM (SELECT $2::date AS local_date) d
+type Queryable = Pool | PoolClient;
+
+export type DayFigures = {
+  localDate: string;
+  scheduleId: string | null;
+  /** Null when no work schedule is valid on that day. */
+  targetMinutes: number | null;
+  workedMinutes: number;
+  creditMinutes: number;
+  hasWork: boolean;
+  hasCredit: boolean;
+  hasOpenEntry: boolean;
+};
+
+/**
+ * The one place that calculates a day: target, work minus breaks, and credits. Work is cut at local
+ * midnight, and overlapping breaks count once because they are merged before being subtracted.
+ */
+export async function calculateDays(db: Queryable, userId: string, from: string, to: string): Promise<DayFigures[]> {
+  const result = await db.query(
+    `WITH days AS (
+       SELECT d::date AS local_date,
+         tstzrange(d::date::timestamp AT TIME ZONE u.timezone, (d::date + 1)::timestamp AT TIME ZONE u.timezone) AS span
+       FROM app_users u, generate_series($2::date, $3::date, interval '1 day') AS d
+       WHERE u.id = $1
+     ), work AS (
+       SELECT day.local_date, bool_or(e.ends_at IS NULL) AS has_open,
+         count(*) FILTER (WHERE e.entry_type = 'work' AND e.ends_at IS NOT NULL) > 0 AS has_work,
+         (COALESCE(range_agg(tstzrange(e.starts_at, e.ends_at)) FILTER (WHERE e.entry_type = 'work' AND e.ends_at IS NOT NULL), '{}')
+          - COALESCE(range_agg(tstzrange(e.starts_at, e.ends_at)) FILTER (WHERE e.entry_type = 'break' AND e.ends_at IS NOT NULL), '{}'))
+          * tstzmultirange(day.span) AS intervals
+       FROM days day
+       JOIN time_entries e ON e.user_id = $1 AND e.entry_type IN ('work', 'break')
+         AND e.starts_at < upper(day.span) AND COALESCE(e.ends_at, GREATEST(now(), e.starts_at + interval '1 minute')) > lower(day.span)
+       GROUP BY day.local_date, day.span
+     )
+     SELECT day.local_date, s.id AS schedule_id, s.target_minutes,
+       COALESCE((SELECT sum(EXTRACT(EPOCH FROM upper(part) - lower(part)) / 60) FROM unnest(w.intervals) AS part), 0)::int AS worked_minutes,
+       COALESCE(school.credit_minutes, CASE WHEN absence.id IS NOT NULL THEN COALESCE(absence.partial_credit_minutes, s.target_minutes, 0) END, 0)::int AS credit_minutes,
+       COALESCE(w.has_work, false) AS has_work, COALESCE(w.has_open, false) AS has_open,
+       (school.id IS NOT NULL OR absence.id IS NOT NULL) AS has_credit
+     FROM days day
+     LEFT JOIN work w ON w.local_date = day.local_date
      LEFT JOIN LATERAL (
-       SELECT * FROM work_schedules WHERE user_id = $1 AND valid_from <= d.local_date
-         AND (valid_until IS NULL OR valid_until > d.local_date)
+       SELECT id, CASE EXTRACT(ISODOW FROM day.local_date)
+         WHEN 1 THEN monday_minutes WHEN 2 THEN tuesday_minutes WHEN 3 THEN wednesday_minutes
+         WHEN 4 THEN thursday_minutes WHEN 5 THEN friday_minutes WHEN 6 THEN saturday_minutes
+         ELSE sunday_minutes END AS target_minutes
+       FROM work_schedules
+       WHERE user_id = $1 AND valid_from <= day.local_date AND (valid_until IS NULL OR valid_until > day.local_date)
        ORDER BY valid_from DESC LIMIT 1
      ) s ON true
-     ON CONFLICT (user_id, local_date) DO NOTHING`,
-    [userId, localDate],
+     LEFT JOIN school_days school ON school.user_id = $1 AND school.local_date = day.local_date AND school.status <> 'cancelled'
+     LEFT JOIN LATERAL (
+       SELECT id, partial_credit_minutes FROM absences
+       WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= day.local_date AND ends_on >= day.local_date
+       ORDER BY created_at LIMIT 1
+     ) absence ON true
+     ORDER BY day.local_date`,
+    [userId, from, to],
   );
+  return result.rows.map((row) => ({
+    localDate: row.local_date,
+    scheduleId: row.schedule_id,
+    targetMinutes: row.target_minutes,
+    workedMinutes: row.worked_minutes,
+    creditMinutes: row.credit_minutes,
+    hasWork: row.has_work,
+    hasCredit: row.has_credit,
+    hasOpenEntry: row.has_open,
+  }));
+}
+
+/** Creates the day if needed. The stored target is provisional; closing the day fixes the final value. */
+export async function ensureWorkday(client: PoolClient, userId: string, localDate: string): Promise<{ id: string; status: "open" | "closed" }> {
+  const [figures] = await calculateDays(client, userId, localDate, localDate);
+  await client.query(
+    "INSERT INTO workdays (user_id, local_date, target_minutes, schedule_id) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, local_date) DO NOTHING",
+    [userId, localDate, figures?.targetMinutes ?? 0, figures?.scheduleId ?? null],
+  );
+  const day = await client.query("SELECT id, status FROM workdays WHERE user_id = $1 AND local_date = $2 FOR UPDATE", [userId, localDate]);
+  return day.rows[0];
+}
+
+/** Calendar days an interval touches in the account's time zone; an end at midnight does not count. */
+export async function localDateSpan(client: PoolClient, userId: string, startsAt: Date, endsAt: Date | null): Promise<{ from: string; to: string }> {
+  const result = await client.query(
+    `SELECT ($2::timestamptz AT TIME ZONE timezone)::date AS from_date,
+       (GREATEST($2::timestamptz, COALESCE($3::timestamptz, now()) - interval '1 microsecond') AT TIME ZONE timezone)::date AS to_date
+     FROM app_users WHERE id = $1`,
+    [userId, startsAt, endsAt],
+  );
+  return { from: result.rows[0].from_date, to: result.rows[0].to_date };
+}
+
+export async function assertDaysOpen(client: PoolClient, userId: string, from: string, to: string, message: string) {
+  const closed = await client.query(
+    "SELECT 1 FROM workdays WHERE user_id = $1 AND status = 'closed' AND local_date BETWEEN $2::date AND $3::date LIMIT 1",
+    [userId, from, to],
+  );
+  if (closed.rowCount) throw new ApiError(message);
+}
+
+/**
+ * Reopens the closed days of a range. The journal is append-only, so the booked amounts stay and
+ * are neutralised by reversal entries. Returns the reopened dates.
+ */
+export async function reopenWorkdays(client: PoolClient, userId: string, from: string, to: string, reason: string): Promise<string[]> {
+  const days = await client.query(
+    "SELECT id, local_date, target_minutes, actual_minutes, balance_minutes FROM workdays WHERE user_id = $1 AND status = 'closed' AND local_date BETWEEN $2::date AND $3::date ORDER BY local_date FOR UPDATE",
+    [userId, from, to],
+  );
+  for (const day of days.rows) {
+    const reversed = await client.query(
+      `INSERT INTO ledger_entries (user_id, workday_id, entry_type, amount_minutes, source_key, reverses_entry_id, reason)
+       SELECT l.user_id, l.workday_id, 'reversal', -l.amount_minutes, 'reversal:' || l.id, l.id, $3
+       FROM ledger_entries l
+       WHERE l.user_id = $1 AND l.workday_id = $2 AND l.entry_type <> 'reversal'
+         AND NOT EXISTS (SELECT 1 FROM ledger_entries r WHERE r.user_id = $1 AND r.reverses_entry_id = l.id)
+       RETURNING amount_minutes`,
+      [userId, day.id, reason],
+    );
+    await client.query(
+      "UPDATE workdays SET status = 'open', closed_at = NULL, actual_minutes = 0, balance_minutes = 0, updated_at = now() WHERE id = $1 AND user_id = $2",
+      [day.id, userId],
+    );
+    await client.query(
+      "INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, entity_id, reason, details) VALUES ($1, $1, 'workday.reopened', 'workday', $2, $3, $4::jsonb)",
+      [userId, day.id, reason, JSON.stringify({
+        localDate: day.local_date, targetMinutes: day.target_minutes, actualMinutes: day.actual_minutes, balanceMinutes: day.balance_minutes,
+        reversedMinutes: reversed.rows.reduce((sum, row) => sum - row.amount_minutes, 0),
+      })],
+    );
+  }
+  return days.rows.map((day) => day.local_date);
+}
+
+type RemovedEntry = { id: string; entry_type: string; starts_at: Date; ends_at: Date | null };
+
+/** Removes bookings; breaks inside removed work go with it. Closed days they touch are reopened. */
+export async function removeTimeEntries(client: PoolClient, userId: string, ids: string[], reason: string): Promise<{ removed: RemovedEntry[]; reopened: string[] }> {
+  const entries = await client.query(
+    `SELECT e.id, e.entry_type, e.starts_at, e.ends_at FROM time_entries e
+     WHERE e.user_id = $1 AND (e.id = ANY($2::uuid[]) OR (e.entry_type = 'break' AND EXISTS (
+       SELECT 1 FROM time_entries w WHERE w.user_id = $1 AND w.id = ANY($2::uuid[]) AND w.entry_type = 'work'
+         AND e.starts_at >= w.starts_at AND e.starts_at < COALESCE(w.ends_at, 'infinity')
+     ))) ORDER BY e.starts_at FOR UPDATE`,
+    [userId, ids],
+  );
+  const reopened: string[] = [];
+  for (const entry of entries.rows) {
+    const span = await localDateSpan(client, userId, entry.starts_at, entry.ends_at);
+    reopened.push(...await reopenWorkdays(client, userId, span.from, span.to, reason));
+  }
+  await client.query("DELETE FROM time_entries WHERE user_id = $1 AND id = ANY($2::uuid[])", [userId, entries.rows.map((entry) => entry.id)]);
+  return { removed: entries.rows, reopened };
+}
+
+/** Rejects a period that overlaps another confirmed absence or a school day. */
+export async function assertNoDayConflict(client: PoolClient, userId: string, from: string, to: string, message: string, ignore: { absenceId?: string; schoolDays?: boolean } = {}) {
+  const conflict = await client.query(
+    `SELECT 1 FROM absences WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= $3::date AND ends_on >= $2::date AND id IS DISTINCT FROM $4::uuid
+     UNION ALL
+     SELECT 1 FROM school_days WHERE NOT $5::boolean AND user_id = $1 AND status <> 'cancelled' AND local_date BETWEEN $2::date AND $3::date
+     LIMIT 1`,
+    [userId, from, to, ignore.absenceId ?? null, ignore.schoolDays ?? false],
+  );
+  if (conflict.rowCount) throw new ApiError(message);
 }

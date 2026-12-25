@@ -57,7 +57,7 @@ Zeitlotse unterstützt getrennte Benutzerkonten. Arbeitszeitdaten werden kontoab
 |---|---|
 | Web-App | Next.js, React, TypeScript |
 | Oberfläche | Tailwind CSS |
-| Datenbank | PostgreSQL, Drizzle ORM |
+| Datenbank | PostgreSQL |
 | Authentifizierung | Better Auth, Argon2id, WebAuthn, TOTP |
 | Qualität | Vitest, Playwright, GitHub Actions |
 | Betrieb | Docker Compose, Debian, PWA |

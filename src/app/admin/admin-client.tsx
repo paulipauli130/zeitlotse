@@ -9,7 +9,7 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
   const [smtpPassword, setSmtpPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [restartRequired, setRestartRequired] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
 
   function update<K extends keyof AdminSettings>(key: K, value: AdminSettings[K]) {
     setSettings((current) => ({ ...current, [key]: value }));
@@ -23,13 +23,23 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
       const response = await fetch("/api/v1/admin/config", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...settings, smtpPassword }),
+        body: JSON.stringify({
+          smtpHost: settings.smtpHost,
+          smtpPort: settings.smtpPort,
+          smtpSecure: settings.smtpSecure,
+          smtpUser: settings.smtpUser,
+          smtpFrom: settings.smtpFrom,
+          allowRegistration: settings.allowRegistration,
+          defaultTimezone: settings.defaultTimezone,
+          ...(smtpPassword ? { smtpPassword } : {}),
+          currentPassword,
+        }),
       });
-      const result = await response.json() as { error?: string; message?: string; restartRequired?: boolean };
+      const result = await response.json() as { error?: string; message?: string };
       if (!response.ok) throw new Error(result.error || "Einstellungen konnten nicht gespeichert werden.");
-      setRestartRequired(Boolean(result.restartRequired));
       setSettings((current) => ({ ...current, smtpPasswordConfigured: current.smtpPasswordConfigured || Boolean(smtpPassword) }));
       setSmtpPassword("");
+      setCurrentPassword("");
       setMessage(result.message || "Einstellungen gespeichert.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Speichern fehlgeschlagen.");
@@ -64,12 +74,13 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
 
         <section className="rounded-2xl border border-[var(--line)] p-5">
           <h2 className="text-lg font-bold">Anwendung und Passkeys</h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="text-sm sm:col-span-2">Authentifizierungs-URL<input type="url" required value={settings.betterAuthUrl} onChange={(e) => update("betterAuthUrl", e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
-            <label className="text-sm">WebAuthn RP-ID<input required value={settings.webauthnRpId} onChange={(e) => update("webauthnRpId", e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
-            <label className="text-sm">Standard-Zeitzone<input required value={settings.defaultTimezone} onChange={(e) => update("defaultTimezone", e.target.value)} placeholder="Europe/Berlin" className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
-            <label className="text-sm sm:col-span-2">Zusätzliche vertrauenswürdige Origins (kommagetrennt)<textarea value={settings.trustedOrigins} onChange={(e) => update("trustedOrigins", e.target.value)} rows={2} placeholder="https://app.example.com" className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
-          </div>
+          <label className="mt-4 block text-sm sm:max-w-sm">Standard-Zeitzone für neue Konten<input required value={settings.defaultTimezone} onChange={(e) => update("defaultTimezone", e.target.value)} placeholder="Europe/Berlin" className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
+          <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+            <div className="sm:col-span-2"><dt className="text-[var(--muted)]">Authentifizierungs-URL</dt><dd className="break-all font-medium">{settings.betterAuthUrl}</dd></div>
+            <div><dt className="text-[var(--muted)]">WebAuthn RP-ID</dt><dd className="break-all font-medium">{settings.webauthnRpId}</dd></div>
+            <div><dt className="text-[var(--muted)]">Zusätzliche Origins</dt><dd className="break-all font-medium">{settings.trustedOrigins || "keine"}</dd></div>
+          </dl>
+          <p className="mt-3 text-xs text-[var(--muted)]">Diese drei Werte entscheiden, ob die Anmeldung funktioniert. Ändere sie auf dem Server in der <code>.env</code> (BETTER_AUTH_URL, WEBAUTHN_RP_ID, TRUSTED_ORIGINS) und führe danach <code>docker compose up -d</code> aus.</p>
         </section>
 
         <section className="rounded-2xl border border-[var(--line)] p-5">
@@ -80,15 +91,11 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
           </label>
         </section>
 
-        <button disabled={busy} className="rounded-xl bg-[var(--brand)] px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Speichere …" : "Konfiguration speichern"}</button>
+        <label className="block text-sm sm:max-w-sm">Dein aktuelles Passwort zur Bestätigung<input type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>
+        <button disabled={busy || !currentPassword} className="rounded-xl bg-[var(--brand)] px-5 py-3 font-semibold text-white disabled:opacity-50">{busy ? "Speichere …" : "Konfiguration speichern"}</button>
       </form>
 
       {message && <p role="status" className="mt-5 rounded-xl border border-[var(--line)] p-4 text-sm">{message}</p>}
-      {restartRequired && <section className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-        <strong>App-Neustart erforderlich</strong>
-        <p className="mt-1">SMTP, Authentifizierungs-URL, Passkey-RP-ID und Trusted Origins werden nach einem Neustart des App-Containers aktiv. Führe im Projektverzeichnis auf dem Server aus:</p>
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-white p-3">docker compose up -d --force-recreate app</pre>
-      </section>}
     </main>
   );
 }
