@@ -19,6 +19,7 @@ import { PATCH as profile } from "@/app/api/v1/profile/route";
 import { GET as ownSummary } from "@/app/api/v1/summary/route";
 import { POST as redeem } from "@/app/api/invitation/route";
 import { accountCode } from "@/lib/account-code";
+import { loadDayDetails } from "@/server/report-details";
 import { emptyPrivacyDetails } from "@/lib/privacy-details";
 import { authRequest, call, configureSmtp, createUser, day, mails, PASSWORD, pool, signIn, type TestUser } from "./helpers";
 
@@ -159,6 +160,12 @@ describe("what the employer sees", () => {
     const bodies = [];
     for (const path of paths) { const result = await employer(path); expect([path, result.status]).toEqual([path, 200]); bodies.push(result.body); }
     expect(JSON.stringify(bodies)).not.toContain("GEHEIM");
+    // The PDF is compressed, so its data is checked: the same call without the employer shows the texts exist.
+    await expect(employer("summary/pdf?" + range)).rejects.toThrow("%PDF"); // call() reads JSON
+    expect(await events(person, "employer.viewed")).toContainEqual(expect.objectContaining({ entity_type: "pdf" }));
+    const texts = async (view?: { from: string }) => JSON.stringify([...(await loadDayDetails(person.id, day(-10), day(10), view)).values()]);
+    expect(await texts()).toContain("GEHEIM");
+    expect(await texts({ from: day(-10) })).not.toContain("GEHEIM");
     const [summary, calendar, times] = bodies;
     expect(Object.keys(summary).sort()).toEqual(["days", "from", "hints", "lifetimeBalanceMinutes", "to", "today", "totals"]);
     expect(Object.keys(summary.days[0]).sort()).toEqual(["actualMinutes", "balanceMinutes", "ledgerMinutes", "local_date", "scheduledMinutes", "status", "targetMinutes"]);
@@ -231,6 +238,7 @@ describe("what the employer changes", () => {
     ] as const) expect([path, (await employer(path, "POST", body)).status]).toEqual([path, 403]);
     const old = (await pool.query("INSERT INTO absences (user_id, absence_type, starts_on, ends_on, idempotency_key) VALUES ($1, 'vacation', $2, $3, gen_random_uuid()) RETURNING id", [person.id, before, day(-9)])).rows[0].id;
     expect((await employer("absences", "DELETE", { id: old })).status).toBe(403);
+    expect((await employer("calendar?from=" + day(-30) + "&to=" + day(0))).body.entries).toMatchObject([{ id: old, startsOn: day(-10), endsOn: day(-9) }]);
     const foreign = await createUser();
     const theirs = (await pool.query("INSERT INTO absences (user_id, absence_type, starts_on, ends_on, idempotency_key) VALUES ($1, 'vacation', $2, $2, gen_random_uuid()) RETURNING id", [foreign.id, day(2)])).rows[0].id;
     expect((await employer("absences", "DELETE", { id: theirs })).status).toBe(404);

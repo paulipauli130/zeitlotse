@@ -8,7 +8,7 @@ import { BrandLogo } from "@/components/brand";
 
 type TwoFactorMethod = "totp" | "otp";
 
-export function LoginForm() {
+export function LoginForm({ registration }: { registration: boolean }) {
   const router = useRouter();
   // An app shortcut opened without a session goes on after signing in.
   const home = withShortcut("/", readShortcut(useSearchParams().get("stempeln")));
@@ -90,8 +90,10 @@ export function LoginForm() {
           <div className="my-5 flex items-center gap-3 text-xs text-[var(--muted)]"><span className="h-px flex-1 bg-[var(--line)]"/><span>oder</span><span className="h-px flex-1 bg-[var(--line)]"/></div>
           <button onClick={passkeySignIn} disabled={busy} className="w-full rounded-xl border border-[var(--line)] px-4 py-3 font-semibold transition hover:bg-slate-50">Mit Passkey anmelden</button>
           <p className="mt-4 text-center text-xs"><a href="/reset-password" className="font-semibold text-[var(--brand-dark)] hover:underline">Passwort vergessen?</a></p>
+          {registration && <>
           <p className="mt-6 border-t border-[var(--line)] pt-5 text-center text-sm">Noch kein Konto?</p>
           <a href="/register" className="mt-2 block w-full rounded-xl border-2 border-[var(--brand)] px-4 py-3 text-center font-semibold text-[var(--brand-dark)] transition hover:bg-[var(--accent-soft)]">Registrieren</a>
+          </>}
           <p className="mt-2 text-center text-xs text-[var(--muted)]">Erste Servereinrichtung? <a href="/setup" className="font-semibold text-[var(--brand-dark)] hover:underline">Installationscode verwenden</a></p><p className="mt-2 text-center text-xs"><a href="/privacy" className="text-[var(--muted)] hover:underline">Datenschutzhinweise</a></p>
         </> : <form onSubmit={verify} className="mt-6 space-y-4">
           <p role="status" className="text-sm text-[var(--muted)]">{method === "otp" && codeSent ? "Wir haben dir einen Code per E-Mail geschickt. Er ist nur kurz gültig." : "Bestätige deine Anmeldung mit einem Einmalcode."}</p>

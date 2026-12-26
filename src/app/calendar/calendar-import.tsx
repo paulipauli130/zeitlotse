@@ -4,7 +4,7 @@ import type { SectionProps } from "@/app/settings/types";
 import { deleteLink, editLink, Field, Hint, listClass, primaryButton, rowClass, secondaryButton, Select, useList } from "@/app/settings/ui";
 import { eachDay, kindLabels, type EntryKind } from "@/domain/calendar/entries";
 import type { ImportedEvent } from "@/domain/calendar/ical";
-import { apiFetch } from "@/lib/api-client";
+import { useAccount } from "@/components/account";
 import { formatCalendarDate, parseDuration } from "@/lib/format";
 import type { CalendarEntry } from "./types";
 
@@ -18,7 +18,8 @@ type Props = SectionProps & { offered: EntryKind[]; year: string; entries: Map<s
 export function CalendarImport({ offered, year, timezone, busy, run, entries, standby, onImported }: Props) {
   const hours = useHours();
   const kindOptions: Array<[string, string]> = [["", "Nicht übernehmen"], ...offered.map((kind): [string, string] => [kind, kindLabels[kind]])];
-  const links = useList<StoredLink>("/api/v1/calendar/links");
+  const { api, employer } = useAccount();
+  const links = useList<StoredLink>(employer ? null : "/api/v1/calendar/links");
   const [linkForm, setLinkForm] = useState({ name: "", url: "" });
   const [source, setSource] = useState("");
   const [events, setEvents] = useState<ImportedEvent[]>([]);
@@ -57,7 +58,7 @@ export function CalendarImport({ offered, year, timezone, busy, run, entries, st
     });
     const content = JSON.stringify(items);
     if (requestRef.current.content !== content) requestRef.current = { content, key: crypto.randomUUID() };
-    const result = await apiFetch<{ created: number; skipped: number }>("/api/v1/calendar/import", { method: "POST", body: { items, idempotencyKey: requestRef.current.key } });
+    const result = await api<{ created: number; skipped: number }>("/api/v1/calendar/import", { method: "POST", body: { items, idempotencyKey: requestRef.current.key } });
     requestRef.current = { content: "", key: "" };
     setEvents([]);
     setChoices({});
@@ -82,6 +83,7 @@ export function CalendarImport({ offered, year, timezone, busy, run, entries, st
       />
       <p className="mt-1 text-xs text-[var(--muted)]">Die Datei wird in deinem Browser gelesen. An den Server gehen nur die Termine, die du übernimmst.</p>
 
+      {!employer && <>
       <h3 className="mt-6 font-semibold">Gespeicherte Links</h3>
       {links.error}
       <ul className={listClass}>
@@ -89,8 +91,8 @@ export function CalendarImport({ offered, year, timezone, busy, run, entries, st
           <li key={link.id} className={rowClass}>
             <span><strong>{link.name}</strong> · {link.host ?? "nicht mehr lesbar"}</span>
             <span className="flex gap-3">
-              <button disabled={busy} className={editLink} onClick={() => void run(async () => preview((await apiFetch<{ content: string }>("/api/v1/calendar/links/fetch", { method: "POST", body: { id: link.id } })).content, link.name))}>Termine abrufen</button>
-              <button disabled={busy} className={deleteLink} onClick={() => { if (window.confirm("Link „" + link.name + "“ löschen? Übernommene Einträge bleiben erhalten.")) void run(async () => { await apiFetch("/api/v1/calendar/links", { method: "DELETE", body: { id: link.id } }); await links.load(); return "Kalenderlink gelöscht."; }); }}>Löschen</button>
+              <button disabled={busy} className={editLink} onClick={() => void run(async () => preview((await api<{ content: string }>("/api/v1/calendar/links/fetch", { method: "POST", body: { id: link.id } })).content, link.name))}>Termine abrufen</button>
+              <button disabled={busy} className={deleteLink} onClick={() => { if (window.confirm("Link „" + link.name + "“ löschen? Übernommene Einträge bleiben erhalten.")) void run(async () => { await api("/api/v1/calendar/links", { method: "DELETE", body: { id: link.id } }); await links.load(); return "Kalenderlink gelöscht."; }); }}>Löschen</button>
             </span>
           </li>
         ))}
@@ -99,7 +101,7 @@ export function CalendarImport({ offered, year, timezone, busy, run, entries, st
       <form className="mt-3" onSubmit={(event) => {
         event.preventDefault();
         void run(async () => {
-          await apiFetch("/api/v1/calendar/links", { method: "POST", body: linkForm });
+          await api("/api/v1/calendar/links", { method: "POST", body: linkForm });
           setLinkForm({ name: "", url: "" });
           await links.load();
           return "Kalenderlink gespeichert. Mit „Termine abrufen“ siehst du die Vorschau.";
@@ -112,6 +114,7 @@ export function CalendarImport({ offered, year, timezone, busy, run, entries, st
         <button disabled={busy} className={"mt-3 " + secondaryButton}>Link speichern</button>
         <p className="mt-2 text-xs text-[var(--muted)]">Der Link wird verschlüsselt gespeichert und nur abgerufen, wenn du es anforderst. Der Anbieter sieht dabei die Adresse des Servers.</p>
       </form>
+      </>}
 
       {events.length > 0 && (
         <div className="mt-6 border-t border-[var(--line)] pt-5">

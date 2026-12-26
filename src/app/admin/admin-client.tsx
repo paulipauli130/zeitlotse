@@ -8,6 +8,7 @@ import { apiFetch, errorText } from "@/lib/api-client";
 import { formatPlainHours, parseHours, type TimeFormat } from "@/lib/format";
 import { missingPrivacyDetails, privacyFields } from "@/lib/privacy-details";
 import type { AdminSettings } from "@/server/admin-settings";
+import { ModeSection } from "./mode-section";
 import { UpdateSection } from "./update-section";
 import { UserSection } from "./user-section";
 
@@ -19,6 +20,7 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
   const [currentPassword, setCurrentPassword] = useState("");
   const [week, setWeek] = useState(() => formatPlainHours(initialSettings.defaultWeekMinutes));
 
+  const employer = settings.operationMode === "employer";
   const missing = missingPrivacyDetails(settings.privacy);
 
   function update<K extends keyof AdminSettings>(key: K, value: AdminSettings[K]) {
@@ -84,8 +86,9 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
       <p className="mt-2 max-w-2xl text-sm text-[var(--muted)]">Hier konfigurierst du die Installation. Zugangsdaten werden serverseitig gespeichert und niemals erneut im Klartext angezeigt.</p>
       <p className="mt-2 text-sm"><Link href="/admin/setup" className="text-[var(--brand)] underline">Einrichtungsassistent für die Installation öffnen</Link></p>
 
+      <ModeSection mode={settings.operationMode} />
       <UpdateSection />
-      <UserSection />
+      <UserSection employer={employer} />
 
       <form onSubmit={save} className="mt-8 space-y-6">
         <section className="rounded-2xl border border-[var(--line)] p-5">
@@ -117,7 +120,7 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
 
         <section className="rounded-2xl border border-[var(--line)] p-5">
           <h2 className="text-lg font-bold">Vorgaben für neue Konten</h2>
-          <p className="mt-1 text-sm text-[var(--muted)]">Neue Konten starten mit diesen Werten. Bestehende Konten bleiben unverändert, jede Person kann die Werte für sich ändern.</p>
+          <p className="mt-1 text-sm text-[var(--muted)]">Neue Konten starten mit diesen Werten. Bestehende Konten bleiben unverändert{employer ? "." : ", jede Person kann die Werte für sich ändern."}</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Stunden pro Woche (Montag bis Freitag)" value={week} onChange={(e) => setWeek(e.target.value)} />
             <Select label="Bundesland für Feiertage" value={settings.defaultFederalState} onChange={(e) => update("defaultFederalState", e.target.value)} options={[["", "Keine Vorgabe"], ...federalStates]} />
@@ -148,10 +151,10 @@ export function AdminClient({ initialSettings }: { initialSettings: AdminSetting
 
         <section className="rounded-2xl border border-[var(--line)] p-5">
           <h2 className="text-lg font-bold">Registrierung</h2>
-          <label className="mt-3 flex items-start gap-3 text-sm">
+          {employer ? <p className="mt-3 text-sm">Im Arbeitgebermodus ist die Registrierung geschlossen. Konten legst du unter <Link href="/employer" className="text-[var(--brand)] underline">Mitarbeitende</Link> an.</p> : <label className="mt-3 flex items-start gap-3 text-sm">
             <input type="checkbox" checked={settings.allowRegistration} onChange={(e) => update("allowRegistration", e.target.checked)} className="mt-1"/>
             <span><strong>Neue Benutzerkonten zulassen</strong><span className="mt-1 block text-[var(--muted)]">Ist diese Option deaktiviert, können keine weiteren Benutzer registriert werden. Bestehende Konten können sich weiterhin anmelden.</span></span>
-          </label>
+          </label>}
         </section>
 
         <label className="block text-sm sm:max-w-sm">Dein aktuelles Passwort zur Bestätigung<input type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2"/></label>

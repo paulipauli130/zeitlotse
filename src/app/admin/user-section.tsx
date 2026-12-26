@@ -13,10 +13,14 @@ const actions: Record<Action, { label: string; done: string; question?: string }
   make_user: { label: "Adminrechte entziehen", done: "zum normalen Konto gemacht" },
   delete: { label: "Löschen", done: "gelöscht", question: "Alle Zeiten, Abwesenheiten und Einstellungen dieses Kontos werden endgültig gelöscht. Das lässt sich nicht rückgängig machen." },
 };
+const employerQuestions: Partial<Record<Action, string>> = {
+  make_admin: "Administratoren sehen und verwalten die Zeiten, Salden und Abwesenheiten aller Mitarbeitenden, ändern Server-Einstellungen und starten Updates. Alle Mitarbeitenden sehen die Ernennung in ihrem Protokoll.",
+  delete: "Alle Zeiten, Abwesenheiten und das Zugriffsprotokoll dieses Kontos werden endgültig gelöscht. Als Arbeitgeber musst du Arbeitszeitnachweise in der Regel mehrere Jahre aufbewahren. Sichere sie vorher als PDF und prüfe deine Fristen.",
+};
 const button = "rounded-lg border border-[var(--line)] px-3 py-2 text-xs font-semibold disabled:opacity-40";
 const loadUsers = () => apiFetch<User[]>("/api/v1/admin/users");
 
-export function UserSection() {
+export function UserSection({ employer }: { employer: boolean }) {
   const [users, setUsers] = useState<User[]>([]);
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -24,7 +28,8 @@ export function UserSection() {
   useEffect(() => { loadUsers().then(setUsers, (error: unknown) => setMessage(errorText(error))); }, []);
 
   async function act(user: User, action: Action) {
-    const { label, done, question } = actions[action];
+    const { label, done } = actions[action];
+    const question = (employer && employerQuestions[action]) || actions[action].question;
     if (question && !window.confirm(label + ": Konto " + user.code + "\n\n" + question)) return;
     setBusy(true);
     setMessage("");
@@ -38,7 +43,7 @@ export function UserSection() {
 
   return (
     <Section title={"Nutzerverwaltung" + (users.length ? " (" + users.length + ")" : "")} id="users">
-      <p className="mt-1 text-sm text-[var(--muted)]">Du siehst bewusst keine Namen, E-Mail-Adressen oder Arbeitszeiten. Jede Person findet ihre Kontokennung in den eigenen Einstellungen und kann sie dir nennen.</p>
+      <p className="mt-1 text-sm text-[var(--muted)]">{employer ? "Diese Liste zeigt nur Kennungen. Welche Kennung zu wem gehört, steht unter „Mitarbeitende“. Weitere Administratoren, zum Beispiel aus der Personalabteilung, ernennst du hier." : "Du siehst bewusst keine Namen, E-Mail-Adressen oder Arbeitszeiten. Jede Person findet ihre Kontokennung in den eigenen Einstellungen und kann sie dir nennen."}</p>
       <div className="mt-4 grid sm:max-w-sm"><Field label="Dein aktuelles Passwort für Änderungen" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></div>
       {message && <p role="status" className="mt-4 rounded-xl border border-[var(--line)] p-3 text-sm">{message}</p>}
       <ul className="mt-4 divide-y divide-[var(--line)] text-sm">

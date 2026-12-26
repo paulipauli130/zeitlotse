@@ -18,6 +18,8 @@ export default defineConfig({
     // For environments with a preinstalled browser of another version.
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined },
   },
+  // The employer mode applies to the whole installation, so its test waits for the others.
+  projects: [{ name: "app", testIgnore: "employer.spec.ts" }, { name: "employer", testMatch: "employer.spec.ts", dependencies: ["app"] }],
   webServer: {
     command: database ? "node tests/e2e/server.mjs " + address : "npm run dev -- " + address,
     url: "http://127.0.0.1:3100/login",

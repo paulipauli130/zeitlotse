@@ -152,6 +152,8 @@ button:disabled { cursor: not-allowed; }
 .zeit-sidebar .zeit-connection { padding: 4px 14px; color: #b4c4d8; }
 .zeit-main { min-width: 0; flex: 1; }
 .zeit-mobile-header, .zeit-tabbar { display: none; }
+.zeit-shell-notice { margin: 16px 16px 0; border: 1px solid var(--brand); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+.zeit-shell-notice :is(a, button) { color: var(--brand); text-decoration: underline; }
 .zeit-shell-error { margin: 16px 16px 0; border-radius: 12px; background: var(--color-red-50); padding: 12px 14px; color: var(--color-red-800); font-size: 14px; }
 .zeit-content { width: min(1160px, 100%); margin: 0 auto; padding: 36px clamp(20px, 4vw, 48px) 40px; }
 .zeit-main h1 { margin: 0; font-size: 32px; font-weight: 750; letter-spacing: -.035em; line-height: 1.15; }

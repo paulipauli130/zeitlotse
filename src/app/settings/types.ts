@@ -5,7 +5,7 @@ export type Schedule = {
   friday_minutes: number; saturday_minutes: number; sunday_minutes: number;
 };
 export type Template = { id: string; weekday: number; valid_from: string; valid_until: string | null; credit_minutes: number; active: boolean };
-export type TimeEntry = { id: string; entry_type: string; starts_at: string; ends_at: string | null; note: string | null };
+export type TimeEntry = { id: string; entry_type: string; starts_at: string; ends_at: string | null; source: string; updated_at: string; /** Name of the administrator who entered it. */ entered_by: string | null };
 
 /** Runs a change, shows the returned text (or a default) and reports errors in one place. */
 export type Run = (task: () => Promise<string | void>) => Promise<void>;

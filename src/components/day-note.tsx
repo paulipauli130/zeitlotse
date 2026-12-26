@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useAccount } from "@/components/account";
 import { apiFetch, errorText } from "@/lib/api-client";
 import { formatCalendarDate } from "@/lib/format";
 
 /** Edits the note of one day. A newer note or another day is taken over only when nothing unsaved would be lost. */
 export function DayNote({ localDate, note, onSaved }: { localDate: string; note: string | null; onSaved: (localDate: string, note: string | null) => void }) {
+  const { managedBy } = useAccount();
   const [seen, setSeen] = useState({ localDate, note });
   const [saved, setSaved] = useState(note ?? "");
   const [value, setValue] = useState(note ?? "");
@@ -42,7 +44,7 @@ export function DayNote({ localDate, note, onSaved }: { localDate: string; note:
         <datalist id="day-note-ideas">{["Homeoffice", "Büro", "Dienstreise", "Fortbildung", "Kundentermin"].map((idea) => <option key={idea} value={idea} />)}</datalist>
         <button disabled={busy || value.trim() === saved} className="rounded-xl border border-[var(--line)] px-4 py-2 font-semibold disabled:opacity-50">Speichern</button>
       </div>
-      <p role="status" className="mt-1 text-xs text-[var(--muted)]">{message || "Steht auch im PDF und in der CSV-Datei."}</p>
+      <p role="status" className="mt-1 text-xs text-[var(--muted)]">{message || (managedBy ? "Nur für dich. Steht nur in deinem eigenen PDF und deiner CSV-Datei." : "Steht auch im PDF und in der CSV-Datei.")}</p>
     </form>
   );
 }

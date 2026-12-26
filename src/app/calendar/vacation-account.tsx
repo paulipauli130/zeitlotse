@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Run } from "@/app/settings/types";
 import { editLink, Field, Hint, primaryButton, secondaryButton, Section } from "@/app/settings/ui";
-import { apiFetch, errorText } from "@/lib/api-client";
+import { useAccount } from "@/components/account";
+import { errorText } from "@/lib/api-client";
 import { formatDays } from "@/lib/format";
 import type { VacationAccount as Account } from "@/server/vacation";
 import type { CalendarData } from "./types";
@@ -14,31 +15,32 @@ function parseDays(text: string): number | null {
 
 /** Give it the year as key. The entitlement is counted again whenever the calendar has changed. */
 export function VacationAccount({ year, data, busy, run }: { year: string; data: CalendarData; busy: boolean; run: Run }) {
+  const { api, employer, managedBy } = useAccount();
   const [account, setAccount] = useState<Account | null>();
   const [error, setError] = useState("");
   const [form, setForm] = useState<{ days: string; carried: string } | null>(null);
-  const load = useCallback(() => apiFetch<{ account: Account | null }>("/api/v1/vacation?year=" + year).then((result) => { setAccount(result.account); setError(""); }, (reason: unknown) => setError(errorText(reason))), [year]);
+  const load = useCallback(() => api<{ account: Account | null }>("/api/v1/vacation?year=" + year).then((result) => { setAccount(result.account); setError(""); }, (reason: unknown) => setError(errorText(reason))), [api, year]);
   useEffect(() => { void load(); }, [load, data]);
 
   const days = form && parseDays(form.days);
   const carried = form && (form.carried.trim() ? parseDays(form.carried) : null);
   const valid = days !== null && days >= 0 && (!form?.carried.trim() || carried !== null);
   const save = () => run(async () => {
-    await apiFetch("/api/v1/vacation", { method: "POST", body: { year: Number(year), days, carriedDays: carried } });
+    await api("/api/v1/vacation", { method: "POST", body: { year: Number(year), days, carriedDays: carried } });
     setForm(null);
     await load();
     return "Urlaubsanspruch für " + year + " gespeichert.";
   });
 
   return (
-    <Section title={"Dein Urlaub " + year} id="vacation">
+    <Section title={(employer ? "Urlaub " : "Dein Urlaub ") + year} id="vacation">
       {error ? <Hint>{error}</Hint> : account === undefined ? <Hint>Wird geladen …</Hint> : account ? <>
         <p className="mt-3 text-3xl font-bold tabular-nums">{formatDays(account.remaining)} <span className="text-sm font-medium text-[var(--muted)]">{account.remaining === 1 ? "Tag" : "Tage"} übrig</span></p>
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           {([["Anspruch", account.days], ["Übertrag", account.carried], ["Genommen", account.taken], ["Geplant", account.planned]] as const).map(([name, value]) => <div key={name}><dt className="text-[var(--muted)]">{name}</dt><dd className="font-semibold tabular-nums">{formatDays(value)}</dd></div>)}
         </dl>
-      </> : <Hint>Trage ein, wie viele Urlaubstage du im Jahr hast. Dann siehst du hier, wie viele noch übrig sind.</Hint>}
-      {!form && !error && account !== undefined && <button type="button" onClick={() => setForm({ days: account ? formatDays(account.days) : "", carried: account && !account.automatic ? formatDays(account.carried) : "" })} className={"mt-4 text-sm " + (account ? editLink : secondaryButton)}>{account ? "Anspruch ändern" : "Urlaubsanspruch eintragen"}</button>}
+      </> : <Hint>{managedBy ? "Dein Arbeitgeber hat noch keinen Urlaubsanspruch eingetragen." : "Trage ein, wie viele Urlaubstage " + (employer ? "die Person" : "du") + " im Jahr " + (employer ? "hat" : "hast") + ". Dann steht hier, wie viele noch übrig sind."}</Hint>}
+      {!managedBy && !form && !error && account !== undefined && <button type="button" onClick={() => setForm({ days: account ? formatDays(account.days) : "", carried: account && !account.automatic ? formatDays(account.carried) : "" })} className={"mt-4 text-sm " + (account ? editLink : secondaryButton)}>{account ? "Anspruch ändern" : "Urlaubsanspruch eintragen"}</button>}
       {form && (
         <form className="mt-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <div className="grid gap-3 sm:grid-cols-2">

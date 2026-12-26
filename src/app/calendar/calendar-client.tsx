@@ -7,7 +7,8 @@ import { deleteLink, Disclosure, editLink, Hint, listClass, reopenedText, rowCla
 import { countsAsWorkday } from "@/domain/calendar/count";
 import { addMonths, eachDay, entryKinds, kindLabels, type EntryKind } from "@/domain/calendar/entries";
 import { addDays } from "@/domain/time/calendar";
-import { apiFetch, errorText } from "@/lib/api-client";
+import { useAccount } from "@/components/account";
+import { errorText } from "@/lib/api-client";
 import { formatCalendarDate, formatDays, parseDuration, todayIn } from "@/lib/format";
 import { CalendarImport } from "./calendar-import";
 import { emptyForm, EntryForm, isHalfDay, type FormValues } from "./entry-form";
@@ -24,6 +25,7 @@ const navButton = "rounded-lg border border-[var(--line)] px-3 py-2 font-semibol
 
 export function CalendarClient({ timezone, federalState, offered }: { timezone: string; federalState: string | null; offered: EntryKind[] }) {
   const hours = useHours();
+  const { api, employer, managedBy } = useAccount();
   const [today] = useState(() => todayIn(timezone));
   const [month, setMonth] = useState(today.slice(0, 7));
   const [data, setData] = useState<CalendarData>({ entries: [], days: [] });
@@ -43,10 +45,10 @@ export function CalendarClient({ timezone, federalState, offered }: { timezone: 
   const load = useCallback(async () => {
     // A week on either side covers the neighbouring days shown in January and December.
     const request = ++latestLoad.current;
-    const loaded = await apiFetch<CalendarData>("/api/v1/calendar?from=" + addDays(year + "-01-01", -7) + "&to=" + addDays(year + "-12-31", 7));
+    const loaded = await api<CalendarData>("/api/v1/calendar?from=" + addDays(year + "-01-01", -7) + "&to=" + addDays(year + "-12-31", 7));
     // A slow answer for a year that is no longer shown must not replace the newer one.
     if (request === latestLoad.current) setData(loaded);
-  }, [year]);
+  }, [api, year]);
   useEffect(() => { void Promise.resolve().then(load).catch((error: unknown) => setMessage(errorText(error))); }, [load]);
 
   const run: Run = async (task) => {
@@ -113,9 +115,9 @@ export function CalendarClient({ timezone, federalState, offered }: { timezone: 
     const halfDay = isHalfDay(values, period);
     const durationMinutes = parseDuration(values.duration) ?? 0;
     if (editing) {
-      if (school) await apiFetch("/api/v1/school-days", { method: "PATCH", body: { id: editing.id, localDate: period.startsOn, status: values.status, creditMinutes } });
-      else if (duty) await apiFetch("/api/v1/standby-days", { method: "PATCH", body: { id: editing.id, localDate: period.startsOn, durationMinutes, creditMinutes, description } });
-      else await apiFetch("/api/v1/absences", { method: "PATCH", body: { id: editing.id, absenceType: values.kind, ...period, description, halfDay, ...(halfDay || values.kind === "flex_day" || values.kind === "leave_unpaid" || period.startsOn !== period.endsOn ? { partialCreditMinutes: null } : {}) } });
+      if (school) await api("/api/v1/school-days", { method: "PATCH", body: { id: editing.id, localDate: period.startsOn, status: values.status, creditMinutes } });
+      else if (duty) await api("/api/v1/standby-days", { method: "PATCH", body: { id: editing.id, localDate: period.startsOn, durationMinutes, creditMinutes, description } });
+      else await api("/api/v1/absences", { method: "PATCH", body: { id: editing.id, absenceType: values.kind, ...period, description, halfDay, ...(halfDay || values.kind === "flex_day" || values.kind === "leave_unpaid" || period.startsOn !== period.endsOn ? { partialCreditMinutes: null } : {}) } });
       reset(period.startsOn);
       await load();
       return "Eintrag geändert.";
@@ -124,7 +126,7 @@ export function CalendarClient({ timezone, federalState, offered }: { timezone: 
     const body = { kind: values.kind, ...period, ...(school || duty ? { creditMinutes, ...(several ? { weekdays: values.weekdays } : {}) } : {}), ...(school ? {} : { description }), ...(halfDay ? { halfDay } : {}), ...(duty ? { durationMinutes } : {}) };
     const content = JSON.stringify(body);
     if (requestRef.current.content !== content) requestRef.current = { content, key: crypto.randomUUID() };
-    const result = await apiFetch<{ repeated: boolean; skipped: Array<{ date: string; reason: string }> }>("/api/v1/calendar", { method: "POST", body: { ...body, idempotencyKey: requestRef.current.key } });
+    const result = await api<{ repeated: boolean; skipped: Array<{ date: string; reason: string }> }>("/api/v1/calendar", { method: "POST", body: { ...body, idempotencyKey: requestRef.current.key } });
     requestRef.current = { content: "", key: "" };
     const text = kindLabels[values.kind] + " eingetragen: " + periodText(period) + ".";
     setMonth(period.startsOn.slice(0, 7));
@@ -140,7 +142,7 @@ export function CalendarClient({ timezone, federalState, offered }: { timezone: 
   function remove(entry: CalendarEntry) {
     if (!window.confirm((entry.description || kindLabels[entry.kind]) + " (" + periodText(entry) + ") wirklich löschen? Bereits abgeschlossene Tage werden wieder geöffnet.")) return;
     void run(async () => {
-      const result = await apiFetch<{ reopenedDates: string[] }>(entry.kind === "school" ? "/api/v1/school-days" : entry.kind === "standby" ? "/api/v1/standby-days" : "/api/v1/absences", { method: "DELETE", body: { id: entry.id } });
+      const result = await api<{ reopenedDates: string[] }>(entry.kind === "school" ? "/api/v1/school-days" : entry.kind === "standby" ? "/api/v1/standby-days" : "/api/v1/absences", { method: "DELETE", body: { id: entry.id } });
       if (editing?.id === entry.id) reset(entry.startsOn);
       await load();
       return "Eintrag gelöscht." + reopenedText(result.reopenedDates);
@@ -150,7 +152,7 @@ export function CalendarClient({ timezone, federalState, offered }: { timezone: 
   return (
     <main className="zeit-settings-page mx-auto max-w-4xl">
       <h1 className="mt-6 text-3xl font-bold">Kalender</h1>
-      <Hint>Urlaub, Krankheit, Feiertage, freie Tage, Berufsschule und Bereitschaft an einem Ort.</Hint>
+      <Hint>Urlaub, Krankheit, Feiertage, freie Tage, Berufsschule und Bereitschaft an einem Ort.{managedBy && " Eintragen und ändern kann sie nur dein Arbeitgeber."}</Hint>
       {message && <p role="status" className="sticky top-2 z-10 mt-4 rounded-xl border border-[var(--line)] bg-slate-50 p-3 text-sm shadow-sm">{message}</p>}
 
       <Section title={monthTitle(month)}>
@@ -158,20 +160,20 @@ export function CalendarClient({ timezone, federalState, offered }: { timezone: 
           <button onClick={() => setMonth(addMonths(month, -1))} aria-label="Vorheriger Monat" className={navButton}>←</button>
           <button onClick={() => { setMonth(today.slice(0, 7)); if (!editing) reset(today); }} className={navButton}>Heute</button>
           <button onClick={() => setMonth(addMonths(month, 1))} aria-label="Nächster Monat" className={navButton}>→</button>
-          <span className="text-xs text-[var(--muted)]">Tippe auf einen Tag. Für mehrere Tage tippe danach auf den letzten Tag.</span>
+          {!managedBy && <span className="text-xs text-[var(--muted)]">Tippe auf einen Tag. Für mehrere Tage tippe danach auf den letzten Tag.</span>}
         </div>
         <MonthGrid month={month} today={today} entries={byDate} standby={standby} period={period} onSelect={selectDay} />
-        <div ref={formRef}>
+        {!managedBy && <div ref={formRef}>
           <EntryForm
             offered={offered} period={period} values={values} editing={editing} busy={busy} entries={byDate} standby={standby} days={days}
             onPeriod={(next) => { setPeriod(next); setFirstTap(null); }} onValues={setValues} onSave={() => void save()} onCancel={() => reset(period.startsOn)} onEdit={edit} onDelete={remove}
           />
-        </div>
+        </div>}
       </Section>
 
       {offered.includes("vacation") && <VacationAccount key={"vacation" + year} year={year} data={data} busy={busy} run={run} />}
 
-      <Section title={"Dein Jahr " + year}>
+      <Section title={(employer ? "Jahr " : "Dein Jahr ") + year}>
         <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {entryKinds.filter((kind) => offered.includes(kind) || totals.has(kind)).map((kind) => <li key={kind} className={"zeit-kind-" + kind + " flex items-center gap-2"}><i className="zeit-kind-dot" />{kindLabels[kind]}<strong className="ml-auto tabular-nums">{formatDays(totals.get(kind) ?? 0)}{kind === "standby" && standbyMinutes > 0 && " (" + hours(standbyMinutes) + " h)"}</strong></li>)}
         </ul>
@@ -187,16 +189,17 @@ export function CalendarClient({ timezone, federalState, offered }: { timezone: 
                 {entry.durationMinutes !== null ? " · " + hours(entry.durationMinutes) + " h" + (entry.creditMinutes ? ", davon " + hours(entry.creditMinutes) + " h angerechnet" : "") : entry.creditMinutes !== null && " · " + hours(entry.creditMinutes) + " h"}
                 {entry.kind === "school" ? " · " + statusText[entry.status] : entry.status === "cancelled" && " · storniert"}
               </span></span>
-              <span className="flex gap-3">
+              {!managedBy && <span className="flex gap-3">
                 {(entry.kind === "school" || entry.status !== "cancelled") && <button onClick={() => edit(entry)} className={editLink}>Bearbeiten</button>}
                 <button disabled={busy} onClick={() => remove(entry)} className={deleteLink}>Löschen</button>
-              </span>
+              </span>}
             </li>
           ))}
           {!monthEntries.length && <li className="py-2 text-[var(--muted)]">Noch keine Einträge in diesem Monat.</li>}
         </ul>
       </Section>
 
+      {!managedBy && <>
       {offered.includes("public_holiday") && <Disclosure title="Gesetzliche Feiertage automatisch eintragen">
         <HolidayImport key={year} busy={busy} run={run} federalState={federalState} initialYear={Number(year)} onImported={() => void load().catch((error: unknown) => setMessage(errorText(error)))} />
       </Disclosure>}
@@ -207,6 +210,7 @@ export function CalendarClient({ timezone, federalState, offered }: { timezone: 
         <Hint>Einfacher geht es oben im Kalender: Zeitraum wählen, Berufsschule antippen und die Wochentage ankreuzen. Vorlagen lohnen sich, wenn du denselben Rhythmus öfter brauchst.</Hint>
         <SchoolTemplates timezone={timezone} busy={busy} run={run} onGenerated={() => void load().catch((error: unknown) => setMessage(errorText(error)))} />
       </Disclosure>}
+      </>}
     </main>
   );
 }

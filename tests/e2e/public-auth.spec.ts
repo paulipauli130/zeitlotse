@@ -7,7 +7,8 @@ test("login page renders password and passkey authentication", async ({ page }) 
   await expect(page.getByLabel("Passwort", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Mit Passkey anmelden" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Passwort vergessen?" })).toHaveAttribute("href", "/reset-password");
-  await expect(page.getByRole("link", { name: "Registrieren" })).toHaveAttribute("href", "/register");
+  // With a database the registration of the new installation is closed, so the page does not offer it.
+  await expect(page.getByRole("link", { name: "Registrieren" })).toHaveCount(process.env.TEST_DATABASE_URL ? 0 : 1);
 });
 
 test("the link in the confirmation mail ends on a plain message", async ({ page }) => {

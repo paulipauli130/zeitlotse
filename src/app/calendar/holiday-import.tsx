@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { apiFetch } from "@/lib/api-client";
+import { useAccount } from "@/components/account";
 import type { SectionProps } from "@/app/settings/types";
 import { Field, Hint, primaryButton, Select } from "@/app/settings/ui";
 
@@ -11,12 +11,13 @@ export const federalStates = [
 
 /** Remount with a new key to start with another year. */
 export function HolidayImport({ busy, run, federalState, initialYear, onImported }: Omit<SectionProps, "timezone"> & { federalState: string | null; initialYear: number; onImported: () => void }) {
+  const { api } = useAccount();
   const [chosenState, setChosenState] = useState<string | null>(null);
   const [year, setYear] = useState(initialYear);
   const state = chosenState ?? federalState ?? "BW";
 
   const importHolidays = () => run(async () => {
-    const { created, skipped } = await apiFetch<{ created: number; skipped: number }>("/api/v1/holidays/import", { method: "POST", body: { federalState: state, year } });
+    const { created, skipped } = await api<{ created: number; skipped: number }>("/api/v1/holidays/import", { method: "POST", body: { federalState: state, year } });
     onImported();
     return created + " Feiertag(e) eingetragen" + (skipped ? ", " + skipped + " übersprungen, weil die Tage schon belegt oder abgeschlossen sind." : ".");
   });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useHours } from "@/components/time-format";
-import { apiFetch } from "@/lib/api-client";
+import { useAccount } from "@/components/account";
 import { formatCalendarDate, parseDuration, todayIn } from "@/lib/format";
 import type { Schedule, SectionProps } from "../types";
 import { deleteLink, editLink, Field, Hint, listClass, primaryButton, rowClass, secondaryButton, Section, useList, weekdays } from "../ui";
@@ -15,6 +15,7 @@ const defaultWeek = [480, 480, 480, 480, 480, 0, 0];
 
 export function ScheduleSection({ timezone, busy, run }: SectionProps) {
   const hours = useHours();
+  const { api, managedBy } = useAccount();
   const { items, load, error } = useList<Schedule>("/api/v1/work-schedules");
   const empty = () => ({ name: "Arbeitszeitmodell", validFrom: todayIn(timezone), validUntil: "", week: defaultWeek.map(hours) });
   const [form, setForm] = useState(empty);
@@ -25,19 +26,19 @@ export function ScheduleSection({ timezone, busy, run }: SectionProps) {
     const { week, ...rest } = form;
     const minutes = week.map(parseDuration);
     if (minutes.includes(null)) throw new Error("Bitte gib die Stunden je Tag zum Beispiel als 7:30 oder 7,5 ein, höchstens 24.");
-    await apiFetch("/api/v1/work-schedules", { method: editId ? "PATCH" : "POST", body: { ...rest, ...Object.fromEntries(days.map((day, index) => [day + "Minutes", minutes[index]])), validUntil: form.validUntil || null, ...(editId ? { id: editId } : {}) } });
+    await api("/api/v1/work-schedules", { method: editId ? "PATCH" : "POST", body: { ...rest, ...Object.fromEntries(days.map((day, index) => [day + "Minutes", minutes[index]])), validUntil: form.validUntil || null, ...(editId ? { id: editId } : {}) } });
     reset();
     await load();
   });
   const remove = (item: Schedule) => {
     if (!window.confirm("Arbeitszeitmodell wirklich löschen? Das vorherige Modell gilt dann weiter. Modelle, mit denen bereits Tage abgeschlossen wurden, können nicht gelöscht werden.")) return;
-    void run(async () => { await apiFetch("/api/v1/work-schedules", { method: "DELETE", body: { id: item.id } }); if (editId === item.id) reset(); await load(); });
+    void run(async () => { await api("/api/v1/work-schedules", { method: "DELETE", body: { id: item.id } }); if (editId === item.id) reset(); await load(); });
   };
 
   return (
     <Section title="Arbeitszeitmodelle">
       <Hint>Abgeschlossene Tage behalten ihre Sollzeit, offene Tage übernehmen Änderungen. Nach einem befristeten Modell gilt automatisch wieder das vorherige.</Hint>
-      {/* A form, so that the browser refuses a half-typed date instead of leaving it out. */}
+      {!managedBy && /* A form, so that the browser refuses a half-typed date instead of leaving it out. */
       <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Field label="Bezeichnung" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
@@ -51,16 +52,16 @@ export function ScheduleSection({ timezone, busy, run }: SectionProps) {
         <button disabled={busy} className={primaryButton}>{editId ? "Änderungen speichern" : "Arbeitszeitmodell hinzufügen"}</button>
         {editId && <button type="button" onClick={reset} className={secondaryButton}>Abbrechen</button>}
       </div>
-      </form>
+      </form>}
       {error}
       <ul className={listClass}>
         {items.map((item) => (
           <li key={item.id} className={rowClass}>
             <span><strong>{item.name}</strong> · ab {formatCalendarDate(item.valid_from)}{item.valid_until ? " bis vor " + formatCalendarDate(item.valid_until) : " · unbefristet"} · {hours(days.reduce((sum, day) => sum + item[`${day}_minutes`], 0))} h pro Woche</span>
-            <span className="flex gap-3">
+            {!managedBy && <span className="flex gap-3">
               <button onClick={() => { setEditId(item.id); setForm(fromSchedule(item, hours)); }} className={editLink}>Bearbeiten</button>
               <button disabled={busy} onClick={() => remove(item)} className={deleteLink}>Löschen</button>
-            </span>
+            </span>}
           </li>
         ))}
       </ul>

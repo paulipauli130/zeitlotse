@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { federalStates } from "@/app/calendar/holiday-import";
-import { Field, Hint, primaryButton, secondaryButton, Select } from "@/app/settings/ui";
+import { Field, Hint, inputClass, primaryButton, secondaryButton, Select } from "@/app/settings/ui";
 import { Choice, ErrorBox, Progress, Summary, type SummaryRow } from "@/components/assistant";
 import { apiFetch, errorText } from "@/lib/api-client";
+import { MODE_WORDS } from "@/domain/employer/access";
+import { missingPrivacyDetails, privacyFields } from "@/lib/privacy-details";
 import { formatPlainHours, parseHours, type TimeFormat } from "@/lib/format";
 import type { AdminSettings } from "@/server/admin-settings";
 
-const steps = ["Adresse und Zeitzone", "E-Mail-Versand", "Vorgaben für neue Konten", "Registrierung", "Prüfen"] as const;
+const steps = ["Adresse und Zeitzone", "E-Mail-Versand", "Vorgaben für neue Konten", "Nutzung und Registrierung", "Prüfen"] as const;
 const WEEK = 5 * 1440;
 
 export function SetupAssistant({ settings, email }: { settings: AdminSettings; email: string }) {
@@ -26,6 +28,8 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
   const [state, setState] = useState(settings.defaultFederalState);
   const [week, setWeek] = useState(formatPlainHours(settings.defaultWeekMinutes));
   const [timeFormat, setTimeFormat] = useState<TimeFormat>(settings.defaultTimeFormat);
+  const [usage, setUsage] = useState(settings.operationMode);
+  const [privacy, setPrivacy] = useState(settings.privacy);
   const [registration, setRegistration] = useState(settings.allowRegistration);
   const [currentPassword, setCurrentPassword] = useState("");
   const [origin, setOrigin] = useState("");
@@ -46,7 +50,8 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
   const weekMinutes = parseHours(week, WEEK);
   const address = new URL(settings.betterAuthUrl);
   const local = ["localhost", "127.0.0.1"].includes(address.hostname);
-  const opens = registration && mail;
+  const managed = usage === "employer";
+  const opens = registration && mail && !managed;
   const change = (value: Partial<typeof smtp>) => setSmtp({ ...smtp, ...value });
 
   function problem(): string {
@@ -58,6 +63,8 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
       if (!/^[^<>]*<?[^\s@<>]+@[^\s@<>]+>?$/.test(smtp.from.trim())) return "Bitte gib eine Absenderadresse an, zum Beispiel Zeitlotse <zeit@beispiel.de>.";
     }
     if (step === 3 && (!weekMinutes || weekMinutes < 60)) return "Bitte gib die Wochenstunden zum Beispiel als 39 oder 38,5 ein.";
+    if (step === 4 && managed && !mail) return "Für den Arbeitgebermodus ist der E-Mail-Versand nötig. Richte ihn in Schritt 2 ein.";
+    if (step === 4 && managed && missingPrivacyDetails(privacy).length) return "Bitte ergänze: " + missingPrivacyDetails(privacy).join(", ") + ".";
     if (step === 5 && !currentPassword) return "Bitte bestätige mit deinem aktuellen Passwort.";
     return "";
   }
@@ -77,8 +84,11 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
         : { smtpHost: settings.smtpHost, smtpPort: settings.smtpPort, smtpSecure: settings.smtpSecure, smtpUser: settings.smtpUser, smtpFrom: settings.smtpFrom }),
       allowRegistration: opens, defaultTimezone: timezone.trim(),
       defaultEmployer: employer, defaultFederalState: state, defaultWeekMinutes: weekMinutes, defaultTimeFormat: timeFormat,
+      ...(managed ? { privacy } : {}),
       completeSetup: true, currentPassword,
     } });
+    // Choosing it here and confirming with the password is enough; a later change asks for a typed word as well.
+    if (managed && settings.operationMode === "single") await apiFetch("/api/v1/admin/mode", { method: "POST", body: { mode: usage, confirmation: MODE_WORDS[usage], currentPassword } });
     if (mail) setPasswordStored(true);
     setTestResult("");
     setStep(6);
@@ -103,7 +113,7 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
     { name: "Adresse und Zeitzone", text: settings.betterAuthUrl + " · " + timezone, step: 1 },
     { name: "E-Mail-Versand", text: mail ? smtp.host + ":" + smtp.port + " als " + smtp.from : "Später", step: 2 },
     { name: "Vorgaben für neue Konten", text: [week + " h pro Woche", federalStates.find(([code]) => code === state)?.[1] ?? "kein Bundesland", employer.trim() || "kein Arbeitgeber", timeFormat === "decimal" ? "Dezimalstunden" : "Stunden und Minuten"].join(" · "), step: 3 },
-    { name: "Registrierung", text: opens ? "Neue Personen können sich selbst registrieren" : "Geschlossen", step: 4 },
+    { name: "Nutzung und Registrierung", text: managed ? "Arbeitgeber. Nur Administratoren legen Konten an" : opens ? "Neue Personen können sich selbst registrieren" : "Geschlossen", step: 4 },
   ];
 
   return (
@@ -130,6 +140,7 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
             <h2 className="mt-5 font-bold">Danach sinnvoll</h2>
             <ul className="mt-2 space-y-2 text-sm">
               {opens && <li>Neue Personen registrieren sich unter <strong className="select-all break-all">{settings.betterAuthUrl.replace(/\/$/, "")}/register</strong></li>}
+              {managed && <li><Link href="/employer" className="text-[var(--brand)] underline">Konten für Mitarbeitende anlegen</Link> (dafür brauchst du zuerst einen Passkey oder zweiten Faktor)</li>}
               <li><Link href="/admin#updates" className="text-[var(--brand)] underline">Updates über die Weboberfläche</Link> (einmalig auf dem Server freischalten)</li>
               <li><Link href="/security" className="text-[var(--brand)] underline">Dein Administratorkonto mit Passkey oder zweitem Faktor schützen</Link></li>
             </ul>
@@ -139,7 +150,7 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
           <form onSubmit={next} onChange={() => setError("")} noValidate>
             {step === 0 && (
               <>
-                <Hint>Als Administrator legst du hier einmal fest, was für die ganze Installation gilt: Zeitzone, E-Mail-Versand, Vorgaben für neue Konten und die Registrierung.</Hint>
+                <Hint>Als Administrator legst du hier einmal fest, was für die ganze Installation gilt: Zeitzone, E-Mail-Versand, Vorgaben für neue Konten und wer Zeitlotse nutzt.</Hint>
                 <Hint>Danach richtest du deine eigene Arbeitszeit ein. Alles lässt sich später in der Administration ändern.</Hint>
               </>
             )}
@@ -176,7 +187,7 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
             )}
             {step === 3 && (
               <>
-                <Hint>Neue Konten starten mit diesen Werten. Jede Person kann sie für sich ändern.</Hint>
+                <Hint>Neue Konten starten mit diesen Werten.</Hint>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <Field label="Stunden pro Woche (Montag bis Freitag)" value={week} onChange={(event) => setWeek(event.target.value)} />
                   <Select label="Bundesland für Feiertage" value={state} onChange={(event) => setState(event.target.value)} options={[["", "Keine Vorgabe"], ...federalStates]} />
@@ -187,12 +198,32 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
             )}
             {step === 4 && (
               <>
-                <Hint>Wer darf ein Konto anlegen?</Hint>
+                {settings.setupCompleted ? <Hint>Zeitlotse läuft als {managed ? "Arbeitgeber" : "Einzelnutzung"}. Das änderst du in der <Link href="/admin#mode" className="underline">Administration</Link>.</Hint> : <>
+                  <Hint>Wer nutzt diese Installation?</Hint>
+                  <div className="mt-4 grid gap-2">
+                    <Choice name="usage" checked={!managed} onChange={() => setUsage("single")} title="Einzelnutzung">Jede Person verwaltet ihre Zeiten selbst. Niemand sonst sieht sie</Choice>
+                    <Choice name="usage" checked={managed} disabled={!mail} onChange={() => setUsage("employer")} title="Arbeitgeber">Du legst Konten für Mitarbeitende an, siehst und verwaltest ihre Zeiten und Abwesenheiten</Choice>
+                  </div>
+                  {!mail && <Hint>Für den Arbeitgebermodus ist der E-Mail-Versand nötig.</Hint>}
+                </>}
+                {managed ? !settings.setupCompleted && <>
+                  <Hint>Mitarbeitende stempeln selbst, alles andere legen Administratoren fest. Jeder Zugriff wird protokolliert und ist für die Person sichtbar. Ob du den Modus so einsetzen darfst, zum Beispiel wegen Mitbestimmung oder Datenschutz, musst du rechtlich prüfen lassen.</Hint>
+                  <h2 className="mt-5 font-bold">Pflichtangaben für die Datenschutzseite</h2>
+                  <Hint>Die Seite ist öffentlich. Weitere Angaben ergänzt du später in der Administration.</Hint>
+                  <div className="mt-3 grid gap-3">
+                    {privacyFields.filter((field) => "required" in field).map((field) => {
+                      const input = { maxLength: field.max, value: privacy[field.key], className: inputClass, onChange: (event: { target: { value: string } }) => setPrivacy({ ...privacy, [field.key]: event.target.value }) };
+                      return <label key={field.key} className="text-sm">{field.label}{"lines" in field ? <textarea rows={3} {...input} /> : <input type={field.key === "email" ? "email" : "text"} {...input} />}{"hint" in field && <span className="mt-1 block text-xs text-[var(--muted)]">{field.hint}</span>}</label>;
+                    })}
+                  </div>
+                </> : <>
+                <h2 className="mt-5 font-bold">Wer darf ein Konto anlegen?</h2>
                 <div className="mt-4 grid gap-2">
                   <Choice name="registration" checked={!opens} onChange={() => setRegistration(false)} title="Niemand">Bestehende Konten melden sich weiter an</Choice>
                   <Choice name="registration" checked={opens} disabled={!mail} onChange={() => setRegistration(true)} title="Alle, die die Adresse kennen">Jede Person bestätigt ihre E-Mail-Adresse</Choice>
                 </div>
                 {mail ? <Hint>Tipp: Öffne die Registrierung nur, bis alle ein Konto haben, und schließe sie danach in der Administration.</Hint> : <Hint>Für die Registrierung ist der E-Mail-Versand nötig.</Hint>}
+                </>}
               </>
             )}
             {step === 5 && (

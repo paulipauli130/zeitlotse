@@ -2,11 +2,12 @@ import { useState } from "react";
 import type { SectionProps, Template } from "@/app/settings/types";
 import { deleteLink, editLink, Field, listClass, rowClass, secondaryButton, Select, useList, weekdays } from "@/app/settings/ui";
 import { useHours } from "@/components/time-format";
-import { apiFetch } from "@/lib/api-client";
+import { useAccount } from "@/components/account";
 import { formatCalendarDate, parseDuration, todayIn } from "@/lib/format";
 
 export function SchoolTemplates({ timezone, busy, run, onGenerated }: SectionProps & { onGenerated: () => void }) {
   const hours = useHours();
+  const { api } = useAccount();
   const { items, load, error } = useList<Template>("/api/v1/school-templates");
   const empty = () => ({ weekday: 1, validFrom: todayIn(timezone), validUntil: "", credit: hours(480) });
   const [form, setForm] = useState(empty);
@@ -18,16 +19,16 @@ export function SchoolTemplates({ timezone, busy, run, onGenerated }: SectionPro
     const { credit, ...rest } = form;
     const creditMinutes = parseDuration(credit);
     if (creditMinutes === null) throw new Error("Bitte gib die Gutschrift zum Beispiel als 7:30 oder 7,5 ein.");
-    await apiFetch("/api/v1/school-templates", { method: editId ? "PATCH" : "POST", body: { ...rest, creditMinutes, validUntil: form.validUntil || null, ...(editId ? { id: editId } : {}) } });
+    await api("/api/v1/school-templates", { method: editId ? "PATCH" : "POST", body: { ...rest, creditMinutes, validUntil: form.validUntil || null, ...(editId ? { id: editId } : {}) } });
     reset();
     await load();
   });
   const remove = (item: Template) => {
     if (!window.confirm("Wiederkehrende Vorlage löschen? Bereits erzeugte Berufsschultage bleiben erhalten.")) return;
-    void run(async () => { await apiFetch("/api/v1/school-templates", { method: "DELETE", body: { id: item.id } }); if (editId === item.id) reset(); await load(); });
+    void run(async () => { await api("/api/v1/school-templates", { method: "DELETE", body: { id: item.id } }); if (editId === item.id) reset(); await load(); });
   };
   const generate = () => run(async () => {
-    const { created } = await apiFetch<{ created: number }>("/api/v1/school-templates/generate", { method: "POST", body: period });
+    const { created } = await api<{ created: number }>("/api/v1/school-templates/generate", { method: "POST", body: period });
     onGenerated();
     return created ? created + " Berufsschultag(e) angelegt." : "Keine neuen Berufsschultage: Es gibt keine passende Vorlage, oder die Tage sind schon belegt.";
   });

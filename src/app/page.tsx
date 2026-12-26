@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { AppShell } from "@/components/app-shell";
+import { AccountShell } from "@/components/account-shell";
 import { TimeFormatProvider } from "@/components/time-format";
 import { auth } from "@/lib/auth";
 import { readShortcut, withShortcut } from "@/lib/shortcut";
@@ -17,5 +17,5 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   // First the installation, then the administrator's own account.
   if (admin && !(await getAdminSettings()).setupCompleted) redirect("/admin/setup");
   if (await needsOnboarding(session.user.id)) redirect("/welcome");
-  return <TimeFormatProvider value={await getTimeFormat(session.user.id)}><AppShell isAdmin={admin}><Dashboard userId={session.user.id} shortcut={shortcut} /></AppShell></TimeFormatProvider>;
+  return <TimeFormatProvider value={await getTimeFormat(session.user.id)}><AccountShell userId={session.user.id}><Dashboard userId={session.user.id} shortcut={shortcut} /></AccountShell></TimeFormatProvider>;
 }

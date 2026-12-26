@@ -2,12 +2,13 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { apiFetch, downloadFile, errorText, saveFile } from "@/lib/api-client";
+import { errorText, saveFile } from "@/lib/api-client";
 import { addMonths } from "@/domain/calendar/entries";
 import { addDays } from "@/domain/time/calendar";
 import { formatCalendarDate, parseSignedHours, todayIn } from "@/lib/format";
 import { AccountAdjustments } from "./account-adjustments";
 import { buildCsv, statusLabels } from "./csv";
+import { useAccount } from "@/components/account";
 import { DayNote } from "@/components/day-note";
 import { LabourHints } from "@/components/labour-hints";
 import { useHours, useTimeFormat } from "@/components/time-format";
@@ -23,6 +24,7 @@ const statusClasses: Record<Day["status"], string> = {
 };
 
 export function ReportsClient({ timezone }: { timezone: string }) {
+  const { api, download, employer, managedBy } = useAccount();
   const hours = useHours();
   const timeFormat = useTimeFormat();
   const [to, setTo] = useState(() => todayIn(timezone));
@@ -44,11 +46,11 @@ export function ReportsClient({ timezone }: { timezone: string }) {
     const request = ++latestLoad.current;
     setLoading(true);
     try {
-      const loaded = await apiFetch<Summary>("/api/v1/summary?from=" + from + "&to=" + to);
+      const loaded = await api<Summary>("/api/v1/summary?from=" + from + "&to=" + to);
       // A slow answer for an earlier period must not replace the newer one.
       if (request === latestLoad.current) setData(loaded);
     } finally { if (request === latestLoad.current) setLoading(false); }
-  }, [from, to]);
+  }, [api, from, to]);
 
   const reload = useCallback(() => load().catch((error: unknown) => setMessage(errorText(error))), [load]);
   useEffect(() => { void Promise.resolve().then(reload); }, [reload]);
@@ -70,7 +72,7 @@ export function ReportsClient({ timezone }: { timezone: string }) {
     const note = day.status === "missing" ? " Für diesen Tag ist nichts erfasst, die volle Sollzeit wird abgezogen." : "";
     if (!window.confirm("Arbeitstag " + formatCalendarDate(day.local_date) + " abschließen?" + note + " Danach sind normale Zeitbuchungen für diesen Tag gesperrt.")) return;
     void run(async () => {
-      await apiFetch("/api/v1/workdays/close", { method: "POST", body: { localDate: day.local_date } });
+      await api("/api/v1/workdays/close", { method: "POST", body: { localDate: day.local_date } });
       return "Arbeitstag " + formatCalendarDate(day.local_date) + " wurde abgeschlossen.";
     });
   }
@@ -78,7 +80,7 @@ export function ReportsClient({ timezone }: { timezone: string }) {
   function deleteDay(day: Day) {
     if (!window.confirm("Arbeitstag " + formatCalendarDate(day.local_date) + " löschen? Zeitbuchungen, Notiz und ein Berufsschultag dieses Tages werden entfernt, eine mehrtägige Abwesenheit wird um diesen Tag gekürzt. Ein bereits gebuchter Saldo wird mit einer Gegenbuchung ausgeglichen.")) return;
     void run(async () => {
-      const result = await apiFetch<{ reopenedDates: string[]; remainingWork: boolean }>("/api/v1/workdays", { method: "DELETE", body: { localDate: day.local_date } });
+      const result = await api<{ reopenedDates: string[]; remainingWork: boolean }>("/api/v1/workdays", { method: "DELETE", body: { localDate: day.local_date } });
       if (correctionDate === day.local_date) setCorrectionDate("");
       return "Arbeitstag wurde gelöscht." + (result.remainingWork ? " Die Zeit nach Mitternacht aus einer Buchung vom Vortag bleibt stehen; lösche dafür den Vortag." : "") + (result.reopenedDates.length ? " Wieder geöffnet, weil eine Buchung bis dorthin reichte: " + result.reopenedDates.map(formatCalendarDate).join(", ") + "." : "");
     });
@@ -86,7 +88,7 @@ export function ReportsClient({ timezone }: { timezone: string }) {
 
   function correct() {
     void run(async () => {
-      await apiFetch("/api/v1/corrections", { method: "POST", body: { localDate: correctionDate, correctedBalanceMinutes: correctedMinutes, reason: reason.trim() } });
+      await api("/api/v1/corrections", { method: "POST", body: { localDate: correctionDate, correctedBalanceMinutes: correctedMinutes, reason: reason.trim() } });
       setReason("");
       setCorrectionDate("");
       return "Korrektur wurde unveränderlich im Gleitzeitjournal ergänzt.";
@@ -102,7 +104,7 @@ export function ReportsClient({ timezone }: { timezone: string }) {
     if (!data) return;
     setBusy(true);
     setMessage("");
-    try { await downloadFile("/api/v1/summary/pdf?from=" + data.from + "&to=" + data.to, "arbeitszeitnachweis.pdf"); }
+    try { await download("/api/v1/summary/pdf?from=" + data.from + "&to=" + data.to, "arbeitszeitnachweis.pdf"); }
     catch (error) { setMessage(errorText(error)); }
     finally { setBusy(false); }
   }
@@ -118,8 +120,8 @@ export function ReportsClient({ timezone }: { timezone: string }) {
     <main>
       <div className="zeit-content">
         <header className="flex flex-wrap items-center justify-between gap-4 ">
-          <div><h1>Auswertungen</h1><p className="mt-1 text-sm text-[var(--muted)]">Deine Arbeitszeit, nachvollziehbar bis auf die Minute.</p></div>
-          <div className="flex flex-wrap gap-2"><Link href="/reports/year" className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700">Jahresübersicht</Link><Link href="/diagnostics" className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700">Fehlerbericht</Link><button onClick={exportCsv} disabled={!data || data.days.length === 0} className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-40">CSV exportieren ↓</button><button onClick={() => void exportPdf()} disabled={!data || busy} className="rounded-lg bg-[var(--action)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--action-hover)] disabled:opacity-40">PDF zum Ausdrucken ↓</button></div>
+          <div><h1>Auswertungen</h1><p className="mt-1 text-sm text-[var(--muted)]">{employer ? "Arbeitszeit" : "Deine Arbeitszeit"}, nachvollziehbar bis auf die Minute.</p></div>
+          <div className="flex flex-wrap gap-2">{!employer && <><Link href="/reports/year" className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700">Jahresübersicht</Link><Link href="/diagnostics" className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700">Fehlerbericht</Link></>}<button onClick={exportCsv} disabled={!data || data.days.length === 0} className="rounded-lg border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-blue-200 hover:text-blue-700 disabled:opacity-40">CSV exportieren ↓</button><button onClick={() => void exportPdf()} disabled={!data || busy} className="rounded-lg bg-[var(--action)] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--action-hover)] disabled:opacity-40">PDF zum Ausdrucken ↓</button></div>
         </header>
 
         <section className="mt-6 rounded-2xl border border-[var(--line)] bg-white p-4 shadow-sm sm:p-5">
@@ -131,15 +133,15 @@ export function ReportsClient({ timezone }: { timezone: string }) {
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
             <button onClick={() => showMonth(0)} className="rounded-full border border-[var(--line)] px-3 py-1.5">Dieser Monat</button>
             <button onClick={() => showMonth(-1)} className="rounded-full border border-[var(--line)] px-3 py-1.5">Letzter Monat</button>
-            <span className="font-normal text-[var(--muted)]">Arbeitgeber, Personal- und Zeitausweisnummer für das PDF stehen in den <Link href="/settings#report-details" className="underline">Einstellungen</Link>.</span>
+            <span className="font-normal text-[var(--muted)]">Arbeitgeber, Personal- und Zeitausweisnummer für das PDF stehen {employer ? <>unter „Person und Arbeitszeit“</> : <>in den <Link href="/settings#report-details" className="underline">Einstellungen</Link></>}.</span>
           </div>
         </section>
 
         {data && <>
           <section className="mt-5 grid gap-3 sm:grid-cols-3">
             <article className="rounded-2xl border border-[var(--line)] bg-white p-5"><p className="text-xs font-medium text-slate-500">Erfasste Ist-Zeit</p><p className="mt-2 text-3xl font-bold tracking-tight tabular-nums">{hours(data.totals.actualMinutes)} <span className="text-sm font-medium text-slate-400">h</span></p><p className="mt-1 text-xs text-slate-400">Im ausgewählten Zeitraum</p></article>
-            <article className="rounded-2xl border border-[var(--line)] bg-white p-5"><p className="text-xs font-medium text-slate-500">Vorgesehene Soll-Zeit</p><p className="mt-2 text-3xl font-bold tracking-tight tabular-nums">{hours(data.totals.targetMinutes)} <span className="text-sm font-medium text-slate-400">h</span></p><p className="mt-1 text-xs text-slate-400">Aus deinen gültigen Arbeitszeitmodellen</p></article>
-            <article className="rounded-2xl border border-transparent bg-linear-135 from-[#0f2f57] to-[#1763ae] p-5 text-white"><p className="text-xs font-medium text-blue-200">Gleitzeitkonto gesamt</p><p className="mt-2 text-3xl font-bold tracking-tight tabular-nums">{hours(data.lifetimeBalanceMinutes)} <span className="text-sm font-medium text-blue-200">h</span></p><p className="mt-1 text-xs text-blue-200">Fortlaufender Journal-Saldo</p></article>
+            <article className="rounded-2xl border border-[var(--line)] bg-white p-5"><p className="text-xs font-medium text-slate-500">Vorgesehene Soll-Zeit</p><p className="mt-2 text-3xl font-bold tracking-tight tabular-nums">{hours(data.totals.targetMinutes)} <span className="text-sm font-medium text-slate-400">h</span></p><p className="mt-1 text-xs text-slate-400">Aus den gültigen Arbeitszeitmodellen</p></article>
+            <article className="rounded-2xl border border-transparent bg-linear-135 from-[#0f2f57] to-[#1763ae] p-5 text-white"><p className="text-xs font-medium text-blue-200">{employer ? "Gleitzeitkonto seit Zuordnung" : "Gleitzeitkonto gesamt"}</p><p className="mt-2 text-3xl font-bold tracking-tight tabular-nums">{hours(data.lifetimeBalanceMinutes)} <span className="text-sm font-medium text-blue-200">h</span></p><p className="mt-1 text-xs text-blue-200">Fortlaufender Journal-Saldo</p></article>
           </section>
 
           <LabourHints hints={data.hints} />
@@ -157,11 +159,11 @@ export function ReportsClient({ timezone }: { timezone: string }) {
                 <td className={"px-4 py-3.5 font-semibold tabular-nums " + (day.status !== "closed" ? "text-slate-400" : day.ledgerMinutes < 0 ? "text-rose-600" : "text-emerald-700")}>{day.status === "closed" ? hours(day.ledgerMinutes) : "–"}</td>
                 <td className="px-4 py-3.5"><span className={"inline-flex rounded-full px-2.5 py-1 text-xs font-semibold " + statusClasses[day.status]}>{statusLabels[day.status]}</span></td>
                 <td className="px-5 py-3.5 text-right"><span className="flex justify-end gap-4 text-xs font-semibold">
-                  <button aria-expanded={noteDate === day.local_date} onClick={() => setNoteDate(noteDate === day.local_date ? "" : day.local_date)} className="text-blue-700 hover:underline">Notiz</button>
-                  {day.status === "closed"
+                  {!employer && <button aria-expanded={noteDate === day.local_date} onClick={() => setNoteDate(noteDate === day.local_date ? "" : day.local_date)} className="text-blue-700 hover:underline">Notiz</button>}
+                  {!managedBy && <>{day.status === "closed"
                     ? <button onClick={() => { setCorrectionDate(day.local_date); setCorrectedBalance(hours(day.ledgerMinutes)); setReason(""); }} className="text-blue-700 hover:underline">Korrigieren</button>
                     : day.status !== "note" && day.local_date <= data.today && <button disabled={busy} onClick={() => closeDay(day)} className="text-blue-700 hover:underline disabled:opacity-40">Abschließen</button>}
-                  {day.status !== "missing" && day.status !== "note" && <button disabled={busy} onClick={() => deleteDay(day)} className="text-rose-700 hover:underline disabled:opacity-40">Löschen</button>}
+                  {day.status !== "missing" && day.status !== "note" && <button disabled={busy} onClick={() => deleteDay(day)} className="text-rose-700 hover:underline disabled:opacity-40">Löschen</button>}</>}
                 </span></td>
               </tr>
               {noteDate === day.local_date && <tr><td colSpan={6} className="px-5 pb-4"><div className="sticky left-5 w-[min(28rem,calc(100vw-5rem))]"><DayNote key={day.local_date} localDate={day.local_date} note={day.note} onSaved={() => void reload()} /></div></td></tr>}

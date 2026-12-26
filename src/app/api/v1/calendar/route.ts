@@ -34,7 +34,8 @@ export const GET = readRoute("Kalender konnte nicht geladen werden.", async ({ u
   ]);
   const closedDates = new Set(closed.rows.map((row) => row.local_date as string));
   return {
-    entries: entries.rows,
+    // The employer must not learn when an absence began before the account was assigned.
+    entries: employer ? entries.rows.map((entry) => ({ ...entry, startsOn: entry.startsOn < employer.from ? employer.from : entry.startsOn })) : entries.rows,
     days: figures.map((day) => ({ date: day.localDate, targetMinutes: day.countedMinutes, closed: closedDates.has(day.localDate) })),
   };
 });

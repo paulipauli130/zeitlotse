@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { addDays } from "@/domain/time/calendar";
-import { apiFetch, errorText } from "@/lib/api-client";
+import { useAccount } from "@/components/account";
+import { errorText } from "@/lib/api-client";
 import { formatCalendarDate, todayIn } from "@/lib/format";
 
 export const inputClass = "mt-1 w-full rounded-xl border border-[var(--line)] px-3 py-2";
@@ -24,7 +25,7 @@ export function Section({ title, id, children }: { title: string; id?: string; c
 
 export const Hint = ({ children }: { children: React.ReactNode }) => <p className="mt-1 text-sm text-[var(--muted)]">{children}</p>;
 
-export function Field({ label, ...input }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+export function Field({ label, ...input }: { label: string } & React.ComponentPropsWithRef<"input">) {
   return <label className="text-sm">{label}<input {...input} className={inputClass} /></label>;
 }
 
@@ -46,14 +47,16 @@ export const reopenedText = (dates: string[]) => dates.length
   ? " Wieder geöffnet und erneut abzuschließen: " + dates.map(formatCalendarDate).join(", ") + "."
   : "";
 
-/** Loads a list and shows a failed request instead of passing an error body on as a list. */
-export function useList<T>(path: string) {
+/** Loads a list and shows a failed request instead of passing an error body on as a list. Without a path it stays empty. */
+export function useList<T>(path: string | null) {
+  const { api } = useAccount();
   const [items, setItems] = useState<T[]>([]);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
-    try { setItems(await apiFetch<T[]>(path)); setError(""); }
+    if (!path) return;
+    try { setItems(await api<T[]>(path)); setError(""); }
     catch (reason) { setError(errorText(reason)); }
-  }, [path]);
+  }, [api, path]);
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
   return { items, load, error: error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p> };
 }

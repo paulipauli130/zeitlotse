@@ -5,6 +5,7 @@ import { useHours, useTimeFormat } from "@/components/time-format";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { applyPendingClockActions, discardClockAction, enqueueClockAction, listPendingClockActions, syncPendingClockActions, type PendingClockAction, readClockAnswer } from "@/lib/offline-queue";
+import { useAccount } from "@/components/account";
 import { DayNote } from "@/components/day-note";
 import { LabourHints } from "@/components/labour-hints";
 import type { DayForecast } from "@/domain/workday/forecast";
@@ -45,6 +46,7 @@ function formatTime(value: string, timezone?: string) {
 }
 
 export function Dashboard({ userId, shortcut: opened }: { userId: string; shortcut: Shortcut | null }) {
+  const { managedBy } = useAccount();
   const hours = useHours();
   const timeFormat = useTimeFormat();
   const router = useRouter();
@@ -229,6 +231,7 @@ export function Dashboard({ userId, shortcut: opened }: { userId: string; shortc
         <div><p className="zeit-eyebrow" suppressHydrationWarning>{dateLabel}</p><h1 suppressHydrationWarning>{greeting}.</h1><p className="zeit-subtitle">Hier ist dein Tag. Und alles, was du daraus machst.</p></div>
         <div className="zeit-current-time"><span>Lokale Uhrzeit</span><strong suppressHydrationWarning>{timeLabel}</strong><small>{snapshot?.timezone || "Europe/Berlin"}</small></div>
       </section>
+      {managedBy && <p className="mb-4 text-sm text-[var(--muted)]">{managedBy.name} verwaltet dieses Konto. <Link href="/settings#access-log" className="underline">Zugriffe auf meine Daten</Link></p>}
 
       <section className="zeit-stat-grid" aria-label="Kennzahlen">
         <article className="zeit-stat-card zeit-stat-primary"><div className="zeit-stat-top"><span>Arbeitszeit heute</span><span className="zeit-stat-icon"><Icon name="clock" size={17} /></span></div><strong>{hours(snapshot?.live_work_minutes || 0)}<small> h</small></strong><p>{onBreak ? "Pause läuft gerade" : clockedIn ? "Deine Zeit läuft" : "Noch nicht eingestempelt"}</p><div className="zeit-stat-foot"><span className={"zeit-pill " + (onBreak ? "pause" : clockedIn ? "working" : "idle")}><i />{onBreak ? "In der Pause" : clockedIn ? "Eingestempelt" : "Nicht aktiv"}</span></div></article>
@@ -254,8 +257,8 @@ export function Dashboard({ userId, shortcut: opened }: { userId: string; shortc
             {!clockedIn ? <button disabled={busy || loading} onClick={() => void act("clock_in")} className="zeit-action zeit-action-in"><span>Kommen</span><small>Arbeitszeit starten <Icon name="arrow" size={15} /></small></button> : <button disabled={busy || onBreak} onClick={() => void act("clock_out")} className="zeit-action zeit-action-out"><span>Gehen</span><small>Arbeitszeit beenden <Icon name="arrow" size={15} /></small></button>}
             {clockedIn && (onBreak ? <button disabled={busy} onClick={() => void act("break_end")} className="zeit-action zeit-action-secondary"><span>Pause beenden</span><small>Zurück an die Arbeit <Icon name="arrow" size={15} /></small></button> : <button disabled={busy} onClick={() => void act("break_start")} className="zeit-action zeit-action-secondary"><span>Pause starten</span><small>Erholung gehört dazu <Icon name="arrow" size={15} /></small></button>)}
           </div>
-          {!clockedIn && !waiting.length && <button disabled={busy || closing || loading} onClick={() => void closeDay()} className="zeit-close-day">{closing ? "Wird abgeschlossen …" : "Arbeitstag abschließen"} <Icon name="arrow" size={14} /></button>}
-          <Link href="/calendar" className="zeit-close-day">Urlaub, Krankheit oder freien Tag eintragen <Icon name="arrow" size={14} /></Link>
+          {!managedBy && !clockedIn && !waiting.length && <button disabled={busy || closing || loading} onClick={() => void closeDay()} className="zeit-close-day">{closing ? "Wird abgeschlossen …" : "Arbeitstag abschließen"} <Icon name="arrow" size={14} /></button>}
+          <Link href="/calendar" className="zeit-close-day">{managedBy ? "Urlaub und Abwesenheiten ansehen" : "Urlaub, Krankheit oder freien Tag eintragen"} <Icon name="arrow" size={14} /></Link>
           {snapshot && <div className="mt-4"><DayNote localDate={snapshot.today} note={snapshot.note} onSaved={(date, note) => setSnapshot((current) => current?.today === date ? { ...current, note } : current)} /></div>}
           {limitWarning && <p role="status" className="zeit-feedback">{limitWarning}</p>}
           {message && <p role="status" className="zeit-feedback">{message}</p>}
@@ -263,7 +266,7 @@ export function Dashboard({ userId, shortcut: opened }: { userId: string; shortc
           {waiting.length > 0 && <p role="status" className="zeit-feedback">{waiting.length} Buchung(en) warten auf die Übertragung.</p>}
           {refused.length > 0 && <div role="alert" className="zeit-feedback">
             <strong>Nicht übernommene Buchungen</strong>
-            <p>Trage fehlende Zeiten in den <Link href="/settings#manual-entry" className="underline">Einstellungen</Link> nach und verwirf danach den Eintrag.</p>
+            {managedBy ? <p>Melde fehlende Zeiten deinem Arbeitgeber ({managedBy.contact}) und verwirf danach den Eintrag.</p> : <p>Trage fehlende Zeiten in den <Link href="/settings#manual-entry" className="underline">Einstellungen</Link> nach und verwirf danach den Eintrag.</p>}
             <ul>{refused.map((item) => <li key={item.idempotencyKey} className="mt-2 flex flex-wrap items-center justify-between gap-2"><span>{actionLabels[item.action]} · {formatDay(item.occurredAt, snapshot?.timezone)} {formatTime(item.occurredAt, snapshot?.timezone)} · {item.rejection}</span><button onClick={() => void discard(item)} className="underline">Verwerfen</button></li>)}</ul>
           </div>}
         </section>

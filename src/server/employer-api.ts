@@ -147,7 +147,7 @@ export function employerWriteRoute(own: Pick<ReturnType<typeof writeRoute>, "opt
       if (confirmed === "blocked") throw new ApiError("Zu viele falsche Passworteingaben. Versuche es in 15 Minuten erneut.", 429);
       if (confirmed === "invalid") throw new ApiError("Das aktuelle Passwort ist falsch.", 403);
       const value = (prepare ? await prepare(inner.data as never) : inner.data) as { reason?: string };
-      const given = outer.data.changeReason || value.reason || "";
+      const given = value.reason || outer.data.changeReason || "";
       return withUserTransaction(accountId, async (client) => {
         const firstDay = await firstDayOf(client, accountId, value);
         const employer = await openAccount(client, admin.userId, accountId, firstDay);

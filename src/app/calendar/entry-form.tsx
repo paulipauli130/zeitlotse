@@ -4,6 +4,7 @@ import { kindExplanations } from "@/components/kind-picker";
 import { countsAsWorkday } from "@/domain/calendar/count";
 import { eachDay, entryKinds, isoWeekday, kindLabels, type EntryKind } from "@/domain/calendar/entries";
 import { formatCalendarDate, formatDays, parseDuration } from "@/lib/format";
+import { useAccount } from "@/components/account";
 import { useHours } from "@/components/time-format";
 import type { CalendarDay, CalendarEntry, Period } from "./types";
 
@@ -22,6 +23,7 @@ type Props = {
 
 export function EntryForm({ offered, period, values, editing, busy, entries, standby, days, onPeriod, onValues, onSave, onCancel, onEdit, onDelete }: Props) {
   const hours = useHours();
+  const { employer } = useAccount();
   const { startsOn, endsOn } = period;
   const school = values.kind === "school";
   const validPeriod = Boolean(startsOn && endsOn && startsOn <= endsOn);
@@ -75,7 +77,7 @@ export function EntryForm({ offered, period, values, editing, busy, entries, sta
             </label>
           ))}
         </div>
-        <Link href="/settings#entry-kinds" className={"mt-2 inline-block text-xs " + editLink}>Auswahl der Vorlagen ändern</Link>
+        {!employer && <Link href="/settings#entry-kinds" className={"mt-2 inline-block text-xs " + editLink}>Auswahl der Vorlagen ändern</Link>}
       </fieldset>
       {school ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -103,6 +105,7 @@ export function EntryForm({ offered, period, values, editing, busy, entries, sta
               </div>
             </fieldset>
           )}
+      {employer && !school && <p className="mt-2 text-xs text-[var(--muted)]">Die Bezeichnung sehen die Person und alle Administratoren. Trage dort keine Diagnosen oder andere Gesundheitsangaben ein.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button disabled={busy || !validPeriod || !hoursValid || ((school || duty) && !editing && severalDays && !values.weekdays.length)} className={primaryButton}>{editing ? "Änderungen speichern" : (values.kind === "day_off" ? "Freien Tag" : kindLabels[values.kind]) + " eintragen"}</button>
         {editing && <button type="button" onClick={onCancel} className={secondaryButton}>Abbrechen</button>}
