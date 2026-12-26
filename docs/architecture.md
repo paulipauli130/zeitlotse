@@ -87,5 +87,17 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Die lokale PWA-Offline-Warteschlange enthält ausstehende Aktionen im Browser-IndexedDB-Speicher. Gerätesperre und vollständige Geräteverschlüsselung sind deshalb wichtig.
 - Keine Behauptung automatischer DSGVO-Konformität: Betreiberangaben, Rechtsgrundlagen, Löschfristen, AV-Verträge und Betroffenenrechte sind deployment-spezifisch.
 
+## Offene rechtliche Punkte
+Diese Punkte betreffen den geplanten, noch nicht umgesetzten [Arbeitgebermodus](employer-mode.md). Die Liste ist keine Rechtsberatung; der Betreiber muss sie für seinen Fall prüfen lassen.
+- **Rechtsgrundlage:** Trägt § 26 BDSG nach dem EuGH-Urteil C-34/21 zu Art. 88 DSGVO noch, oder ist Art. 6 Abs. 1 DSGVO maßgeblich? Für Krankheitsdaten gilt zusätzlich Art. 9 DSGVO.
+- **Informationspflichten:** Reichen Datenschutzseite und Hinweis bei der ersten Anmeldung nach Art. 13 und 14 DSGVO aus? Mehrere heutige Aussagen unter `/privacy` träfen im Arbeitgebermodus nicht zu.
+- **Löschfristen:** Welche Aufbewahrungspflichten gelten (mindestens zwei Jahre nach § 16 Abs. 2 ArbZG, je nach Betrieb weitere), und wann ist zu löschen? Zeitlotse löscht Zeitdaten nicht automatisch, und Backups haben einen eigenen Zyklus.
+- **Kontolöschung:** Wie verträgt sich die sofortige Löschung durch die Person selbst mit den Aufbewahrungspflichten des Arbeitgebers?
+- **Auftragsverarbeitung:** Welche Verträge nach Art. 28 DSGVO sind mit Hosting- und Mailanbieter nötig, und welche, wenn Dritte die Installation betreiben?
+- **Mitbestimmung:** Welche Rechte hat ein Betriebs- oder Personalrat, insbesondere nach § 87 Abs. 1 Nr. 1, 2 und 6 BetrVG?
+- **Folgenabschätzung und Dokumentation:** Sind eine Datenschutz-Folgenabschätzung (Art. 35 DSGVO), ein Verarbeitungsverzeichnis (Art. 30 DSGVO) oder Datenschutzbeauftragte (§ 38 BDSG) erforderlich?
+- **Auskunft:** Welche Angaben aus dem Zugriffsprotokoll, auch Namen der Zugreifenden, sind nach Art. 15 DSGVO offenzulegen (EuGH C-579/21)?
+- **Gesetzgebung:** Stand von Beschäftigtendatengesetz und Reform des Arbeitszeitgesetzes vor der Einführung prüfen.
+
 ## Deployment-Leitplanken
 Zielumgebung ist ein vorhandener Debian-Rootserver mit Docker, PostgreSQL, Caddy und Cloudflare. Vor jeder Änderung werden Container, Compose-Projekte, Netzwerke, Volumes, Ports, Reverse-Proxy-Konfiguration und Backups erfasst. Port- und Namenskonflikte sind zu vermeiden. Bestehende Dienste müssen unverändert weiterlaufen. Keine pauschalen Firewall-, Docker-, Caddy- oder PostgreSQL-Änderungen ohne Bestandsaufnahme und Rollback-Plan.
