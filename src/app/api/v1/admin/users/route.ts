@@ -15,7 +15,7 @@ export const runtime = "nodejs";
 export const GET = adminReadRoute("Konten konnten nicht geladen werden.", async ({ userId }) => {
   const users = await pool.query(
     `SELECT u.id, u.role, u.locked_at IS NOT NULL AS locked, u.email_verified AS verified, to_char(u.created_at, 'YYYY-MM') AS "createdMonth",
-       (u.two_factor_enabled OR EXISTS (SELECT 1 FROM passkey p WHERE p.user_id = u.id)) AS secured
+       u.two_factor_enabled AS secured
      FROM app_users u ORDER BY u.created_at, u.id`,
   );
   return users.rows.map((user) => ({ ...user, code: accountCode(user.id), self: user.id === userId }));

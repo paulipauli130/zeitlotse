@@ -37,9 +37,9 @@ export async function getEmployerStatus(userId: string, db: Queryable = pool): P
 
 export const isManaged = async (userId: string) => (await getEmployerStatus(userId)).managed;
 
-/** A stolen password alone must not open the data of the whole staff. */
+/** A stolen password alone must not open the data of the whole staff. A passkey does not count: signing in with the password still works without it. */
 export async function isSecured(db: Queryable, userId: string): Promise<boolean> {
-  return (await db.query("SELECT two_factor_enabled OR EXISTS (SELECT 1 FROM passkey WHERE user_id = $1) AS secured FROM app_users WHERE id = $1", [userId])).rows[0]?.secured ?? false;
+  return (await db.query("SELECT two_factor_enabled AS secured FROM app_users WHERE id = $1", [userId])).rows[0]?.secured ?? false;
 }
 
 /** Everything `audit` writes in this transaction is recorded as done by this administrator, with name and reason. */

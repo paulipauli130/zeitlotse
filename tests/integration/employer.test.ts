@@ -11,7 +11,7 @@ import { POST as answer } from "@/app/api/v1/assignment/route";
 import { POST as addEntry } from "@/app/api/v1/calendar/route";
 import { POST as clock } from "@/app/api/v1/clock/route";
 import { POST as saveNote } from "@/app/api/v1/day-notes/route";
-import { GET as readAccount, POST as writeAccount } from "@/app/api/v1/employer/[id]/[...path]/route";
+import { DELETE as deleteAccount, GET as readAccount, POST as writeAccount } from "@/app/api/v1/employer/[id]/[...path]/route";
 import { GET as listEmployees } from "@/app/api/v1/employer/employees/route";
 import { GET as overview } from "@/app/api/v1/employer/overview/route";
 import { GET as exportData } from "@/app/api/v1/privacy/export/route";
@@ -31,7 +31,7 @@ let person: TestUser;
 
 async function createAdmin() {
   const user = await createUser({ role: "admin" });
-  await pool.query("INSERT INTO passkey (id, name, public_key, user_id, credential_id, device_type) VALUES ($1, 'Test', 'x', $2, $1, 'singleDevice')", [randomUUID(), user.id]);
+  await pool.query("UPDATE app_users SET two_factor_enabled = true WHERE id = $1", [user.id]);
   return user;
 }
 const assign = (user: TestUser, from = day(-10)) => pool.query("UPDATE app_users SET employer_from = $2, employer_informed_at = now(), onboarded_at = now() WHERE id = $1", [user.id, from]);
@@ -39,7 +39,7 @@ const assign = (user: TestUser, from = day(-10)) => pool.query("UPDATE app_users
 /** One request of an administrator to an assigned account. */
 function employer(path: string, method = "GET", body?: object, { as = admin, id = person.id }: { as?: TestUser | null; id?: string } = {}) {
   const [route, query = ""] = path.split("?");
-  const handler = method === "GET" ? readAccount : writeAccount;
+  const handler = method === "GET" ? readAccount : method === "DELETE" ? deleteAccount : writeAccount;
   return call((request) => handler(request, { params: Promise.resolve({ id, path: route.split("/") }) }), as, method, body && { currentPassword: PASSWORD, ...body }, query && "?" + query);
 }
 const events = async (user: TestUser, action: string) => (await pool.query("SELECT * FROM audit_events WHERE user_id = $1 AND action = $2 ORDER BY created_at", [user.id, action])).rows;
@@ -78,6 +78,12 @@ describe("who gets access", () => {
     expect((await employer(range)).status).toBe(403);
     expect((await call(listEmployees, admin, "GET")).status).toBe(403);
     expect((await call(overview, admin, "GET", undefined, "?from=" + day(-5) + "&to=" + day(0))).status).toBe(403);
+  });
+
+  it("does not count a passkey, because the password alone still signs in", async () => {
+    const passkeyOnly = await createUser({ role: "admin" });
+    await pool.query("INSERT INTO passkey (id, name, public_key, user_id, credential_id, device_type) VALUES ($1, 'Test', 'x', $2, $1, 'singleDevice')", [randomUUID(), passkeyOnly.id]);
+    expect((await employer("profile", "GET", undefined, { as: passkeyOnly })).status).toBe(403);
   });
 
   it("answers the same for unknown, private and uninformed accounts and logs nothing", async () => {
@@ -255,12 +261,19 @@ describe("what the employer changes", () => {
 
   it("closes a whole period and names the days it had to skip", async () => {
     await employer("time-entries/manual", "POST", booking(day(-3)));
-    await call(clock, person, "POST", { action: "clock_in", idempotencyKey: randomUUID() });
+    await pool.query("INSERT INTO time_entries (user_id, workday_id, entry_type, starts_at, idempotency_key) SELECT $1, id, 'work', $2, gen_random_uuid() FROM workdays WHERE user_id = $1 LIMIT 1", [person.id, at(day(-1), "08:00")]);
     const { status, body } = await employer("workdays/close-range", "POST", { from: day(-4), to: day(0) });
     expect(status).toBe(200);
-    expect(body.dates).toEqual([day(-4), day(-3), day(-2), day(-1)]);
-    expect(body.skipped).toMatchObject([{ date: day(0) }]);
+    expect(body.dates).toEqual([day(-4), day(-3), day(-2)]);
+    expect(body.skipped).toMatchObject([{ date: day(-1) }]);
     expect((await employer("workdays/close-range", "POST", { from: day(-4), to: day(-1) })).body.dates).toEqual([]);
+  });
+
+  it("leaves today open when closing a period, so that people can clock in again after a break", async () => {
+    const workday = (await pool.query("INSERT INTO workdays (user_id, local_date, target_minutes) VALUES ($1, $2, 480) RETURNING id", [person.id, day(0)])).rows[0].id;
+    await pool.query("INSERT INTO time_entries (user_id, workday_id, entry_type, starts_at, ends_at, idempotency_key) VALUES ($1, $2, 'work', now() - interval '20 minutes', now() - interval '10 minutes', gen_random_uuid())", [person.id, workday]);
+    expect((await employer("workdays/close-range", "POST", { from: day(0), to: day(0) })).body).toMatchObject({ dates: [], skipped: [] });
+    expect((await call(clock, person, "POST", { action: "clock_in", idempotencyKey: randomUUID() })).status).toBeLessThan(300);
   });
 
   it("changes personal details and tells the old address", async () => {
@@ -330,6 +343,26 @@ describe("accounts", () => {
     expect(calendar.body.days[0].date).toBe(day(0));
     expect(calendar.body.entries).toMatchObject([{ kind: "vacation", description: null }]);
     expect((await call(addEntry, existing, "POST", { kind: "day_off", startsOn: day(3), endsOn: day(3), idempotencyKey: randomUUID() })).status).toBe(403);
+  });
+
+  it("split what reaches over the day of the consent, so that the employer can change the rest", async () => {
+    const existing = await createUser();
+    const until = day(20);
+    await pool.query("INSERT INTO absences (user_id, absence_type, starts_on, ends_on, description, idempotency_key) VALUES ($1, 'vacation', $2, $3, 'privat', gen_random_uuid())", [existing.id, day(-5), day(5)]);
+    await pool.query("INSERT INTO school_day_templates (user_id, weekday, valid_from, valid_until) VALUES ($1, 1, $2, $3), ($1, 2, $2, NULL)", [existing.id, day(-30), until]);
+    await act({ action: "request", code: accountCode(existing.id) });
+    expect((await call(answer, existing, "POST", { action: "accept" })).status).toBe(200);
+    const absences = (await pool.query("SELECT id, starts_on, ends_on, description_private FROM absences WHERE user_id = $1 ORDER BY starts_on", [existing.id])).rows;
+    expect(absences).toMatchObject([{ starts_on: day(-5), ends_on: day(-1), description_private: true }, { starts_on: day(0), ends_on: day(5), description_private: true }]);
+    const templates = (await pool.query("SELECT id, valid_from, valid_until FROM school_day_templates WHERE user_id = $1 ORDER BY weekday, valid_from", [existing.id])).rows;
+    expect(templates).toMatchObject([
+      { valid_from: day(-30), valid_until: day(0) }, { valid_from: day(0), valid_until: until },
+      { valid_from: day(-30), valid_until: day(0) }, { valid_from: day(0), valid_until: null },
+    ]);
+    for (const [path, old, rest] of [["absences", absences[0], absences[1]], ["school-templates", templates[0], templates[1]]]) {
+      expect((await employer(path, "DELETE", { id: old.id }, { id: existing.id })).status).toBe(403);
+      expect((await employer(path, "DELETE", { id: rest.id }, { id: existing.id })).status).toBe(200);
+    }
   });
 
   it("show in the log when someone becomes administrator or the account is locked", async () => {

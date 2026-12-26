@@ -140,9 +140,9 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
             <h2 className="mt-5 font-bold">Danach sinnvoll</h2>
             <ul className="mt-2 space-y-2 text-sm">
               {opens && <li>Neue Personen registrieren sich unter <strong className="select-all break-all">{settings.betterAuthUrl.replace(/\/$/, "")}/register</strong></li>}
-              {managed && <li><Link href="/employer" className="text-[var(--brand)] underline">Konten für Mitarbeitende anlegen</Link> (dafür brauchst du zuerst einen Passkey oder zweiten Faktor)</li>}
+              {managed && <li><Link href="/employer" className="text-[var(--brand)] underline">Konten für Mitarbeitende anlegen</Link> (dafür brauchst du zuerst einen zweiten Faktor)</li>}
               <li><Link href="/admin#updates" className="text-[var(--brand)] underline">Updates über die Weboberfläche</Link> (einmalig auf dem Server freischalten)</li>
-              <li><Link href="/security" className="text-[var(--brand)] underline">Dein Administratorkonto mit Passkey oder zweitem Faktor schützen</Link></li>
+              <li><Link href="/security" className="text-[var(--brand)] underline">Dein Administratorkonto mit einem zweiten Faktor schützen</Link></li>
             </ul>
             <button type="button" onClick={() => router.push("/")} className={"mt-5 " + primaryButton}>Weiter</button>
           </>

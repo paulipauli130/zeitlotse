@@ -55,7 +55,7 @@ export function EmployerClient({ timezone }: { timezone: string }) {
   /** One person after the other: a problem with one does not stop the rest. */
   const closeAll = () => {
     const people = staff?.employees.filter((employee) => employee.state === "active" && employee.from <= period.to) ?? [];
-    if (!window.confirm("Alle offenen Tage vom " + formatCalendarDate(period.from) + " bis " + formatCalendarDate(period.to) + " für " + people.length + " Personen abschließen?\n\nAn Arbeitstagen, für die nichts erfasst ist, wird die volle Sollzeit abgezogen.")) return;
+    if (!window.confirm("Alle offenen Tage vom " + formatCalendarDate(period.from) + " bis " + formatCalendarDate(period.to) + " für " + people.length + " Personen abschließen? Der heutige Tag bleibt offen.\n\nAn Arbeitstagen, für die nichts erfasst ist, wird die volle Sollzeit abgezogen.")) return;
     void run(async () => {
       let closed = 0;
       const problems: string[] = [];

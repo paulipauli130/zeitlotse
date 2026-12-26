@@ -18,11 +18,11 @@ test("an administrator manages an employee, who sees every access", async ({ pag
   const id = randomUUID();
   const email = id + "@example.test";
   try {
-    // Mail and passkey need a real server and device; everything after the invitation is what counts here.
+    // Mail and second factor need a real server and device; everything after the invitation is what counts here.
     await db.query("INSERT INTO app_users (id, name, email, email_verified, onboarded_at, employer_from) VALUES ($1, 'Kim Beispiel', $2, true, now(), current_date - 5)", [id, email]);
     await db.query("INSERT INTO account (id, account_id, provider_id, user_id, password) SELECT $1, $1, 'credential', $2, password FROM account a JOIN app_users u ON u.id = a.user_id WHERE u.email = 'e2e@example.test'", [id, id]);
     await db.query("INSERT INTO work_schedules (user_id, name, valid_from, monday_minutes, tuesday_minutes, wednesday_minutes, thursday_minutes, friday_minutes, saturday_minutes, sunday_minutes) VALUES ($1, 'Standard', '2020-01-01', 480, 480, 480, 480, 480, 480, 480)", [id]);
-    await db.query("INSERT INTO passkey (id, name, public_key, user_id, credential_id, device_type) SELECT $1, 'Test', 'x', id, $1, 'singleDevice' FROM app_users WHERE email = 'e2e@example.test'", [id]);
+    await db.query("UPDATE app_users SET two_factor_enabled = true WHERE email = 'e2e@example.test'");
     await mode("employer");
 
     const context = await browser.newContext({ baseURL });
@@ -68,7 +68,7 @@ test("an administrator manages an employee, who sees every access", async ({ pag
   } finally {
     await mode("single");
     await db.query("DELETE FROM app_users WHERE id = $1", [id]);
-    await db.query("DELETE FROM passkey WHERE id = $1", [id]);
+    await db.query("UPDATE app_users SET two_factor_enabled = false WHERE email = 'e2e@example.test'");
     await db.query("DELETE FROM app_settings WHERE key = 'privacy_details'");
     await db.end();
   }

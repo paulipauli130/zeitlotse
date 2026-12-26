@@ -9,6 +9,8 @@ export type Reauthentication = "ok" | "invalid" | "blocked";
 /** Confirms a sensitive action with the current password; a stolen session alone is not enough. */
 export async function confirmPassword(userId: string, password: string): Promise<Reauthentication> {
   if (failures.isBlocked(userId)) return "blocked";
+  // Counted before the slow check, so that parallel guesses cannot all slip through.
+  failures.record(userId);
   const result = await pool.query<{ password: string | null }>(
     "SELECT password FROM account WHERE user_id = $1 AND provider_id = 'credential'",
     [userId],
@@ -18,6 +20,5 @@ export async function confirmPassword(userId: string, password: string): Promise
     failures.clear(userId);
     return "ok";
   }
-  failures.record(userId);
   return "invalid";
 }

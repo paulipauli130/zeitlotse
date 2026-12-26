@@ -18,7 +18,7 @@ type AccountRoute = (request: Request, accountId: string) => Promise<Response>;
 const refusals: Record<Refusal, [message: string, status: number]> = {
   mode: ["Der Arbeitgebermodus ist nicht aktiv.", 403],
   role: ["Admin-Berechtigung erforderlich.", 403],
-  security: ["Richte zuerst unter „Sicherheit“ einen zweiten Faktor oder einen Passkey ein. Ohne ihn bleiben die Daten der Mitarbeitenden gesperrt.", 403],
+  security: ["Richte zuerst unter „Sicherheit“ die Mehrfaktor-Authentifizierung ein. Ein Passkey allein genügt nicht. Ohne zweiten Faktor bleiben die Daten der Mitarbeitenden gesperrt.", 403],
   target: ["Mitarbeitende Person nicht gefunden.", 404],
   day: ["Dieser Zeitraum liegt vor dem Tag der Zuordnung und ist privat.", 403],
 };

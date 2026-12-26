@@ -40,13 +40,14 @@ export async function closeWorkday(client: PoolClient, userId: string, localDate
   return { localDate, actualMinutes, targetMinutes, balanceMinutes };
 }
 
-/** Closes every day of the period that has something to close, and names the days that cannot be closed yet. */
+/** Closes every past day of the period that has something to close, and names the days that cannot be closed yet. */
 export async function closeWorkdays(client: PoolClient, userId: string, from: string, to: string) {
   const today = (await client.query("SELECT (now() AT TIME ZONE timezone)::date AS today FROM app_users WHERE id = $1", [userId])).rows[0].today as string;
   const closed = new Set((await client.query("SELECT local_date FROM workdays WHERE user_id = $1 AND status = 'closed' AND local_date BETWEEN $2::date AND $3::date", [userId, from, to])).rows.map((row) => row.local_date as string));
   const dates: string[] = [];
   const skipped: Array<{ date: string; reason: string }> = [];
-  for (const day of await calculateDays(client, userId, from, to < today ? to : today)) {
+  // Never today: whoever is on a break could not clock in again.
+  for (const day of await calculateDays(client, userId, from, to < today ? to : addDays(today, -1))) {
     if (closed.has(day.localDate) || !(day.hasWork || day.hasCredit || day.hasOpenEntry || day.targetMinutes)) continue;
     try { await closeWorkday(client, userId, day.localDate); dates.push(day.localDate); }
     // Thrown before anything is booked, so the other days can still be closed.

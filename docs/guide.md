@@ -398,13 +398,13 @@ Wechselst du zurück zur Einzelnutzung, endet jeder Zugriff sofort und alle verw
 
 Unter **Mitarbeitende** legst du Konten mit Name und E-Mail-Adresse an, auf Wunsch mit Personalnummer und Wochenstunden. Die Person bekommt einen Link, der sieben Tage gilt, und legt ihr Passwort selbst fest. Den Link kannst du erneut senden. Bei der ersten Anmeldung sieht sie, wer ihre Daten sehen kann. Erst nachdem sie das bestätigt hat, sind ihre Zeiten für dich sichtbar.
 
-Wer Zeitlotse schon privat nutzt, nennt dir die Kontokennung aus den Einstellungen. Du stellst damit eine Anfrage, die Person stimmt zu oder lehnt ab. Alles vor dem Tag der Zustimmung bleibt privat.
+Wer Zeitlotse schon privat nutzt, nennt dir die Kontokennung aus den Einstellungen. Du stellst damit eine Anfrage, die Person stimmt zu oder lehnt ab. Alles vor dem Tag der Zustimmung bleibt privat. Abwesenheiten und Berufsschulvorlagen, die über diesen Tag reichen, werden dort geteilt; den Teil ab der Zustimmung verwaltest du.
 
 Weitere Administratoren, zum Beispiel aus der Personalabteilung, ernennst du in der [Nutzerverwaltung](#nutzerverwaltung). Alle haben dieselben Rechte, auch für Server-Einstellungen und Updates.
 
 ### Zeiten ansehen und ändern
 
-Für den Zugriff brauchst du einen Passkey oder zweiten Faktor. Unter **Mitarbeitende** siehst du für einen Zeitraum Ist, Soll, Kontostand und offene Tage aller Personen und schließt mit **Zeitraum für alle abschließen** die Tage gesammelt ab. Tage, die sich noch nicht abschließen lassen, werden genannt. Bei Arbeitstagen ohne Buchung zieht der Abschluss die volle Sollzeit ab.
+Für den Zugriff brauchst du einen zweiten Faktor (Authenticator-App oder E-Mail-Code). Ein Passkey allein genügt nicht, weil die Anmeldung nur mit Passwort dann weiter möglich ist. Unter **Mitarbeitende** siehst du für einen Zeitraum Ist, Soll, Kontostand und offene Tage aller Personen und schließt mit **Zeitraum für alle abschließen** die Tage bis gestern gesammelt ab. Der heutige Tag bleibt offen, damit alle weiter stempeln können. Tage, die sich noch nicht abschließen lassen, werden genannt. Bei Arbeitstagen ohne Buchung zieht der Abschluss die volle Sollzeit ab.
 
 Ein Klick auf den Namen öffnet Auswertung mit PDF und CSV, Jahresübersicht, Kalender, Buchungen und Angaben zur Person samt Arbeitszeitmodell. Änderungen bestätigst du einmal je geöffneter Seite mit deinem Passwort. Beim Nachtragen und Löschen von Zeiten und bei Korrekturen ist eine Begründung nötig. Der Kontostand zählt erst ab der Zuordnung; ein früheres Guthaben trägst du als Anpassung mit Begründung ein.
 

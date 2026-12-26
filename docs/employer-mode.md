@@ -78,7 +78,7 @@ Folgen, die du kennen solltest:
 |---|---|---|
 | Kommen, Gehen, Pause stempeln | Ja (Annahme, [Frage 5](#9-offene-fragen)) | Für sich selbst |
 | Zeiten nachtragen, ändern, löschen | Nein | Ja |
-| Tage abschließen, öffnen, löschen | Nein | Ja, auch gesammelt für einen Zeitraum |
+| Tage abschließen, öffnen, löschen | Nein | Ja, auch gesammelt für einen Zeitraum bis gestern |
 | Arbeitszeitmodell, Zeitzone, Bundesland | Nein | Ja |
 | Urlaubsanspruch und Übertrag | Nein | Ja |
 | Urlaub, Krankheit, Feiertage, freie Tage, Berufsschule, Bereitschaft, iCal-Import | Nein | Ja |
@@ -225,7 +225,7 @@ Empfohlen wird die vorhandene Tabelle `audit_events`: `user_id` ist die betroffe
 
 - Anzeige von Daten verlangt kein Passwort, da reine Lesezugriffe sonst unbenutzbar werden. Änderungen verlangen es wie bei `adminWriteRoute`. Die Oberfläche fragt es einmal je geöffneter Seite ab, wie heute in der Nutzerverwaltung.
 - **Offline gestempelte Zeiten** werden gekennzeichnet, mit Zeitpunkt des Eingangs. Alternativ nimmt der Server im Arbeitgebermodus nur die aktuelle Uhrzeit an; dann entfällt das Stempeln ohne Netz.
-- **Zweiter Faktor oder Passkey als Pflicht** für Administratoren. Ein gestohlenes Passwort öffnet sonst die Daten der ganzen Belegschaft.
+- **Zweiter Faktor als Pflicht** für Administratoren. Ein Passkey allein genügt nicht, weil die Anmeldung nur mit Passwort daneben möglich bleibt. Ein gestohlenes Passwort öffnet sonst die Daten der ganzen Belegschaft.
 - **Gegen den Umweg über Passwort-Mails:** Nach jedem Zurücksetzen zeigt Zeitlotse der Person bei der nächsten Anmeldung einen Hinweis. Änderungen am Mailserver werden allen Mitarbeitenden angezeigt. Ganz verhindern lässt sich der Umweg nicht.
 
 ### Grenzen
@@ -255,7 +255,7 @@ Zu beachten: Der vorhandene Link zum Zurücksetzen gilt nur eine Stunde und best
 |---|---|
 | Update ohne Zutun | Bleibt Einzelnutzung. Registrierung und alle Konten unverändert, keine Daten werden sichtbar |
 | Administrator wechselt in den Arbeitgebermodus | Registrierung schließt. Vorhandene Konten bleiben nutzbar und **privat** |
-| Vorhandenes Konto soll zu Mitarbeitenden gehören | Administrator schickt über die Kontokennung eine Anfrage, die Person nimmt sie in der App an. Einsehbar und änderbar ist nur die Zeit ab Annahme, ab dann entfallen die eigenen Änderungsrechte. Frühere Zeiten kann die Person nur noch ansehen |
+| Vorhandenes Konto soll zu Mitarbeitenden gehören | Administrator schickt über die Kontokennung eine Anfrage, die Person nimmt sie in der App an. Einsehbar und änderbar ist nur die Zeit ab Annahme, ab dann entfallen die eigenen Änderungsrechte. Frühere Zeiten kann die Person nur noch ansehen. Abwesenheiten und Berufsschulvorlagen, die über den Tag der Annahme reichen, werden dort geteilt |
 | Person lehnt ab | Konto bleibt privat. Der Arbeitgeber kann ein neues Konto mit anderer E-Mail-Adresse anlegen |
 | Wechsel zurück zur Einzelnutzung | Zugriff endet sofort, Zuordnungen werden aufgehoben, Zeiten und Protokoll bleiben. Alle verwalten ihr Konto wieder selbst. Vorher Nachweise exportieren |
 
@@ -350,7 +350,7 @@ Zu jeder Frage steht mein Vorschlag. „Alles wie vorgeschlagen“ genügt als A
 7. **Konten ohne E-Mail:** Müssen Mitarbeitende ohne E-Mail-Adresse oder Installationen ohne Mailserver unterstützt werden? *Vorschlag: nein, Einladung nur per E-Mail.*
 8. **Export durch den Arbeitgeber:** Soll er neben dem PDF einen vollständigen Export für Auskunftsersuchen erhalten, auch mit privaten Notizen? *Vorschlag: vorerst nur das PDF ohne Notizen.*
 9. **Protokoll:** Sollen Mitarbeitende den Namen der zugreifenden Person sehen? *Vorschlag: ja.*
-10. **Zweiter Faktor:** Pflicht für Administratoren im Arbeitgebermodus? *Vorschlag: ja, zweiter Faktor oder Passkey.*
+10. **Zweiter Faktor:** Pflicht für Administratoren im Arbeitgebermodus? *Vorschlag: ja, zweiter Faktor. Ein Passkey allein schützt nicht vor einem gestohlenen Passwort.*
 
 ### Kann später entschieden werden
 

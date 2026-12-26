@@ -11,7 +11,7 @@ export const isManagedAccount = (mode: OperationMode, { role, employerFrom }: Ac
 
 export type EmployerRequest = {
   mode: OperationMode;
-  requester: { role: "admin" | "user"; locked: boolean; /** Second factor or passkey. */ secured: boolean };
+  requester: { role: "admin" | "user"; locked: boolean; /** The password alone does not sign in. */ secured: boolean };
   /** Null when no such account exists. */
   target: { employerFrom: string | null; informed: boolean } | null;
   /** First day the request touches; null when it concerns no day, e.g. the personnel number. */
