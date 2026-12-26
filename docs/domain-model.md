@@ -56,6 +56,7 @@ Protokolliert relevante Änderungen mit Akteur, Aktion, Objekt, Zeitpunkt und Ä
 - Die Feierabend-Prognose (`src/domain/workday/forecast.ts`) übernimmt Sollzeit und Netto-Arbeitszeit von heute aus `loadTodayProgress` und zieht Pausen deshalb nicht erneut ab. Fehlende Pausen und Höchstarbeitszeit prüft sie mit den Regeln aus `labour-law.ts` an der bis zum Soll verlängerten Schicht. Sie wird nur angezeigt.
 - Notizen (`day_notes`) ändern keine Berechnung und sind deshalb auch an abgeschlossenen Tagen möglich.
 - `app_users.time_format` bestimmt nur die Darstellung von Dauern (`clock` oder `decimal`). Gespeichert und gerechnet wird immer in Minuten.
+- `app_users.entry_kinds` bestimmt nur, welche Arten der Kalender anbietet; leer (`NULL`) bedeutet alle. Die API nimmt weiterhin jede Art an, und Berechnungen berücksichtigen alle Einträge.
 - Der Einrichtungsassistent (`POST /api/v1/onboarding`) speichert alle Angaben in einer Transaktion und ist über seinen Idempotency Key wiederholbar. Den Startsaldo bucht er nur, solange das Gleitzeitkonto leer ist. `app_users.onboarded_at` merkt sich, dass er abgeschlossen oder übersprungen wurde.
 - Tagesabschluss muss transaktional und idempotent sein.
 - Wiederholte Requests (Doppeltippen oder Offline-Synchronisation) dürfen keine doppelten Einträge oder Ledger-Buchungen erzeugen.

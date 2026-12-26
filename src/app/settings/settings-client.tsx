@@ -6,6 +6,7 @@ import { useTimeFormat } from "@/components/time-format";
 import { ThemeSettings } from "@/components/theme-settings";
 import { apiFetch, errorText } from "@/lib/api-client";
 import { DeleteAccountSection } from "./sections/delete-account-section";
+import { EntryKindsSection } from "./sections/entry-kinds-section";
 import { InfoSections } from "./sections/info-sections";
 import { InstallSection } from "./sections/install-section";
 import { LabourHintsSection } from "./sections/labour-hints-section";
@@ -25,6 +26,9 @@ export function SettingsClient({ timezone }: { timezone: string }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { void apiFetch<Profile>("/api/v1/profile").then(setProfile).catch((error: unknown) => setMessage(errorText(error))); }, []);
+
+  // Sections that wait for the profile do not exist yet when a link to them is opened.
+  useEffect(() => { if (profile && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView(); }, [profile]);
 
   const run: Run = async (task) => {
     setBusy(true);
@@ -55,6 +59,7 @@ export function SettingsClient({ timezone }: { timezone: string }) {
       {profile && <LabourHintsSection {...props} profile={profile} />}
       <TimeEntrySection {...props} />
       <QuickStampSection {...props} />
+      {profile && <EntryKindsSection {...props} profile={profile} />}
       <Section title="Urlaub, Feiertage, freie Tage und Berufsschule">
         <Hint>Alle freien Tage trägst du direkt im Kalender ein, auch Krankheit, Berufsschule und gesetzliche Feiertage.</Hint>
         <Link href="/calendar" className={"mt-4 inline-flex text-sm " + primaryButton}>Kalender öffnen</Link>

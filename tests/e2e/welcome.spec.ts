@@ -21,10 +21,21 @@ test("the setup asks about vocational school only for apprentices", async ({ pag
   await page.getByRole("radio", { name: /^Nein Weiter/ }).check({ force: true });
   await expect(question).toBeHidden();
 
-  // Answers given before are ignored, so the step does not ask for school days.
+  // Answers given before are ignored, so school is not suggested either.
+  await next.click();
+  await expect(page.getByRole("checkbox", { name: /^Urlaub/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^Berufsschule/ })).not.toBeChecked();
+  // What is suggested depends on whether the shared account has been set up already.
+  const all = await page.getByRole("checkbox").all();
+  expect(all).toHaveLength(9);
+  for (const box of all) await box.uncheck();
+  await next.click();
+  await expect(page.getByText("Bitte wähle mindestens eine Art.")).toBeVisible();
+  for (const name of [/^Krankheit/, /^Urlaub/, /^Feiertag/]) await page.getByRole("checkbox", { name }).check();
   await next.click();
   await expect(page.getByLabel("Arbeitgeber (optional)")).toBeVisible();
   await expect(page.getByLabel("Personalnummer (optional)")).toBeVisible();
   await next.click();
   await expect(page.getByText("Ausbildung", { exact: true })).toBeVisible();
+  await expect(page.getByText("Urlaub, Krankheit, Feiertag", { exact: true })).toBeVisible();
 });

@@ -73,6 +73,7 @@ Nach der ersten Anmeldung führt dich ein Assistent durch die wichtigsten Angabe
 | Arbeitszeit | Wochenstunden und Arbeitstage, auf Wunsch mit eigenen Stunden je Tag |
 | Feiertage | Gesetzliche Feiertage deines Bundeslands für dieses und das nächste Jahr |
 | Ausbildung | Nur für Azubis: feste Berufsschultage pro Woche bis zum Ende des Schuljahrs |
+| Kalender | Welche Vorlagen (Urlaub, Krankheit, Freistellung …) du zum Eintragen brauchst |
 | Startwerte | Bisheriger Gleitzeitsaldo, Stundenanzeige und Angaben für den Arbeitszeitnachweis |
 | Prüfen | Übersicht; erst hier wird alles zusammen gespeichert |
 
@@ -200,6 +201,12 @@ Unter **Kalender** trägst du alles ein, was kein normaler Arbeitstag ist:
 3. Tippe auf **… eintragen**. Daneben steht, wie viele Arbeitstage der Eintrag umfasst.
 
 Bereits belegte oder abgeschlossene Tage innerhalb des Zeitraums bleiben unverändert und werden nach dem Speichern genannt. Ein Feiertag mitten im Urlaub zählt deshalb nicht als Urlaubstag. An Tagen ohne Sollzeit entsteht keine Gutschrift. Ein Eintrag darf höchstens 367 Kalendertage umfassen.
+
+### Vorlagen auswählen
+
+Du bestimmst selbst, welche Arten der Kalender zum Eintragen anbietet: bei der Einrichtung im Schritt **Kalender** und später jederzeit unter **Einstellungen → Vorlagen im Kalender**. Neuen Konten schlägt der Assistent Urlaub, Krankheit, Feiertag und Gleittag vor, Azubis zusätzlich Berufsschule. Wer den Assistenten überspringt oder schon vorher ein Konto hatte, sieht alle Arten, bis er eine Auswahl trifft.
+
+Die Auswahl gilt nur für dein Konto und nur für das Angebot im Kalender und beim iCal-Import. Vorhandene Einträge einer abgewählten Art bleiben sichtbar, lassen sich bearbeiten und zählen weiter. Ohne Urlaub, Feiertag oder Berufsschule sind auch **Dein Urlaub**, der Feiertagsimport und die Vorlagen für Schultage ausgeblendet; ihre Daten bleiben erhalten.
 
 ### Halber Urlaubstag
 

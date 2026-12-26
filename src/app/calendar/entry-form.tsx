@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { deleteLink, editLink, Field, primaryButton, secondaryButton, Select, weekdays } from "@/app/settings/ui";
+import { kindExplanations } from "@/components/kind-picker";
 import { countsAsWorkday } from "@/domain/calendar/count";
 import { eachDay, entryKinds, isoWeekday, kindLabels, type EntryKind } from "@/domain/calendar/entries";
 import { formatCalendarDate, formatDays, parseDuration } from "@/lib/format";
@@ -10,26 +12,15 @@ export const emptyForm: FormValues = { kind: "vacation", description: "", halfDa
 
 export const isHalfDay = (values: FormValues, period: Period) => values.halfDay && values.kind === "vacation" && period.startsOn === period.endsOn;
 
-const explanations: Record<EntryKind, string> = {
-  vacation: "Sollzeit wird gutgeschrieben",
-  sickness: "Sollzeit wird gutgeschrieben",
-  public_holiday: "Sollzeit wird gutgeschrieben",
-  day_off: "Bezahlt frei, z. B. Sonderurlaub",
-  flex_day: "Baut Überstunden ab",
-  leave_paid: "Sollzeit wird gutgeschrieben",
-  leave_unpaid: "Sollzeit entfällt, Gleitzeitkonto bleibt gleich",
-  school: "Stunden selbst festlegen",
-  standby: "Eigene Stunden, auch zusätzlich zum Arbeitstag",
-};
-
 type Props = {
+  offered: EntryKind[];
   period: Period; values: FormValues; editing: CalendarEntry | null; busy: boolean;
   entries: Map<string, CalendarEntry>; standby: Map<string, CalendarEntry>; days: Map<string, CalendarDay>;
   onPeriod: (period: Period) => void; onValues: (values: FormValues) => void;
   onSave: () => void; onCancel: () => void; onEdit: (entry: CalendarEntry) => void; onDelete: (entry: CalendarEntry) => void;
 };
 
-export function EntryForm({ period, values, editing, busy, entries, standby, days, onPeriod, onValues, onSave, onCancel, onEdit, onDelete }: Props) {
+export function EntryForm({ offered, period, values, editing, busy, entries, standby, days, onPeriod, onValues, onSave, onCancel, onEdit, onDelete }: Props) {
   const hours = useHours();
   const { startsOn, endsOn } = period;
   const school = values.kind === "school";
@@ -40,8 +31,8 @@ export function EntryForm({ period, values, editing, busy, entries, standby, day
   const existing = startsOn === endsOn && !editing ? [entries.get(startsOn), standby.get(startsOn)].flatMap((entry) => entry ?? []) : [];
   // School and standby are records of their own; only the other kinds can be turned into each other.
   const kinds = entryKinds.filter((kind) => editing
-    ? kind === editing.kind || (!singleDate && kind !== "school" && kind !== "standby")
-    : !existing.some((entry) => (entry.kind === "standby") === (kind === "standby")));
+    ? kind === editing.kind || (!singleDate && kind !== "school" && kind !== "standby" && offered.includes(kind))
+    : offered.includes(kind) && !existing.some((entry) => (entry.kind === "standby") === (kind === "standby")));
   const duration = parseDuration(values.duration);
   const counted = parseDuration(values.counted);
   const selected = validPeriod ? eachDay(startsOn, endsOn).slice(0, 367) : [];
@@ -80,10 +71,11 @@ export function EntryForm({ period, values, editing, busy, entries, standby, day
           {kinds.map((kind) => (
             <label key={kind} className={"zeit-kind-tile zeit-kind-" + kind}>
               <input type="radio" name="kind" className="sr-only" checked={values.kind === kind} onChange={() => onValues({ ...values, kind, weekdays: kind === "standby" ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5] })} />
-              <i className="zeit-kind-dot" /><span>{kindLabels[kind]}<small>{explanations[kind]}</small></span>
+              <i className="zeit-kind-dot" /><span>{kindLabels[kind]}<small>{kindExplanations[kind]}</small></span>
             </label>
           ))}
         </div>
+        <Link href="/settings#entry-kinds" className={"mt-2 inline-block text-xs " + editLink}>Auswahl der Vorlagen ändern</Link>
       </fieldset>
       {school ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">

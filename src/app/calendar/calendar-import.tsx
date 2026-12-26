@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useHours } from "@/components/time-format";
 import type { SectionProps } from "@/app/settings/types";
 import { deleteLink, editLink, Field, Hint, listClass, primaryButton, rowClass, secondaryButton, Select, useList } from "@/app/settings/ui";
-import { eachDay, entryKinds, kindLabels, type EntryKind } from "@/domain/calendar/entries";
+import { eachDay, kindLabels, type EntryKind } from "@/domain/calendar/entries";
 import type { ImportedEvent } from "@/domain/calendar/ical";
 import { apiFetch } from "@/lib/api-client";
 import { formatCalendarDate, parseDuration } from "@/lib/format";
@@ -11,13 +11,13 @@ import type { CalendarEntry } from "./types";
 type StoredLink = { id: string; name: string; host: string | null };
 type Item = { kind: EntryKind; startsOn: string; endsOn: string; description?: string | null; durationMinutes?: number; creditMinutes?: number };
 type Choice = EntryKind | "";
-const kindOptions: Array<[string, string]> = [["", "Nicht übernehmen"], ...entryKinds.map((kind): [string, string] => [kind, kindLabels[kind]])];
 const eventDate = (event: ImportedEvent) => formatCalendarDate(event.startsOn) + (event.endsOn !== event.startsOn ? " – " + formatCalendarDate(event.endsOn) : "") + (event.time ? ", " + event.time.from + "–" + event.time.to : "");
 
-type Props = SectionProps & { year: string; entries: Map<string, CalendarEntry>; standby: Map<string, CalendarEntry>; onImported: () => Promise<void> };
+type Props = SectionProps & { offered: EntryKind[]; year: string; entries: Map<string, CalendarEntry>; standby: Map<string, CalendarEntry>; onImported: () => Promise<void> };
 
-export function CalendarImport({ year, timezone, busy, run, entries, standby, onImported }: Props) {
+export function CalendarImport({ offered, year, timezone, busy, run, entries, standby, onImported }: Props) {
   const hours = useHours();
+  const kindOptions: Array<[string, string]> = [["", "Nicht übernehmen"], ...offered.map((kind): [string, string] => [kind, kindLabels[kind]])];
   const links = useList<StoredLink>("/api/v1/calendar/links");
   const [linkForm, setLinkForm] = useState({ name: "", url: "" });
   const [source, setSource] = useState("");
@@ -35,7 +35,7 @@ export function CalendarImport({ year, timezone, busy, run, entries, standby, on
     setEvents(result.events);
     setChoices(Object.fromEntries(result.events.map((event, index) => {
       const kind = guessKind(event.title);
-      return [index, kind && !isTaken(event, kind) ? kind : ""];
+      return [index, kind && offered.includes(kind) && !isTaken(event, kind) ? kind : ""];
     })));
     if (!result.events.length) return "Im Kalender „" + name + "“ gibt es für " + year + " keine Termine.";
     return result.events.length + " Termine für " + year + " gefunden." + (result.truncated ? " Der Kalender enthält mehr Termine, als auf einmal angezeigt werden." : "") + " Wähle aus, was übernommen werden soll.";

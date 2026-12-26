@@ -505,6 +505,8 @@ Für manuelle Buchungen müssen Beginn und Ende auf volle Minuten fallen, das En
 
 ### Abwesenheit oder Berufsschultag lässt sich nicht speichern oder ändern
 
+Fehlt eine Art wie Freistellung oder Bereitschaft im Kalender, ist sie unter **Einstellungen → Vorlagen im Kalender** abgewählt.
+
 Prüfe, ob am Datum bereits eine andere bestätigte Abwesenheit oder ein Berufsschuleintrag existiert. Abwesenheitszeiträume müssen chronologisch stimmen. Wiederkehrende Berufsschulvorlagen dürfen sich für denselben Wochentag nicht überschneiden.
 
 Ein abgeschlossener Tag ist für Änderungen über die Verwaltungsbereiche gesperrt. Korrigiere in diesem Fall bei Bedarf den Journal-Saldo über **Auswertungen → Korrigieren**. Die Korrektur benötigt eine Begründung.

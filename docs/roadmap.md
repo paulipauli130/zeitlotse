@@ -32,6 +32,7 @@
 - [x] CSV-Export der Tagesauswertung mit deutschem Excel-kompatiblem Trennzeichen.
 - [x] Arbeitszeitnachweis als PDF (A4 mit Heftrand) mit Arbeitgeber, Personal- und Zeitausweisnummer.
 - [x] Kalender für Urlaub, Krankheit, Feiertage, freie Tage, Gleittage, Freistellungen (bezahlt und unbezahlt) und Berufsschule.
+- [x] Vorlagen im Kalender je Konto auswählbar, bei der Einrichtung und in den Einstellungen.
 - [x] Bereitschaft mit freien Stunden und eigener Anrechnung.
 - [x] iCal-Import aus Dateien und gespeicherten Links mit Vorschau.
 - [x] Stundenanzeige wahlweise in Stunden und Minuten oder Dezimalstunden.

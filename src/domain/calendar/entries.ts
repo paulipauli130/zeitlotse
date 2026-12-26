@@ -10,6 +10,9 @@ export const kindLabels: Record<EntryKind, string> = {
   vacation: "Urlaub", sickness: "Krankheit", public_holiday: "Feiertag", day_off: "Freier Tag", flex_day: "Gleittag", leave_paid: "Freistellung bezahlt", leave_unpaid: "Freistellung unbezahlt", school: "Berufsschule", standby: "Bereitschaft",
 };
 
+/** The kinds an account wants to be offered, in the usual order. Null stands for all of them. */
+export const offeredKinds = (chosen: readonly string[] | null): EntryKind[] => entryKinds.filter((kind) => !chosen || chosen.includes(kind));
+
 /** Monday is 1 and Sunday is 7, as in the work schedules. */
 export const isoWeekday = (date: string): number => new Date(date + "T00:00:00Z").getUTCDay() || 7;
 

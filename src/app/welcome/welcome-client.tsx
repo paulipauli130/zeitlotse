@@ -6,13 +6,15 @@ import { useRouter } from "next/navigation";
 import { federalStates } from "@/app/calendar/holiday-import";
 import { Field, Hint, primaryButton, secondaryButton, Select, weekdays } from "@/app/settings/ui";
 import { Choice, ErrorBox, Progress, Summary, type SummaryRow } from "@/components/assistant";
+import { KindPicker } from "@/components/kind-picker";
+import { entryKinds, kindLabels, type EntryKind } from "@/domain/calendar/entries";
 import { splitWeek } from "@/domain/schedule/week";
 import { daysBetween } from "@/domain/time/calendar";
 import { apiFetch, errorText } from "@/lib/api-client";
 import { formatCalendarDate, formatHours, formatPlainHours, parseDuration, parseHours, todayIn, type TimeFormat } from "@/lib/format";
 import type { OnboardingAccount } from "@/server/account";
 
-const steps = ["Arbeitszeit", "Feiertage", "Ausbildung", "Startwerte", "Prüfen"] as const;
+const steps = ["Arbeitszeit", "Feiertage", "Ausbildung", "Kalender", "Startwerte", "Prüfen"] as const;
 const dayKeys = ["mondayMinutes", "tuesdayMinutes", "wednesdayMinutes", "thursdayMinutes", "fridayMinutes", "saturdayMinutes", "sundayMinutes"] as const;
 type Result = { schedule: boolean; holidays: number; holidaysFailed: boolean; schoolDays: number; balanceMinutes: number };
 
@@ -42,7 +44,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   const router = useRouter();
   const [timezone, setTimezone] = useState(account.timezone);
   const today = todayIn(timezone);
-  // 0 is the greeting, 1 to 5 are the steps.
+  // 0 is the greeting, the others are the steps.
   const [step, setStep] = useState(0);
   const [startsOn, setStartsOn] = useState(today);
   const [week, setWeek] = useState(() => formatPlainHours(account.defaultWeekMinutes));
@@ -51,6 +53,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
   const [state, setState] = useState(account.federalState ?? "");
   const [holidays, setHolidays] = useState(true);
   const [apprentice, setApprentice] = useState(account.hasTemplates);
+  const [kinds, setKinds] = useState<EntryKind[]>(() => account.offered ?? ["vacation", "sickness", "public_holiday", "flex_day", ...(account.hasTemplates ? ["school" as const] : [])]);
   const [weekly, setWeekly] = useState(false);
   const school = apprentice && weekly;
   const [schoolDays, setSchoolDays] = useState<number[]>([]);
@@ -100,7 +103,8 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
       if (!schoolEnd || schoolEnd < from) return "Das Ende muss nach dem Beginn am " + formatCalendarDate(from) + " liegen.";
       if (daysBetween(from, schoolEnd) > 366) return "Bitte wähle höchstens ein Jahr. Danach verlängerst du die Schultage im Kalender.";
     }
-    if (step === 4 && !account.hasLedger && balanceMinutes === null) return "Bitte gib den Saldo zum Beispiel als 12:30 ein.";
+    if (step === 4 && !kinds.length) return "Bitte wähle mindestens eine Art.";
+    if (step === 5 && !account.hasLedger && balanceMinutes === null) return "Bitte gib den Saldo zum Beispiel als 12:30 ein.";
     return "";
   }
 
@@ -111,9 +115,13 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
     catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
   }
+  function chooseApprentice(value: boolean) {
+    setApprentice(value);
+    setKinds([...kinds.filter((kind) => kind !== "school"), ...(value ? ["school" as const] : [])]);
+  }
   const skip = () => send({ startsOn: today }, () => router.push("/"));
   const finish = () => send({
-    profile: { ...details, timeFormat, ...(timezone === account.timezone ? {} : { timezone }), ...(state ? { federalState: state } : {}), ...(apprentice && minorUntil ? { minorUntil } : {}) },
+    profile: { ...details, timeFormat, entryKinds: kinds, ...(timezone === account.timezone ? {} : { timezone }), ...(state ? { federalState: state } : {}), ...(apprentice && minorUntil ? { minorUntil } : {}) },
     ...(account.hasSchedule ? {} : { schedule: { name: "Arbeitszeitmodell", validFrom: startsOn, ...Object.fromEntries(dayKeys.map((key, index) => [key, minutes[index]])) } }),
     holidays,
     ...(school ? { school: { weekdays: schoolDays, creditMinutes, endsOn: schoolEnd } } : {}),
@@ -135,9 +143,10 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
     ["Arbeitszeit", account.hasSchedule ? "Bereits angelegt, bleibt unverändert" : hours(total) + " h pro Woche ab " + formatCalendarDate(startsOn || today) + ": " + minutes.flatMap((value, index) => value ? [weekdays[index].slice(0, 2) + " " + hours(value)] : []).join(", "), 1],
     ["Feiertage", holidays ? "Gesetzliche Feiertage für " + stateName : "Werden nicht eingetragen", 2],
     ["Ausbildung", school ? "Berufsschule " + [...schoolDays].sort().map((day) => weekdays[day - 1]).join(", ") + " mit je " + hours(creditMinutes ?? 0) + " h bis " + (schoolEnd && formatCalendarDate(schoolEnd)) : apprentice ? "Ja, ohne feste Schultage" : "Nein", 3],
-    ["Gleitzeitkonto", account.hasLedger ? "Bereits in Benutzung, bleibt unverändert" : "Start mit " + hours((balanceMinutes ?? 0) * (minus ? -1 : 1)) + " h", 4],
-    ["Stundenanzeige", timeFormat === "decimal" ? "Dezimalstunden, zum Beispiel 7,50 h" : "Stunden und Minuten, zum Beispiel 7:30 h", 4],
-    ["Angaben für das PDF", Object.values(details).map((text) => text.trim()).filter(Boolean).join(" · ") || "Keine", 4],
+    ["Kalender", entryKinds.filter((kind) => kinds.includes(kind)).map((kind) => kindLabels[kind]).join(", "), 4],
+    ["Gleitzeitkonto", account.hasLedger ? "Bereits in Benutzung, bleibt unverändert" : "Start mit " + hours((balanceMinutes ?? 0) * (minus ? -1 : 1)) + " h", 5],
+    ["Stundenanzeige", timeFormat === "decimal" ? "Dezimalstunden, zum Beispiel 7,50 h" : "Stunden und Minuten, zum Beispiel 7:30 h", 5],
+    ["Angaben für das PDF", Object.values(details).map((text) => text.trim()).filter(Boolean).join(" · ") || "Keine", 5],
   ] as Array<[string, string, number]>).map(([name, text, target]) => ({ name, text, step: target }));
 
   return (
@@ -218,8 +227,8 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
               <>
                 <Hint>Bist du Azubi?</Hint>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  <Choice name="apprentice" checked={!apprentice} onChange={() => setApprentice(false)} title="Nein">Weiter ohne Berufsschule</Choice>
-                  <Choice name="apprentice" checked={apprentice} onChange={() => setApprentice(true)} title="Ja">Ich mache eine Ausbildung</Choice>
+                  <Choice name="apprentice" checked={!apprentice} onChange={() => chooseApprentice(false)} title="Nein">Weiter ohne Berufsschule</Choice>
+                  <Choice name="apprentice" checked={apprentice} onChange={() => chooseApprentice(true)} title="Ja">Ich mache eine Ausbildung</Choice>
                 </div>
                 {apprentice && (
                   <>
@@ -249,6 +258,13 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
 
             {step === 4 && (
               <>
+                <Hint>Was möchtest du im Kalender eintragen können? Wähle nur, was du brauchst. In den Einstellungen änderst du die Auswahl jederzeit.</Hint>
+                <KindPicker value={kinds} onChange={setKinds} />
+              </>
+            )}
+
+            {step === 5 && (
+              <>
                 <Hint>Alles hier ist freiwillig.</Hint>
                 {!account.hasLedger && (
                   <>
@@ -270,7 +286,7 @@ export function WelcomeClient({ account }: { account: OnboardingAccount }) {
               </>
             )}
 
-            {step === 5 && (
+            {step === 6 && (
               <>
                 <Hint>Passt alles? Erst jetzt wird gespeichert.</Hint>
                 <Summary rows={summary} onEdit={(target) => { setError(""); setStep(target); }} />

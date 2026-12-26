@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as importHolidays } from "@/app/api/v1/holidays/import/route";
 import { POST as onboard } from "@/app/api/v1/onboarding/route";
-import { PATCH as updateProfile } from "@/app/api/v1/profile/route";
+import { POST as addEntry } from "@/app/api/v1/calendar/route";
+import { GET as getProfile, PATCH as updateProfile } from "@/app/api/v1/profile/route";
 import { defaultScheduleName } from "@/domain/schedule/week";
-import { getOnboardingAccount, getTimeFormat, needsOnboarding } from "@/server/account";
+import { getAccountCalendarSettings, getOnboardingAccount, getTimeFormat, needsOnboarding } from "@/server/account";
 import { call, createUser, pool, type TestUser } from "./helpers";
 
 const schedule = { name: "Arbeitszeitmodell", validFrom: "2027-01-01", mondayMinutes: 480, tuesdayMinutes: 480, wednesdayMinutes: 480, thursdayMinutes: 480, fridayMinutes: 300, saturdayMinutes: 0, sundayMinutes: 0 };
@@ -24,6 +25,36 @@ afterEach(() => { vi.unstubAllGlobals(); });
 const full = () => ({
   idempotencyKey: randomUUID(), startsOn: "2027-01-04", profile: { timezone: "Europe/Vienna", federalState: "BY", employer: " Bauhof ", timeFormat: "decimal" }, schedule: { ...schedule, validFrom: "2027-01-04" },
   holidays: true, school: { weekdays: [3], creditMinutes: 420, endsOn: "2027-01-27" }, balanceMinutes: -90,
+});
+
+describe("kinds of entries", () => {
+  const offered = async (who = user) => (await getAccountCalendarSettings(who.id)).offered;
+  const save = (kinds: unknown) => call(updateProfile, user, "PATCH", { entryKinds: kinds });
+
+  it("are chosen in the assistant and changed later, for the own account only", async () => {
+    const other = await createUser();
+    expect((await getOnboardingAccount(user.id)).offered).toBeNull();
+    expect((await call(onboard, user, "POST", { idempotencyKey: randomUUID(), startsOn: "2027-01-04", profile: { entryKinds: ["school", "vacation"] } })).status).toBe(200);
+    expect(await offered()).toEqual(["vacation", "school"]);
+    expect((await getOnboardingAccount(user.id)).offered).toEqual(["vacation", "school"]);
+    expect((await save(["sickness"])).status).toBe(200);
+    // Other settings leave the choice alone.
+    await call(updateProfile, user, "PATCH", { employer: "Test" });
+    expect((await call(getProfile, user, "GET")).body.entry_kinds).toEqual(["sickness"]);
+    expect(await offered(other)).toHaveLength(9);
+    // The choice is about what is offered, it does not forbid anything.
+    expect((await call(addEntry, user, "POST", { kind: "vacation", startsOn: "2027-02-01", endsOn: "2027-02-01", idempotencyKey: randomUUID() })).status).toBe(201);
+  });
+
+  it("are all offered without a choice, and at least one is needed", async () => {
+    await call(onboard, user, "POST", { idempotencyKey: randomUUID(), startsOn: "2027-01-04" });
+    expect((await getOnboardingAccount(user.id)).offered).toHaveLength(9);
+    for (const wrong of [[], ["party"], "vacation"]) expect((await save(wrong)).status).toBe(400);
+    const all = await offered();
+    expect((await save(["vacation"])).status).toBe(200);
+    expect((await save(all)).status).toBe(200);
+    expect((await pool.query("SELECT entry_kinds FROM app_users WHERE id = $1", [user.id])).rows[0].entry_kinds).toBeNull();
+  });
 });
 
 describe("onboarding", () => {

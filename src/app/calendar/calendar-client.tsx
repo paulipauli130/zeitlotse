@@ -22,7 +22,7 @@ const periodText = ({ startsOn, endsOn }: Period) => formatCalendarDate(startsOn
 const statusText: Record<string, string> = { cancelled: "ausgefallen", scheduled: "geplant", attended: "besucht" };
 const navButton = "rounded-lg border border-[var(--line)] px-3 py-2 font-semibold";
 
-export function CalendarClient({ timezone, federalState }: { timezone: string; federalState: string | null }) {
+export function CalendarClient({ timezone, federalState, offered }: { timezone: string; federalState: string | null; offered: EntryKind[] }) {
   const hours = useHours();
   const [today] = useState(() => todayIn(timezone));
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -30,7 +30,7 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
   const [period, setPeriod] = useState<Period>({ startsOn: today, endsOn: today });
   // Set after the first tap, so that a second tap on a later day completes the period.
   const [firstTap, setFirstTap] = useState<string | null>(null);
-  const [values, setValues] = useState<FormValues>(() => ({ ...emptyForm, credit: hours(480), counted: hours(0) }));
+  const [values, setValues] = useState<FormValues>(() => ({ ...emptyForm, kind: offered[0], credit: hours(480), counted: hours(0) }));
   const [editing, setEditing] = useState<CalendarEntry | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -91,7 +91,9 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
   function reset(date: string) {
     setEditing(null);
     setFirstTap(null);
-    setValues({ ...values, description: "", halfDay: false, status: emptyForm.status, ...(values.kind === "standby" ? {} : { weekdays: emptyForm.weekdays }) });
+    // An entry of a kind that is no longer offered can be edited, but not chosen for the next one.
+    const kind = offered.includes(values.kind) ? values.kind : offered[0];
+    setValues({ ...values, kind, description: "", halfDay: false, status: emptyForm.status, ...(kind === "standby" ? {} : { weekdays: emptyForm.weekdays }) });
     setPeriod({ startsOn: date, endsOn: date });
   }
 
@@ -161,17 +163,17 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
         <MonthGrid month={month} today={today} entries={byDate} standby={standby} period={period} onSelect={selectDay} />
         <div ref={formRef}>
           <EntryForm
-            period={period} values={values} editing={editing} busy={busy} entries={byDate} standby={standby} days={days}
+            offered={offered} period={period} values={values} editing={editing} busy={busy} entries={byDate} standby={standby} days={days}
             onPeriod={(next) => { setPeriod(next); setFirstTap(null); }} onValues={setValues} onSave={() => void save()} onCancel={() => reset(period.startsOn)} onEdit={edit} onDelete={remove}
           />
         </div>
       </Section>
 
-      <VacationAccount key={"vacation" + year} year={year} data={data} busy={busy} run={run} />
+      {offered.includes("vacation") && <VacationAccount key={"vacation" + year} year={year} data={data} busy={busy} run={run} />}
 
       <Section title={"Dein Jahr " + year}>
         <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {entryKinds.map((kind) => <li key={kind} className={"zeit-kind-" + kind + " flex items-center gap-2"}><i className="zeit-kind-dot" />{kindLabels[kind]}<strong className="ml-auto tabular-nums">{formatDays(totals.get(kind) ?? 0)}{kind === "standby" && standbyMinutes > 0 && " (" + hours(standbyMinutes) + " h)"}</strong></li>)}
+          {entryKinds.filter((kind) => offered.includes(kind) || totals.has(kind)).map((kind) => <li key={kind} className={"zeit-kind-" + kind + " flex items-center gap-2"}><i className="zeit-kind-dot" />{kindLabels[kind]}<strong className="ml-auto tabular-nums">{formatDays(totals.get(kind) ?? 0)}{kind === "standby" && standbyMinutes > 0 && " (" + hours(standbyMinutes) + " h)"}</strong></li>)}
         </ul>
         <p className="mt-3 text-xs text-[var(--muted)]">Gezählt werden Tage mit Sollzeit laut Arbeitszeitmodell, ohne Modell Montag bis Freitag.</p>
       </Section>
@@ -195,16 +197,16 @@ export function CalendarClient({ timezone, federalState }: { timezone: string; f
         </ul>
       </Section>
 
-      <Disclosure title="Gesetzliche Feiertage automatisch eintragen">
+      {offered.includes("public_holiday") && <Disclosure title="Gesetzliche Feiertage automatisch eintragen">
         <HolidayImport key={year} busy={busy} run={run} federalState={federalState} initialYear={Number(year)} onImported={() => void load().catch((error: unknown) => setMessage(errorText(error)))} />
-      </Disclosure>
+      </Disclosure>}
       <Disclosure title="Termine aus einem anderen Kalender übernehmen (iCal)">
-        <CalendarImport key={year} year={year} timezone={timezone} busy={busy} run={run} entries={byDate} standby={standby} onImported={load} />
+        <CalendarImport offered={offered} key={year} year={year} timezone={timezone} busy={busy} run={run} entries={byDate} standby={standby} onImported={load} />
       </Disclosure>
-      <Disclosure title="Vorlagen für wiederkehrende Berufsschultage">
+      {offered.includes("school") && <Disclosure title="Vorlagen für wiederkehrende Berufsschultage">
         <Hint>Einfacher geht es oben im Kalender: Zeitraum wählen, Berufsschule antippen und die Wochentage ankreuzen. Vorlagen lohnen sich, wenn du denselben Rhythmus öfter brauchst.</Hint>
         <SchoolTemplates timezone={timezone} busy={busy} run={run} onGenerated={() => void load().catch((error: unknown) => setMessage(errorText(error)))} />
-      </Disclosure>
+      </Disclosure>}
     </main>
   );
 }
