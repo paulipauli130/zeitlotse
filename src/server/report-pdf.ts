@@ -2,7 +2,7 @@ import { join } from "node:path";
 import pdfmake from "pdfmake";
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import type { Day, Summary } from "@/app/reports/types";
-import { countsAsWorkday } from "@/domain/calendar/count";
+import { countDays } from "@/domain/calendar/count";
 import { eachDay, entryKinds, isoWeekday, kindLabels } from "@/domain/calendar/entries";
 import { formatCalendarDate, formatDays, formatHours, todayIn } from "@/lib/format";
 import type { DayDetail, Person } from "@/server/report-details";
@@ -121,7 +121,7 @@ export function buildReport({ summary, details, person }: ReportData): TDocument
   const created = longDate(todayIn(person.timezone));
   const provisional = summary.days.filter((day) => day.status === "open" || day.status === "missing").length;
   const counts = entryKinds.flatMap((kind) => {
-    const count = summary.days.filter((day) => details.get(day.local_date)?.kind === kind && countsAsWorkday(kind, day.local_date, kind === "leave_unpaid" ? day.scheduledMinutes : day.targetMinutes)).reduce((sum, day) => sum + (details.get(day.local_date)?.halfDay ? 0.5 : 1), 0);
+    const count = countDays(summary.days, details, kind);
     return count ? [kindLabels[kind] + ": " + formatDays(count)] : [];
   });
   const standby = [...details.values()].filter((detail) => detail.standbyMinutes);

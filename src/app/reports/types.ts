@@ -24,3 +24,14 @@ export type Summary = {
   /** Never part of the printed time sheet, which may go to the employer. */
   hints: LabourHint[];
 };
+
+export type YearFigures = { targetMinutes: number; actualMinutes: number; balanceMinutes: number; vacationDays: number; sickDays: number; schoolDays: number };
+
+export type YearSummary = {
+  year: number;
+  /** Last day included: today in the current year. */
+  to: string;
+  months: Array<YearFigures & { month: string }>;
+  totals: YearFigures;
+  lifetimeBalanceMinutes: number;
+};

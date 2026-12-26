@@ -46,6 +46,7 @@
 - [x] Nutzerverwaltung ohne personenbezogene Daten.
 - [x] Versionsprüfung und Update über die Weboberfläche, auf Wunsch auf die Entwicklungsversion.
 - [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).
+- [x] Jahresübersicht je Monat mit Jahressumme.
 - [x] Gleitzeitkorrekturen mit Begründung und append-only Journal.
 - [x] Arbeitszeitmodelle mit Gültigkeitszeiträumen anlegen.
 - [x] Urlaub, Krankheit, Feiertage und Berufsschultage erfassen.

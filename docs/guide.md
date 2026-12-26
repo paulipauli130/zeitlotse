@@ -30,7 +30,7 @@ Nach der Anmeldung öffnet sich die **Übersicht**. Die Hauptnavigation enthält
 |---|---|
 | Übersicht | Aktueller Arbeitstag, Stempeluhr, Live-Zeit, Gleitzeitsaldo und letzte Buchungen |
 | Kalender | Urlaub, Krankheit, Feiertage, freie Tage, Gleittage, Freistellungen, Berufsschule und Bereitschaft eintragen, iCal-Termine übernehmen |
-| Auswertungen | Tagesjournal, Zeitraumsauswertung, PDF- und CSV-Export, Tagesabschluss und Gleitzeitkorrekturen |
+| Auswertungen | Tagesjournal, Zeitraumsauswertung, Jahresübersicht, PDF- und CSV-Export, Tagesabschluss und Gleitzeitkorrekturen |
 | Einstellungen | Zeitzone, Arbeitszeitmodelle, manuelle Buchungen, Angaben für den Arbeitszeitnachweis, Darstellung und Datenexport |
 | Sicherheit | Passkeys, Authenticator-App (TOTP), E-Mail-Einmalcodes und Recovery-Codes |
 
@@ -241,6 +241,14 @@ Unter dem Kalender kannst du die gesetzlichen Feiertage deines Bundeslands für 
 - **Dieser Monat** und **Letzter Monat** setzen den Zeitraum mit einem Klick.
 - Über **PDF zum Ausdrucken** lädst du einen Arbeitszeitnachweis im Format A4 herunter, siehe unten.
 - Über **CSV exportieren** lädst du die angezeigten Tagesdaten herunter. Der Tagessaldo enthält auch spätere Korrekturen.
+
+### Jahresübersicht
+
+**Auswertungen → Jahresübersicht** zeigt für jeden Monat eines Jahres Ist-Zeit, Soll-Zeit, Gleitzeitsaldo sowie Urlaubs-, Krankheits- und Schultage, darunter die Jahressumme. Mit den beiden Jahresknöpfen wechselst du das Jahr.
+
+- Das laufende Jahr reicht bis heute. Geplanter Urlaub zählt deshalb noch nicht als verbraucht.
+- Halbe Urlaubstage zählen als 0,5. Tage ohne Sollzeit, zum Beispiel ein freies Wochenende, zählen nicht als Urlaubs- oder Krankheitstag.
+- Der Saldo enthält nur abgeschlossene Tage samt Korrekturen. Startsaldo und Anpassungen des Gleitzeitkontos gehören zu keinem Tag und fehlen in der Jahressumme. Das gesamte Gleitzeitkonto steht darunter.
 
 ### Notiz zum Tag
 
