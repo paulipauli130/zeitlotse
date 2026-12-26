@@ -22,6 +22,10 @@ export const POST = adminWriteRoute({ schema, invalid: "Bitte tippe das Bestäti
   return withTransaction(async (client) => {
     await lockAdminChanges(client);
     if (await getOperationMode(client) === mode) throw new ApiError("Dieser Modus ist bereits aktiv.");
+    // Whoever knows the password of an account without a second factor could set up their own and pass the check.
+    if (mode === "employer" && (await client.query("SELECT 1 FROM app_users WHERE role = 'admin' AND NOT two_factor_enabled LIMIT 1")).rowCount) {
+      throw new ApiError("Alle Administratoren brauchen zuerst einen zweiten Faktor. Richte deinen unter „Sicherheit“ ein. Wem er noch fehlt, zeigt die Nutzerverwaltung.");
+    }
     await actAs(client, userId);
     // Before the assignments are cleared, so that everyone concerned finds it in their log.
     await tellEmployees(client, "employer.mode_changed", { mode });

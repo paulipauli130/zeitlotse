@@ -2,7 +2,7 @@ import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { pool } from "@/lib/db-pool";
 import { AttemptLimiter } from "@/server/attempt-limiter";
-import { isManaged } from "@/server/employer";
+import { getEmployerStatus, isManaged } from "@/server/employer";
 import { hasRecentConfirmation } from "@/server/confirmation";
 
 const FIFTEEN_MINUTES = 15 * 60_000;
@@ -55,6 +55,15 @@ export function authPolicy() {
           handler: createAuthMiddleware(async (ctx) => {
             const session = await getSessionFromCtx(ctx);
             if (session && await isManaged(session.user.id)) throw new APIError("FORBIDDEN", { message: "Dein Arbeitgeber verwaltet deinen Namen. Änderungen nimmt er vor." });
+          }),
+        },
+        {
+          // Without it, whoever knows the password could set up their own second factor and see the staff's data.
+          matcher: (ctx) => ctx.path === "/two-factor/disable",
+          handler: createAuthMiddleware(async (ctx) => {
+            const session = await getSessionFromCtx(ctx);
+            const status = session && await getEmployerStatus(session.user.id);
+            if (status?.admin && status.mode === "employer") throw new APIError("FORBIDDEN", { message: "Im Arbeitgebermodus brauchen Administratoren einen zweiten Faktor. Er lässt sich deshalb nicht abschalten." });
           }),
         },
         {

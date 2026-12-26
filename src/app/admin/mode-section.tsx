@@ -35,7 +35,7 @@ export function ModeSection({ mode }: { mode: OperationMode }) {
           <li>Administratoren sehen und verwalten Zeiten, Salden, Urlaub und Abwesenheiten der zugeordneten Personen. Diese stempeln nur noch selbst.</li>
           <li>Jeder Zugriff wird protokolliert und ist für die Person sichtbar.</li>
           <li>Bestehende Konten bleiben privat, bis die jeweilige Person zustimmt.</li>
-          <li>Administratoren brauchen für den Zugriff einen zweiten Faktor. Ein Passkey allein genügt nicht.</li>
+          <li>Alle Administratoren müssen vorher einen zweiten Faktor eingerichtet haben und können ihn dann nicht mehr abschalten. Ein Passkey allein genügt nicht.</li>
           <li>Voraussetzung sind der E-Mail-Versand und die Pflichtangaben für die Datenschutzseite. Ob du den Modus so einsetzen darfst, zum Beispiel wegen Mitbestimmung oder Datenschutz, musst du rechtlich prüfen lassen.</li>
         </ul> : <ul className="mt-3 list-disc space-y-1 pl-5">
           <li>Administratoren verlieren sofort jeden Zugriff auf fremde Zeiten, alle Zuordnungen werden aufgehoben.</li>

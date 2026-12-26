@@ -7,6 +7,7 @@ import * as clock from "@/app/api/v1/clock/route";
 import * as corrections from "@/app/api/v1/corrections/route";
 import * as profile from "@/app/api/v1/profile/route";
 import * as schoolDays from "@/app/api/v1/school-days/route";
+import * as standbyDays from "@/app/api/v1/standby-days/route";
 import * as templates from "@/app/api/v1/school-templates/route";
 import * as generate from "@/app/api/v1/school-templates/generate/route";
 import * as summary from "@/app/api/v1/summary/route";
@@ -167,6 +168,21 @@ describe("absences and school days", () => {
     expect(changed).toMatchObject({ status: 200, body: { local_date: day(-2), credit_minutes: 0 } });
     expect((await call(entries.GET, user, "GET", undefined, "?from=gestern")).status).toBe(400);
   });
+});
+
+it("leaves no empty day behind when school or standby moves or is cancelled", async () => {
+  const days = async () => (await pool.query("SELECT local_date FROM workdays WHERE user_id = $1 ORDER BY local_date", [user.id])).rows.map((row) => row.local_date);
+  await addAbsence(3, 3, { kind: "school" });
+  const [school] = await calendarEntries(3, 3);
+  const move = (offset: number, status: string) => call(schoolDays.PATCH, user, "PATCH", { id: school.id, localDate: day(offset), status, creditMinutes: 480 });
+  await move(5, "scheduled");
+  expect(await days()).toEqual([day(5)]);
+  await move(6, "cancelled");
+  expect(await days()).toEqual([]);
+  await addAbsence(3, 3, { kind: "standby", durationMinutes: 600, creditMinutes: 60 });
+  const [duty] = await calendarEntries(3, 3);
+  expect((await call(standbyDays.PATCH, user, "PATCH", { id: duty.id, localDate: day(5), durationMinutes: 600, creditMinutes: 60, description: null })).status).toBe(200);
+  expect(await days()).toEqual([day(5)]);
 });
 
 describe("work time", () => {

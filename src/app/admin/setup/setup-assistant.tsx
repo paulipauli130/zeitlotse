@@ -15,7 +15,7 @@ import type { AdminSettings } from "@/server/admin-settings";
 const steps = ["Adresse und Zeitzone", "E-Mail-Versand", "Vorgaben für neue Konten", "Nutzung und Registrierung", "Prüfen"] as const;
 const WEEK = 5 * 1440;
 
-export function SetupAssistant({ settings, email }: { settings: AdminSettings; email: string }) {
+export function SetupAssistant({ settings, email, secured }: { settings: AdminSettings; email: string; secured: boolean }) {
   const router = useRouter();
   // 0 is the greeting, 1 to 5 are the steps, 6 is the result.
   const [step, setStep] = useState(0);
@@ -63,6 +63,7 @@ export function SetupAssistant({ settings, email }: { settings: AdminSettings; e
       if (!/^[^<>]*<?[^\s@<>]+@[^\s@<>]+>?$/.test(smtp.from.trim())) return "Bitte gib eine Absenderadresse an, zum Beispiel Zeitlotse <zeit@beispiel.de>.";
     }
     if (step === 3 && (!weekMinutes || weekMinutes < 60)) return "Bitte gib die Wochenstunden zum Beispiel als 39 oder 38,5 ein.";
+    if (step === 4 && managed && !secured && settings.operationMode === "single") return "Der Arbeitgebermodus verlangt einen zweiten Faktor. Wähle hier zuerst die Einzelnutzung, richte ihn danach unter „Sicherheit“ ein und wechsle dann unter Administration → Nutzung.";
     if (step === 4 && managed && !mail) return "Für den Arbeitgebermodus ist der E-Mail-Versand nötig. Richte ihn in Schritt 2 ein.";
     if (step === 4 && managed && missingPrivacyDetails(privacy).length) return "Bitte ergänze: " + missingPrivacyDetails(privacy).join(", ") + ".";
     if (step === 5 && !currentPassword) return "Bitte bestätige mit deinem aktuellen Passwort.";

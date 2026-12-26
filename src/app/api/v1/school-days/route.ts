@@ -25,7 +25,8 @@ export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültiger Be
     "UPDATE school_days SET local_date = $3, status = $4, credit_minutes = $5, updated_at = now() WHERE id = $1 AND user_id = $2 RETURNING *",
     [value.id, userId, value.localDate, value.status, credit],
   )).rows[0];
-  await ensureWorkday(client, userId, value.localDate);
+  if (value.status !== "cancelled") await ensureWorkday(client, userId, value.localDate);
+  await removeEmptyWorkdays(client, userId, day.local_date, day.local_date);
   await audit(client, userId, {
     action: "school_day.updated", entityType: "school_day", entityId: value.id,
     details: { previous: { localDate: day.local_date, status: day.status, creditMinutes: day.credit_minutes }, localDate: value.localDate, status: value.status, creditMinutes: credit },

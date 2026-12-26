@@ -3,7 +3,7 @@ import { accountCode } from "@/lib/account-code";
 import { pool } from "@/lib/auth";
 import { lockAdminChanges } from "@/server/admin";
 import { adminReadRoute, adminWriteRoute } from "@/server/admin-api";
-import { actAs, tellEmployees } from "@/server/employer";
+import { actAs, getOperationMode, isSecured, tellEmployees } from "@/server/employer";
 import { ApiError, audit, withTransaction } from "@/server/api";
 
 export const runtime = "nodejs";
@@ -37,6 +37,10 @@ export const POST = adminWriteRoute({ schema, invalid: "Ungültige Aktion.", fai
     if (admin?.role !== "admin" || admin.locked_at) throw new ApiError("Admin-Berechtigung erforderlich.", 403);
     const target = rows.find((row) => row.id === userId);
     if (!target) throw new ApiError("Konto nicht gefunden.", 404);
+
+    if (action === "make_admin" && await getOperationMode(client) === "employer" && !await isSecured(client, userId)) {
+      throw new ApiError("Im Arbeitgebermodus brauchen Administratoren einen zweiten Faktor. Die Person muss ihn zuerst unter „Sicherheit“ einrichten.");
+    }
 
     if (action === "delete") await client.query("DELETE FROM app_users WHERE id = $1", [userId]);
     if (action === "lock") await client.query("UPDATE app_users SET locked_at = COALESCE(locked_at, now()), updated_at = now() WHERE id = $1", [userId]);

@@ -390,7 +390,7 @@ Im Arbeitgebermodus verwaltet ein Betrieb die Zeiten seiner Mitarbeitenden. Ob d
 
 ### Einschalten und ausschalten
 
-Du wählst den Modus bei der Ersteinrichtung oder später unter **Administration → Nutzung**. Dort tippst du zur Bestätigung ein Wort ab und gibst dein Passwort ein. Nötig sind ein eingerichteter E-Mail-Versand und die Pflichtangaben für die Datenschutzseite. Beim Einschalten schließt sich die Registrierung.
+Du wählst den Modus bei der Ersteinrichtung oder später unter **Administration → Nutzung**. Dort tippst du zur Bestätigung ein Wort ab und gibst dein Passwort ein. Nötig sind ein eingerichteter E-Mail-Versand, die Pflichtangaben für die Datenschutzseite und ein zweiter Faktor bei allen Administratoren. Fehlt er dir bei der Ersteinrichtung noch, wähle dort die Einzelnutzung und wechsle später. Beim Einschalten schließt sich die Registrierung.
 
 Wechselst du zurück zur Einzelnutzung, endet jeder Zugriff sofort und alle verwalten ihr Konto wieder selbst. Zeiten und Protokoll bleiben erhalten.
 
@@ -400,7 +400,7 @@ Unter **Mitarbeitende** legst du Konten mit Name und E-Mail-Adresse an, auf Wuns
 
 Wer Zeitlotse schon privat nutzt, nennt dir die Kontokennung aus den Einstellungen. Du stellst damit eine Anfrage, die Person stimmt zu oder lehnt ab. Alles vor dem Tag der Zustimmung bleibt privat. Abwesenheiten und Berufsschulvorlagen, die über diesen Tag reichen, werden dort geteilt; den Teil ab der Zustimmung verwaltest du.
 
-Weitere Administratoren, zum Beispiel aus der Personalabteilung, ernennst du in der [Nutzerverwaltung](#nutzerverwaltung). Alle haben dieselben Rechte, auch für Server-Einstellungen und Updates.
+Weitere Administratoren, zum Beispiel aus der Personalabteilung, ernennst du in der [Nutzerverwaltung](#nutzerverwaltung). Sie müssen vorher einen zweiten Faktor eingerichtet haben. Abschalten können Administratoren ihn in diesem Modus nicht. Alle haben dieselben Rechte, auch für Server-Einstellungen und Updates.
 
 ### Zeiten ansehen und ändern
 

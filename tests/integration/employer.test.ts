@@ -55,7 +55,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await setMode("employer");
   // Lists cover the whole installation, so every test starts without the staff of the one before.
-  await pool.query("UPDATE app_users SET employer_from = NULL, employer_informed_at = NULL, employer_requested_at = NULL");
+  await pool.query("UPDATE app_users SET employer_from = NULL, employer_informed_at = NULL, employer_requested_at = NULL, role = 'user'");
   [admin, person] = [await createAdmin(), await createUser()];
   await assign(person);
 });
@@ -369,6 +369,8 @@ describe("accounts", () => {
     const colleague = await createUser();
     await assign(colleague);
     const change = (action: string) => call(changeUser, admin, "POST", { userId: colleague.id, action, currentPassword: PASSWORD });
+    expect((await change("make_admin")).body.error).toContain("zweiten Faktor");
+    await pool.query("UPDATE app_users SET two_factor_enabled = true WHERE id = $1", [colleague.id]);
     expect((await change("make_admin")).status).toBe(200);
     expect((await events(person, "employer.admin_added"))[0]).toMatchObject({ actor_user_id: admin.id, details: { person: "Test Person" } });
     expect((await change("lock")).status).toBe(200);
@@ -400,8 +402,19 @@ describe("the mode", () => {
     delete process.env.SMTP_PASSWORD;
     expect((await change("employer", "ARBEITGEBER")).body.error).toContain("E-Mail-Versand");
     process.env.SMTP_PASSWORD = "geheim";
+    const unsecured = await createUser({ role: "admin" });
+    expect((await change("employer", "ARBEITGEBER")).body.error).toContain("zweiten Faktor");
+    await pool.query("UPDATE app_users SET two_factor_enabled = true WHERE id = $1", [unsecured.id]);
     expect((await change("employer", "arbeitgeber")).status).toBe(200);
     expect((await change("employer", "ARBEITGEBER")).status).toBe(409);
+  });
+
+  it("keeps administrators from turning off their second factor", async () => {
+    const disable = (user: TestUser) => authRequest("/two-factor/disable", { password: PASSWORD }, { cookie: user.cookie });
+    expect((await disable(admin)).status).toBe(403);
+    expect((await disable(person)).status).toBe(200);
+    await setMode("single");
+    expect((await disable(admin)).status).toBe(200);
   });
 
   it("closes the registration, whatever is stored", async () => {

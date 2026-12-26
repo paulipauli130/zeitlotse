@@ -30,6 +30,7 @@ export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültige Ber
     [value.id, userId, value.localDate, value.durationMinutes, value.creditMinutes, keepText ? current.description : value.description || null, keepText],
   );
   if (value.creditMinutes) await ensureWorkday(client, userId, value.localDate);
+  await removeEmptyWorkdays(client, userId, current.local_date, current.local_date);
   const { id, ...details } = value;
   const previous = { localDate: current.local_date, durationMinutes: current.duration_minutes, creditMinutes: current.credit_minutes };
   await audit(client, userId, { action: "standby.updated", entityType: "standby_day", entityId: id, details: { previous, ...details } });
