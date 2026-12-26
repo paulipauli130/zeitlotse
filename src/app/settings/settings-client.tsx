@@ -7,6 +7,7 @@ import { ThemeSettings } from "@/components/theme-settings";
 import { apiFetch, errorText } from "@/lib/api-client";
 import { DeleteAccountSection } from "./sections/delete-account-section";
 import { InfoSections } from "./sections/info-sections";
+import { InstallSection } from "./sections/install-section";
 import { LabourHintsSection } from "./sections/labour-hints-section";
 import { ProfileSection } from "./sections/profile-section";
 import { QuickStampSection } from "./sections/quick-stamp-section";
@@ -41,6 +42,7 @@ export function SettingsClient({ timezone }: { timezone: string }) {
       <ThemeSettings />
       {/* Sticky, because the forms are far below the top of this long page. */}
       {message && <p role="status" className="sticky top-2 z-10 mt-4 rounded-xl border border-[var(--line)] bg-slate-50 p-3 text-sm shadow-sm">{message}</p>}
+      <InstallSection {...props} />
       <TimeFormatSection {...props} />
       <ProfileSection {...props} profile={profile} />
       {profile && <ReportDetailsSection {...props} profile={profile} />}

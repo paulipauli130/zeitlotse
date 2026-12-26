@@ -291,6 +291,8 @@ Zeitlotse sendet HSTS nur für den eigenen Host. `includeSubDomains` und `preloa
 
 Die Anwendung besitzt bereits ein Web-App-Manifest und einen Service Worker. Die Installation als App auf iPhone, iPad oder Desktop ist erst sinnvoll, wenn Zeitlotse über eine erreichbare HTTPS-Adresse bereitgestellt wird.
 
+Am einfachsten geht es über **Einstellungen → Zeitlotse als App → Zum Startbildschirm hinzufügen**. Von Hand:
+
 - **iPhone/iPad:** Seite in Safari öffnen → Teilen → „Zum Home-Bildschirm“.
 - **Android/Chromium:** Browsermenü öffnen → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
 - **Desktop:** Installationssymbol in der Adressleiste oder Browsermenü verwenden, sofern der Browser es anbietet.

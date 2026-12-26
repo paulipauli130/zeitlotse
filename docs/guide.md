@@ -418,6 +418,10 @@ Die Offline-Funktion ist gezielt begrenzt:
 
 ### Als App installieren
 
+Unter **Einstellungen → Zeitlotse als App** tippst du auf **Zum Startbildschirm hinzufügen**. Auf Android sowie in Chrome und Edge am Computer öffnet sich der Installationsdialog des Browsers. Bietet der Browser keinen an, zum Beispiel auf dem iPhone, zeigt Zeitlotse dir die nötigen Schritte. In der installierten App ist der Abschnitt ausgeblendet. Voraussetzung ist eine HTTPS-Adresse.
+
+Von Hand geht es so:
+
 - **iPhone/iPad:** Zeitlotse in Safari über eine HTTPS-Adresse öffnen → Teilen → **Zum Home-Bildschirm**. **Abmelden** steht dort oben rechts. Zeigt eine ältere Installation noch ein falsches Symbol, entferne sie vom Home-Bildschirm und füge sie neu hinzu.
 - **Android:** Browsermenü öffnen → **App installieren** bzw. **Zum Startbildschirm hinzufügen**.
 - **Desktop:** Installationssymbol in der Adressleiste oder das Browsermenü verwenden, sofern der Browser die Installation anbietet.
