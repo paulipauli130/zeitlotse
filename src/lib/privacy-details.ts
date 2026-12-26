@@ -9,6 +9,7 @@ export const privacyFields = [
   { key: "legalBasis", label: "Rechtsgrundlage der Verarbeitung", required: true, max: 2000, lines: true, hint: "Zum Beispiel ein Verweis auf den passenden Teil von Art. 6 DSGVO" },
   { key: "retention", label: "Speicherdauer und Löschung", required: true, max: 2000, lines: true, hint: "Wie lange Daten und Backups aufbewahrt werden" },
   { key: "providers", label: "Eingesetzte Dienstleister", required: true, max: 2000, lines: true, hint: "Zum Beispiel Hosting und E-Mail-Versand, mit Land. Sonst „Keine“." },
+  { key: "recipients", label: "Interne Empfänger beim Arbeitgeber", max: 2000, lines: true, hint: "Nur im Arbeitgebermodus sichtbar. Zum Beispiel Personalabteilung und Lohnabrechnung" },
   { key: "security", label: "Zusätzliche Schutzmaßnahmen", max: 2000, lines: true, hint: "Zum Beispiel ein verschlüsselter Server-Datenträger. Nur eintragen, was wirklich eingerichtet ist." },
 ] as const satisfies ReadonlyArray<{ key: string; label: string; max: number; required?: boolean; lines?: boolean; hint?: string }>;
 

@@ -60,7 +60,7 @@ export const POST = writeRoute({ schema: createSchema, invalid: "Ungültige Abwe
   return { body: inserted, status: 201 };
 });
 
-export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültige Abwesenheit.", failed: "Abwesenheit konnte nicht geändert werden." }, async ({ client, userId, value }) => {
+export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültige Abwesenheit.", failed: "Abwesenheit konnte nicht geändert werden." }, async ({ client, userId, value, employer }) => {
   const absence = (await client.query("SELECT * FROM absences WHERE user_id = $1 AND id = $2 FOR UPDATE", [userId, value.id])).rows[0];
   if (!absence) throw new ApiError("Abwesenheit nicht gefunden.", 404);
   if (absence.status === "cancelled") return { body: absence };
@@ -83,9 +83,11 @@ export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültige Abw
     halfDay: value.halfDay ?? previous.halfDay,
   };
   await checkPeriod(client, userId, next, value.id);
+  // The employer is not shown a private text, so leaving the field empty does not mean deleting it.
+  const keepText = value.description === undefined || Boolean(employer && absence.description_private && !value.description);
   const updated = (await client.query(
-    "UPDATE absences SET absence_type = $3, starts_on = $4, ends_on = $5, partial_credit_minutes = $6, description = $7, half_day = $8 WHERE id = $1 AND user_id = $2 RETURNING *",
-    [value.id, userId, next.absenceType, next.startsOn, next.endsOn, next.partialCreditMinutes, value.description === undefined ? absence.description : value.description, next.halfDay],
+    "UPDATE absences SET absence_type = $3, starts_on = $4, ends_on = $5, partial_credit_minutes = $6, description = $7, half_day = $8, description_private = $9 WHERE id = $1 AND user_id = $2 RETURNING *",
+    [value.id, userId, next.absenceType, next.startsOn, next.endsOn, next.partialCreditMinutes, keepText ? absence.description : value.description, next.halfDay, keepText && absence.description_private],
   )).rows[0];
   await ensureWorkdays(client, userId, next);
   await removeEmptyWorkdays(client, userId, previous.startsOn, previous.endsOn);

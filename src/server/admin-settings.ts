@@ -1,7 +1,9 @@
 import type { Pool, PoolClient } from "pg";
+import type { OperationMode } from "@/domain/employer/access";
 import { pool } from "@/lib/db-pool";
 import type { TimeFormat } from "@/lib/format";
 import { emptyPrivacyDetails, type PrivacyDetails } from "@/lib/privacy-details";
+import { actAs, tellEmployees } from "@/server/employer";
 import { decryptSecret, encryptSecret } from "@/server/secrets";
 
 export type AdminSettings = {
@@ -15,6 +17,9 @@ export type AdminSettings = {
   betterAuthUrl: string;
   webauthnRpId: string;
   trustedOrigins: string;
+  /** Changed only through /api/v1/admin/mode. */
+  operationMode: OperationMode;
+  /** Always false in employer mode, whatever is stored. */
   allowRegistration: boolean;
   defaultTimezone: string;
   /** Values every new account starts with; empty means no default. */
@@ -38,6 +43,7 @@ const DEFAULTS: AdminSettings = {
   betterAuthUrl: process.env.BETTER_AUTH_URL || "http://localhost:3180",
   webauthnRpId: process.env.WEBAUTHN_RP_ID || "localhost",
   trustedOrigins: process.env.TRUSTED_ORIGINS || "",
+  operationMode: "single",
   allowRegistration: false,
   defaultTimezone: process.env.APP_TIMEZONE || "Europe/Berlin",
   defaultEmployer: "",
@@ -51,15 +57,17 @@ const DEFAULTS: AdminSettings = {
 export async function getAdminSettings(db: Pool | PoolClient = pool): Promise<AdminSettings> {
   const result = await db.query("SELECT key, value FROM app_settings");
   const values = new Map<string, string>(result.rows.map((row) => [row.key, row.value]));
+  const operationMode = values.get("operation_mode") === "employer" ? "employer" : "single";
   return {
     ...DEFAULTS,
+    operationMode,
     smtpHost: values.get("smtp_host") ?? DEFAULTS.smtpHost,
     smtpPort: Number(values.get("smtp_port") ?? DEFAULTS.smtpPort),
     smtpSecure: (values.get("smtp_secure") ?? String(DEFAULTS.smtpSecure)) === "true",
     smtpUser: values.get("smtp_user") ?? DEFAULTS.smtpUser,
     smtpPasswordConfigured: Boolean(values.get("smtp_password") || DEFAULTS.smtpPasswordConfigured),
     smtpFrom: values.get("smtp_from") ?? DEFAULTS.smtpFrom,
-    allowRegistration: (values.get("registration_enabled") ?? "false") === "true",
+    allowRegistration: operationMode === "single" && (values.get("registration_enabled") ?? "false") === "true",
     defaultTimezone: values.get("app_timezone") ?? DEFAULTS.defaultTimezone,
     defaultEmployer: values.get("default_employer") ?? DEFAULTS.defaultEmployer,
     defaultFederalState: values.get("default_federal_state") ?? DEFAULTS.defaultFederalState,
@@ -133,6 +141,11 @@ export async function saveAdminSettings(
         "INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, details) VALUES ($1, $1, 'admin_settings.updated', 'app_settings', $2::jsonb)",
         [updatedBy, JSON.stringify({ fields: changedFields })],
       );
+    }
+    // Whoever controls the mail server could intercept a password reset.
+    if (changedFields.some((field) => ["smtpHost", "smtpPort", "smtpSecure", "smtpUser", "smtpPassword"].includes(field))) {
+      await actAs(client, updatedBy);
+      await tellEmployees(client, "employer.mail_server_changed");
     }
     await client.query("COMMIT");
   } catch (error) {

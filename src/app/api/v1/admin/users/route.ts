@@ -3,6 +3,7 @@ import { accountCode } from "@/lib/account-code";
 import { pool } from "@/lib/auth";
 import { lockAdminChanges } from "@/server/admin";
 import { adminReadRoute, adminWriteRoute } from "@/server/admin-api";
+import { actAs, tellEmployees } from "@/server/employer";
 import { ApiError, audit, withTransaction } from "@/server/api";
 
 export const runtime = "nodejs";
@@ -31,10 +32,11 @@ export const POST = adminWriteRoute({ schema, invalid: "Ungültige Aktion.", fai
   if (userId === adminId) throw new ApiError("Dein eigenes Konto kannst du hier nicht ändern.");
   return withTransaction(async (client) => {
     await lockAdminChanges(client);
-    const rows = (await client.query("SELECT id, role, locked_at FROM app_users WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE", [[adminId, userId]])).rows;
+    const rows = (await client.query("SELECT id, name, role, locked_at, employer_from FROM app_users WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE", [[adminId, userId]])).rows;
     const admin = rows.find((row) => row.id === adminId);
     if (admin?.role !== "admin" || admin.locked_at) throw new ApiError("Admin-Berechtigung erforderlich.", 403);
-    if (!rows.some((row) => row.id === userId)) throw new ApiError("Konto nicht gefunden.", 404);
+    const target = rows.find((row) => row.id === userId);
+    if (!target) throw new ApiError("Konto nicht gefunden.", 404);
 
     if (action === "delete") await client.query("DELETE FROM app_users WHERE id = $1", [userId]);
     if (action === "lock") await client.query("UPDATE app_users SET locked_at = COALESCE(locked_at, now()), updated_at = now() WHERE id = $1", [userId]);
@@ -42,6 +44,11 @@ export const POST = adminWriteRoute({ schema, invalid: "Ungültige Aktion.", fai
     if (action === "make_admin" || action === "make_user") await client.query("UPDATE app_users SET role = $2, updated_at = now() WHERE id = $1", [userId, action === "make_admin" ? "admin" : "user"]);
     if (action === "lock" || action === "sign_out") await client.query('DELETE FROM "session" WHERE user_id = $1', [userId]);
     await audit(client, adminId, { action: "admin.user_" + action, entityType: "account", entityId: userId });
+    if (action === "delete") return { success: true };
+    await actAs(client, adminId);
+    // Assigned people see what happens to their account, and who may look into it.
+    if (target.employer_from) await audit(client, userId, { action: "account." + action, entityType: "account", entityId: userId });
+    if (action === "make_admin" || action === "make_user") await tellEmployees(client, action === "make_admin" ? "employer.admin_added" : "employer.admin_removed", target.employer_from ? { person: target.name } : {});
     return { success: true };
   });
 });

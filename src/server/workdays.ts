@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from "pg";
-import { ApiError } from "@/server/api";
+import { ApiError, audit } from "@/server/api";
 
 type Queryable = Pool | PoolClient;
 
@@ -182,13 +182,10 @@ export async function reopenWorkdays(client: PoolClient, userId: string, from: s
       "UPDATE workdays SET status = 'open', closed_at = NULL, actual_minutes = 0, balance_minutes = 0, updated_at = now() WHERE id = $1 AND user_id = $2",
       [day.id, userId],
     );
-    await client.query(
-      "INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, entity_id, reason, details) VALUES ($1, $1, 'workday.reopened', 'workday', $2, $3, $4::jsonb)",
-      [userId, day.id, reason, JSON.stringify({
-        localDate: day.local_date, targetMinutes: day.target_minutes, actualMinutes: day.actual_minutes, balanceMinutes: day.balance_minutes,
-        reversedMinutes: reversed.rows.reduce((sum, row) => sum - row.amount_minutes, 0),
-      })],
-    );
+    await audit(client, userId, { action: "workday.reopened", entityType: "workday", entityId: day.id, reason, details: {
+      localDate: day.local_date, targetMinutes: day.target_minutes, actualMinutes: day.actual_minutes, balanceMinutes: day.balance_minutes,
+      reversedMinutes: reversed.rows.reduce((sum, row) => sum - row.amount_minutes, 0),
+    } });
   }
   return days.rows.map((day) => day.local_date);
 }

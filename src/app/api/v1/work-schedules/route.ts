@@ -8,8 +8,8 @@ export const runtime = "nodejs";
 const updateSchema = fields.extend({ id: z.string().uuid() });
 const idSchema = z.object({ id: z.string().uuid() });
 
-export const GET = readRoute("Arbeitszeitmodelle konnten nicht geladen werden.", async ({ userId }) =>
-  (await pool.query("SELECT * FROM work_schedules WHERE user_id = $1 ORDER BY valid_from DESC", [userId])).rows);
+export const GET = readRoute("Arbeitszeitmodelle konnten nicht geladen werden.", async ({ userId, employer }) =>
+  (await pool.query("SELECT * FROM work_schedules WHERE user_id = $1 AND ($2::date IS NULL OR valid_until IS NULL OR valid_until > $2::date) ORDER BY valid_from DESC", [userId, employer?.from ?? null])).rows);
 
 export const POST = writeRoute({ schema: fields, invalid: "Ungültige Sollzeitangaben.", failed: "Arbeitszeitmodell konnte nicht gespeichert werden." }, async ({ client, userId, value }) => {
   return { body: await createSchedule(client, userId, value), status: 201 };

@@ -10,7 +10,7 @@ const exported: Record<string, string | null> = {
   school_days: "schoolDays", standby_days: "standbyDays", ledger_entries: "ledgerEntries", audit_events: "auditEvents", calendar_links: "calendarLinks",
   notification_settings: "notificationSettings", notification_outbox: "notifications", push_subscriptions: "pushDevices",
   vacation_entitlements: "vacationEntitlements", day_notes: "dayNotes", session: "sessions", passkey: "passkeys",
-  account: null, two_factor: null, api_idempotency: null,
+  account_invitations: null, account: null, two_factor: null, api_idempotency: null,
 };
 
 /** One row in every table; the mark tells the two accounts apart. */

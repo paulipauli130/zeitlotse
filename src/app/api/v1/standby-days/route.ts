@@ -13,8 +13,8 @@ const updateSchema = z.object({
   description: z.string().trim().max(200).nullable(),
 }).refine((value) => value.creditMinutes <= value.durationMinutes);
 
-export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültige Bereitschaft. Es können nicht mehr Stunden angerechnet werden, als sie dauert.", failed: "Bereitschaft konnte nicht geändert werden." }, async ({ client, userId, value }) => {
-  const current = (await client.query("SELECT local_date, credit_minutes FROM standby_days WHERE id = $1 AND user_id = $2 FOR UPDATE", [value.id, userId])).rows[0];
+export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültige Bereitschaft. Es können nicht mehr Stunden angerechnet werden, als sie dauert.", failed: "Bereitschaft konnte nicht geändert werden." }, async ({ client, userId, value, employer }) => {
+  const current = (await client.query("SELECT local_date, duration_minutes, credit_minutes, description, description_private FROM standby_days WHERE id = $1 AND user_id = $2 FOR UPDATE", [value.id, userId])).rows[0];
   if (!current) throw new ApiError("Bereitschaft nicht gefunden.", 404);
   if (value.localDate !== current.local_date || value.creditMinutes !== current.credit_minutes) {
     const message = "Der Tag ist bereits abgeschlossen. Lösche den Eintrag, um den Tag wieder zu öffnen.";
@@ -23,13 +23,16 @@ export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültige Ber
   }
   const taken = await client.query("SELECT 1 FROM standby_days WHERE user_id = $1 AND local_date = $2 AND id <> $3", [userId, value.localDate, value.id]);
   if (taken.rowCount) throw new ApiError("An diesem Tag ist bereits eine Bereitschaft eingetragen.");
+  // As with absences: an empty field must not delete a text the employer is not shown.
+  const keepText = Boolean(employer && current.description_private && !value.description);
   await client.query(
-    "UPDATE standby_days SET local_date = $3, duration_minutes = $4, credit_minutes = $5, description = $6, updated_at = now() WHERE id = $1 AND user_id = $2",
-    [value.id, userId, value.localDate, value.durationMinutes, value.creditMinutes, value.description || null],
+    "UPDATE standby_days SET local_date = $3, duration_minutes = $4, credit_minutes = $5, description = $6, description_private = $7, updated_at = now() WHERE id = $1 AND user_id = $2",
+    [value.id, userId, value.localDate, value.durationMinutes, value.creditMinutes, keepText ? current.description : value.description || null, keepText],
   );
   if (value.creditMinutes) await ensureWorkday(client, userId, value.localDate);
   const { id, ...details } = value;
-  await audit(client, userId, { action: "standby.updated", entityType: "standby_day", entityId: id, details });
+  const previous = { localDate: current.local_date, durationMinutes: current.duration_minutes, creditMinutes: current.credit_minutes };
+  await audit(client, userId, { action: "standby.updated", entityType: "standby_day", entityId: id, details: { previous, ...details } });
   return { body: { success: true } };
 });
 

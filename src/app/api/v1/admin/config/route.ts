@@ -54,6 +54,7 @@ export async function PATCH(request: Request) {
   if (confirmation === "invalid") return NextResponse.json({ error: "Das aktuelle Passwort ist falsch." }, { status: 403 });
 
   const current = await getAdminSettings();
+  if (value.allowRegistration && current.operationMode === "employer") return NextResponse.json({ error: "Im Arbeitgebermodus legen nur Administratoren Konten an. Die Registrierung bleibt geschlossen." }, { status: 409 });
   const changed = (Object.keys(value) as Array<keyof typeof value>).filter((key) => value[key] !== undefined && JSON.stringify(value[key]) !== JSON.stringify(current[key]));
   // The stored SMTP password must not be sent to a server chosen later without knowing it.
   const connectionChanged = changed.some((key) => ["smtpHost", "smtpPort", "smtpSecure", "smtpUser"].includes(key));

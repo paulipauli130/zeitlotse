@@ -3,7 +3,7 @@ import type { Day, Summary } from "@/app/reports/types";
 import { daysBetween } from "@/domain/time/calendar";
 import { pool } from "@/lib/auth";
 import { calendarDateSchema } from "@/lib/date-validation";
-import { ApiError } from "@/server/api";
+import { ApiError, type EmployerView } from "@/server/api";
 import { loadLabourHints } from "@/server/labour-hints";
 import { calculateDays } from "@/server/workdays";
 
@@ -16,8 +16,8 @@ export function parseReportRange(query: URLSearchParams): { from: string; to: st
   return range.data;
 }
 
-/** The figures of the report page; the PDF time sheet uses the same ones. */
-export async function loadSummary(userId: string, from: string, to: string): Promise<Summary> {
+/** The figures of the report page; the PDF time sheet uses the same ones. The employer gets no notes or hints, and only the balance since the assignment. */
+export async function loadSummary(userId: string, from: string, to: string, employer?: EmployerView): Promise<Summary> {
   const [figures, stored, account, notes, hints] = await Promise.all([
     calculateDays(pool, userId, from, to),
     pool.query(
@@ -30,12 +30,13 @@ export async function loadSummary(userId: string, from: string, to: string): Pro
       `SELECT (now() AT TIME ZONE u.timezone)::date AS today,
          LEAST((u.created_at AT TIME ZONE u.timezone)::date, (SELECT MIN(local_date) FROM workdays WHERE user_id = u.id AND status = 'closed'),
            (SELECT (MIN(starts_at) AT TIME ZONE u.timezone)::date FROM time_entries WHERE user_id = u.id)) AS first_day,
-         (SELECT COALESCE(SUM(amount_minutes), 0)::int FROM ledger_entries WHERE user_id = u.id) AS balance
+         (SELECT COALESCE(SUM(l.amount_minutes), 0)::int FROM ledger_entries l LEFT JOIN workdays w ON w.id = l.workday_id AND w.user_id = l.user_id
+           WHERE l.user_id = u.id AND ($2::date IS NULL OR COALESCE(w.local_date, (l.created_at AT TIME ZONE u.timezone)::date) >= $2::date)) AS balance
        FROM app_users u WHERE u.id = $1`,
-      [userId],
+      [userId, employer?.from ?? null],
     ),
-    pool.query("SELECT local_date, note FROM day_notes WHERE user_id = $1 AND local_date BETWEEN $2::date AND $3::date", [userId, from, to]),
-    loadLabourHints(userId, from, to),
+    employer ? { rows: [] } : pool.query("SELECT local_date, note FROM day_notes WHERE user_id = $1 AND local_date BETWEEN $2::date AND $3::date", [userId, from, to]),
+    employer ? [] : loadLabourHints(userId, from, to),
   ]);
   const { today, first_day: firstDay, balance } = account.rows[0];
   const noteOf = new Map(notes.rows.map((row) => [row.local_date as string, row.note as string]));

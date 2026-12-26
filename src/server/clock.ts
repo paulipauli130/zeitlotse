@@ -34,12 +34,13 @@ export async function applyClockAction(client: PoolClient, userId: string, actio
   const firstDate = openWork ? (await localDateSpan(client, userId, openWork.starts_at, openWork.starts_at)).from : localDate;
   await assertDaysOpen(client, userId, firstDate < localDate ? firstDate : localDate, localDate, "Der betroffene Arbeitstag ist bereits abgeschlossen. Die Buchung wurde nicht übernommen.");
 
+  // A time from the device is marked: updated_at then tells when it arrived.
   const start = async (type: "work" | "break", workdayId: string) => (await client.query(
-    "INSERT INTO time_entries (user_id, workday_id, entry_type, starts_at, source, idempotency_key) VALUES ($1, $2, $3, $4, 'web', $5) RETURNING id",
-    [userId, workdayId, type, at, idempotencyKey],
+    "INSERT INTO time_entries (user_id, workday_id, entry_type, starts_at, source, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+    [userId, workdayId, type, at, occurredAt ? "offline_sync" : "web", idempotencyKey],
   )).rows[0].id as string;
   const finish = async (entryId: string) => {
-    await client.query("UPDATE time_entries SET ends_at = $3, updated_at = now() WHERE id = $1 AND user_id = $2", [entryId, userId, at]);
+    await client.query("UPDATE time_entries SET ends_at = $3, source = CASE WHEN $4 THEN 'offline_sync' ELSE source END, updated_at = now() WHERE id = $1 AND user_id = $2", [entryId, userId, at, Boolean(occurredAt)]);
     return entryId;
   };
 

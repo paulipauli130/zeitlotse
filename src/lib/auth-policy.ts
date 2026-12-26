@@ -2,6 +2,7 @@ import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { pool } from "@/lib/db-pool";
 import { AttemptLimiter } from "@/server/attempt-limiter";
+import { isManaged } from "@/server/employer";
 import { hasRecentConfirmation } from "@/server/confirmation";
 
 const FIFTEEN_MINUTES = 15 * 60_000;
@@ -47,6 +48,13 @@ export function authPolicy() {
             if (name !== undefined && (typeof name !== "string" || name.trim().length < 2 || name.length > 100 || /\p{C}/u.test(name))) throw new APIError("BAD_REQUEST", { message: "Der Name muss 2 bis 100 Zeichen lang sein und darf keine Steuerzeichen enthalten." });
             if (typeof email === "string" && email.length > 255) throw new APIError("BAD_REQUEST", { message: "Die E-Mail-Adresse ist zu lang." });
             if (typeof image === "string" && image.length > 0) throw new APIError("BAD_REQUEST", { message: "Profilbilder werden nicht unterstützt." });
+          }),
+        },
+        {
+          matcher: (ctx) => ctx.path === "/update-user",
+          handler: createAuthMiddleware(async (ctx) => {
+            const session = await getSessionFromCtx(ctx);
+            if (session && await isManaged(session.user.id)) throw new APIError("FORBIDDEN", { message: "Dein Arbeitgeber verwaltet deinen Namen. Änderungen nimmt er vor." });
           }),
         },
         {

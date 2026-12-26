@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { CamelCasePlugin, Kysely, PostgresDialect } from "kysely";
 import { pool } from "@/lib/db-pool";
 import { applyAccountDefaults } from "@/server/account-defaults";
-import { getRuntimeSmtpConfig } from "@/server/admin-settings";
+import { getAdminSettings, getRuntimeSmtpConfig } from "@/server/admin-settings";
 import { renderMail } from "@/lib/mail-layout";
 import { sendMail } from "@/server/mail";
 import { authPolicy } from "@/lib/auth-policy";
@@ -68,6 +68,8 @@ export const auth = betterAuth({
     minPasswordLength: 12,
     maxPasswordLength: 128,
     password: { hash: hashPassword, verify: verifyPassword },
+    // Shown to employees at the next sign-in: someone else could have intercepted the mail.
+    onPasswordReset: async ({ user }) => { await pool.query("UPDATE app_users SET password_reset_at = now() WHERE id = $1 AND employer_from IS NOT NULL", [user.id]); },
     sendResetPassword: async ({ user, url }) => {
       await sendMail(user.email, renderMail({
         subject: "Passwort zurücksetzen", title: "Passwort zurücksetzen",
@@ -139,8 +141,8 @@ export const auth = betterAuth({
       if (!result.rows[0]?.initialized) {
         throw new APIError("FORBIDDEN", { message: "Das erste Administratorkonto muss über die geschützte Ersteinrichtung angelegt werden." });
       }
-      const settings = await pool.query("SELECT value FROM app_settings WHERE key = 'registration_enabled'");
-      if (settings.rows[0]?.value !== "true") {
+      // Closed in employer mode regardless of the stored value.
+      if (!(await getAdminSettings()).allowRegistration) {
         throw new APIError("FORBIDDEN", { message: "Die Registrierung ist durch den Administrator deaktiviert." });
       }
     }),

@@ -20,15 +20,17 @@ const idSchema = z.object({ id: z.string().uuid() });
 const DAY_CLOSED = "Abgeschlossene Tage können nicht nachträglich verändert werden. Nutze dafür eine Gleitzeitkorrektur.";
 const isFullMinute = (date: Date) => date.getTime() % 60_000 === 0;
 
-export const GET = readRoute("Zeitbuchungen konnten nicht geladen werden.", async ({ userId, query }) => {
+export const GET = readRoute("Zeitbuchungen konnten nicht geladen werden.", async ({ userId, query, employer }) => {
   const { from, to } = parseDateFilter(query);
   return (await pool.query(
-    `SELECT e.* FROM time_entries e JOIN app_users u ON u.id = e.user_id
+    `SELECT e.*, (SELECT a.details->>'actorName' FROM audit_events a WHERE a.user_id = $1 AND a.entity_id = e.id AND a.action = 'time_entry.manual_created' AND a.actor_user_id IS DISTINCT FROM a.user_id LIMIT 1) AS entered_by
+     FROM time_entries e JOIN app_users u ON u.id = e.user_id
      WHERE e.user_id = $1
        AND ($2::date IS NULL OR COALESCE(e.ends_at, now()) > $2::date::timestamp AT TIME ZONE u.timezone)
        AND ($3::date IS NULL OR e.starts_at < ($3::date + 1)::timestamp AT TIME ZONE u.timezone)
+       AND ($5::date IS NULL OR e.starts_at >= $5::date::timestamp AT TIME ZONE u.timezone)
      ORDER BY e.starts_at DESC LIMIT $4`,
-    [userId, from, to, from ? 2000 : 100],
+    [userId, from, to, from ? 2000 : 100, employer?.from ?? null],
   )).rows;
 });
 

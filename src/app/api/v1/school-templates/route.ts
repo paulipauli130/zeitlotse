@@ -8,8 +8,8 @@ export const runtime = "nodejs";
 const updateSchema = fields.extend({ id: z.string().uuid() });
 const idSchema = z.object({ id: z.string().uuid() });
 
-export const GET = readRoute("Vorlagen konnten nicht geladen werden.", async ({ userId }) =>
-  (await pool.query("SELECT * FROM school_day_templates WHERE user_id = $1 ORDER BY weekday, valid_from DESC", [userId])).rows);
+export const GET = readRoute("Vorlagen konnten nicht geladen werden.", async ({ userId, employer }) =>
+  (await pool.query("SELECT * FROM school_day_templates WHERE user_id = $1 AND ($2::date IS NULL OR valid_until IS NULL OR valid_until > $2::date) ORDER BY weekday, valid_from DESC", [userId, employer?.from ?? null])).rows);
 
 export const POST = writeRoute({ schema: fields, invalid: "Ungültige Vorlage.", failed: "Vorlage konnte nicht gespeichert werden." }, async ({ client, userId, value }) => {
   return { body: await createTemplate(client, userId, value), status: 201 };

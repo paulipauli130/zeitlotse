@@ -22,8 +22,8 @@ async function removeDayFromAbsences(client: PoolClient, userId: string, localDa
     if (before && after) {
       await client.query("UPDATE absences SET ends_on = $3 WHERE id = $1 AND user_id = $2", [absence.id, userId, addDays(localDate, -1)]);
       await client.query(
-        "INSERT INTO absences (user_id, absence_type, starts_on, ends_on, description, status, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        [userId, absence.absence_type, addDays(localDate, 1), absence.ends_on, absence.description, absence.status, randomUUID()],
+        "INSERT INTO absences (user_id, absence_type, starts_on, ends_on, description, status, idempotency_key, description_private) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        [userId, absence.absence_type, addDays(localDate, 1), absence.ends_on, absence.description, absence.status, randomUUID(), absence.description_private],
       );
     } else if (before) {
       await client.query("UPDATE absences SET ends_on = $3 WHERE id = $1 AND user_id = $2", [absence.id, userId, addDays(localDate, -1)]);
@@ -37,7 +37,7 @@ async function removeDayFromAbsences(client: PoolClient, userId: string, localDa
 }
 
 /** Removes everything recorded for one day. Booked amounts stay in the journal and are reversed. */
-export const DELETE = writeRoute({ schema, invalid: "Ungültiges Datum.", failed: "Arbeitstag konnte nicht gelöscht werden." }, async ({ client, userId, value: { localDate } }) => {
+export const DELETE = writeRoute({ schema, invalid: "Ungültiges Datum.", failed: "Arbeitstag konnte nicht gelöscht werden." }, async ({ client, userId, value: { localDate }, employer }) => {
   const day = (await client.query("SELECT id FROM workdays WHERE user_id = $1 AND local_date = $2 FOR UPDATE", [userId, localDate])).rows[0];
   if (!day) throw new ApiError("Für diesen Tag existiert kein Arbeitstag.", 404);
   const reopened = await reopenWorkdays(client, userId, localDate, localDate, "Arbeitstag gelöscht");
@@ -46,7 +46,8 @@ export const DELETE = writeRoute({ schema, invalid: "Ungültiges Datum.", failed
   const absences = await removeDayFromAbsences(client, userId, localDate);
   const schoolDays = (await client.query("DELETE FROM school_days WHERE user_id = $1 AND local_date = $2 RETURNING id, status, credit_minutes", [userId, localDate])).rows;
   const standby = (await client.query("DELETE FROM standby_days WHERE user_id = $1 AND local_date = $2 RETURNING id, duration_minutes, credit_minutes", [userId, localDate])).rows;
-  await client.query("DELETE FROM day_notes WHERE user_id = $1 AND local_date = $2", [userId, localDate]);
+  // The employer does not see private notes, so it must not remove them unnoticed.
+  if (!employer) await client.query("DELETE FROM day_notes WHERE user_id = $1 AND local_date = $2", [userId, localDate]);
   // A day with journal entries has to stay because the journal refers to it.
   await client.query("DELETE FROM workdays w WHERE w.id = $1 AND w.user_id = $2 AND NOT EXISTS (SELECT 1 FROM ledger_entries l WHERE l.user_id = w.user_id AND l.workday_id = w.id)", [day.id, userId]);
   await audit(client, userId, {

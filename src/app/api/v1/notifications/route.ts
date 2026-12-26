@@ -32,7 +32,7 @@ export const GET = readRoute("Benachrichtigungen konnten nicht geladen werden.",
   pushEndpoints: await listPushEndpoints(userId),
 }));
 
-export const PATCH = writeRoute({ schema, invalid: "Bitte prüfe die Grenzwerte.", failed: "Benachrichtigungen konnten nicht gespeichert werden." }, async ({ client, userId, value }) => {
+export const PATCH = writeRoute({ employees: true, schema, invalid: "Bitte prüfe die Grenzwerte.", failed: "Benachrichtigungen konnten nicht gespeichert werden." }, async ({ client, userId, value }) => {
   await saveNotificationSettings(client, userId, value);
   await audit(client, userId, { action: "notifications.updated", entityType: "notification_settings", details: value });
   return { body: { success: true, settings: value } };

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import type { PoolClient } from "pg";
 import type { z } from "zod";
 import { auth, pool } from "@/lib/auth";
+import { isManaged } from "@/server/employer";
 import { recordServerDiagnostic } from "@/server/diagnostics";
 import { readJson } from "@/server/request-body";
 import { isTrustedRequestOrigin } from "@/server/security";
@@ -71,8 +72,16 @@ export async function takeTurn<T>(userId: string, work: () => Promise<T>): Promi
   }
 }
 
-type WriteOptions<S> = { schema: S; invalid: string; failed: string; maxBytes?: number };
+type WriteOptions<S> = {
+  schema: S; invalid: string; failed: string; maxBytes?: number;
+  /** Released for employees in employer mode, for all values or some. Without it they are refused. */
+  employees?: true | ((value: unknown) => boolean);
+};
+/** Set when an administrator works in an assigned account; nothing before this day may be shown or changed. */
+export type EmployerView = { from: string };
 type WriteResult = { body: unknown; status?: number };
+
+const managedAccount = () => NextResponse.json({ error: "Dein Arbeitgeber verwaltet deine Arbeitszeiten. Änderungen nimmt er vor." }, { status: 403, headers: NO_STORE });
 
 /** Origin, session and validation. For work that must not hold a transaction, e.g. calls to other servers. */
 export function postRoute<S extends z.ZodType>(options: WriteOptions<S>, handler: (context: { userId: string; sessionId: string; value: z.infer<S> }) => Promise<WriteResult>) {
@@ -80,9 +89,12 @@ export function postRoute<S extends z.ZodType>(options: WriteOptions<S>, handler
     if (!isTrustedRequestOrigin(request)) return NextResponse.json({ error: "Ungültiger Request-Ursprung." }, { status: 403 });
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+    const userId = session.user.id;
+    // A route nobody released is refused before it looks at the request.
+    if (!options.employees && await isManaged(userId)) return managedAccount();
     const parsed = options.schema.safeParse(await readJson(request, options.maxBytes));
     if (!parsed.success) return NextResponse.json({ error: options.invalid, details: parsed.error.issues.map(({ path, message }) => ({ path, message })) }, { status: 400 });
-    const userId = session.user.id;
+    if (typeof options.employees === "function" && !options.employees(parsed.data) && await isManaged(userId)) return managedAccount();
     try {
       const { body, status } = await takeTurn(userId, () => handler({ userId, sessionId: session.session.id, value: parsed.data }));
       return NextResponse.json(body, { status: status ?? 200, headers: NO_STORE });
@@ -93,14 +105,19 @@ export function postRoute<S extends z.ZodType>(options: WriteOptions<S>, handler
   };
 }
 
+type WriteHandler<V> = (context: { client: PoolClient; userId: string; value: V; employer?: EmployerView }) => Promise<WriteResult>;
+type ReadHandler = (context: { userId: string; query: URLSearchParams; employer?: EmployerView }) => Promise<unknown>;
+
 /** Origin, session, validation, then the handler inside a transaction. */
-export function writeRoute<S extends z.ZodType>(options: WriteOptions<S>, handler: (context: { client: PoolClient; userId: string; value: z.infer<S> }) => Promise<WriteResult>) {
-  return postRoute(options, ({ userId, value }) => withUserTransaction(userId, (client) => handler({ client, userId, value })));
+export function writeRoute<S extends z.ZodType>(options: WriteOptions<S>, handler: WriteHandler<z.infer<S>>) {
+  const route = postRoute(options, ({ userId, value }) => withUserTransaction(userId, (client) => handler({ client, userId, value })));
+  // employerWriteRoute runs the same handler for an assigned account.
+  return Object.assign(route, { options: options as WriteOptions<z.ZodType>, handler: handler as WriteHandler<unknown> });
 }
 
 /** Session check and error handling for reads. Anything but a Response is sent as JSON. Results are always limited to the returned user id. */
-export function readRoute(failed: string, handler: (context: { userId: string; query: URLSearchParams }) => Promise<unknown>) {
-  return async (request: Request): Promise<Response> => {
+export function readRoute(failed: string, handler: ReadHandler) {
+  const route = async (request: Request): Promise<Response> => {
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session) return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
     try {
@@ -112,6 +129,7 @@ export function readRoute(failed: string, handler: (context: { userId: string; q
       return serverError(session.user.id, request, error, failed);
     }
   };
+  return Object.assign(route, { failed, handler });
 }
 
 type AuditEvent = { action: string; entityType: string; entityId?: string | null; reason?: string; details?: Record<string, unknown> };
@@ -119,7 +137,9 @@ type AuditEvent = { action: string; entityType: string; entityId?: string | null
 /** Writes the audit entry in the same transaction as the change itself. */
 export async function audit(client: PoolClient, userId: string, event: AuditEvent) {
   await client.query(
-    "INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, entity_id, reason, details) VALUES ($1, $1, $2, $3, $4, $5, $6::jsonb)",
+    `INSERT INTO audit_events (user_id, actor_user_id, action, entity_type, entity_id, reason, details)
+     VALUES ($1, COALESCE(NULLIF(current_setting('zeitlotse.actor', true), '')::uuid, $1), $2, $3, $4, COALESCE(NULLIF(current_setting('zeitlotse.reason', true), ''), $5),
+       $6::jsonb || jsonb_strip_nulls(jsonb_build_object('actorName', NULLIF(current_setting('zeitlotse.actor_name', true), ''))))`,
     [userId, event.action, event.entityType, event.entityId ?? null, event.reason ?? null, JSON.stringify(event.details ?? {})],
   );
 }

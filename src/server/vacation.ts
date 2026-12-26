@@ -6,11 +6,11 @@ import { calculateDays } from "@/server/workdays";
 
 export type VacationAccount = { year: number; days: number; carried: number; automatic: boolean; taken: number; planned: number; remaining: number };
 
-/** Entitlement and use of one year; null while no entitlement is known. */
-export async function loadVacation(db: Pool | PoolClient, userId: string, year: number): Promise<VacationAccount | null> {
-  const entitlements = (await db.query(`SELECT year, days::float8 AS days, carried_days::float8 AS "carriedDays" FROM vacation_entitlements WHERE user_id = $1 AND year <= $2`, [userId, year])).rows as Entitlement[];
+/** Entitlement and use of one year; null while no entitlement is known. With `since`, nothing before that day counts or shows. */
+export async function loadVacation(db: Pool | PoolClient, userId: string, year: number, since = "2000-01-01"): Promise<VacationAccount | null> {
+  const entitlements = (await db.query(`SELECT year, days::float8 AS days, carried_days::float8 AS "carriedDays" FROM vacation_entitlements WHERE user_id = $1 AND year BETWEEN $3 AND $2`, [userId, year, Number(since.slice(0, 4))])).rows as Entitlement[];
   if (!entitlements.length) return null;
-  const from = Math.min(...entitlements.map((entry) => entry.year)) + "-01-01";
+  const from = [Math.min(...entitlements.map((entry) => entry.year)) + "-01-01", since].sort()[1];
   const to = year + "-12-31";
   const absences = (await db.query(
     `SELECT GREATEST(starts_on, $2::date) AS from_date, LEAST(ends_on, $3::date) AS to_date, half_day FROM absences

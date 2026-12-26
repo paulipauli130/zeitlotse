@@ -1,6 +1,7 @@
 import type { TimeFormat } from "@/lib/format";
 import type { EntryKind } from "@/domain/calendar/entries";
 import { pool } from "@/lib/auth";
+import type { EmployerView } from "@/server/api";
 
 export type Person = { name: string; employer: string | null; personnelNumber: string | null; timeCardNumber: string | null; timezone: string; timeFormat: TimeFormat };
 export type DayDetail = {
@@ -22,8 +23,8 @@ export async function loadPerson(userId: string): Promise<Person> {
   )).rows[0];
 }
 
-/** Clock times, breaks and the reason for absence of each day, for the printed time sheet. */
-export async function loadDayDetails(userId: string, from: string, to: string): Promise<Map<string, DayDetail>> {
+/** Clock times, breaks and the reason for absence of each day, for the printed time sheet. The employer gets no private texts. */
+export async function loadDayDetails(userId: string, from: string, to: string, employer?: EmployerView): Promise<Map<string, DayDetail>> {
   const result = await pool.query(
     `WITH days AS (
        SELECT d::date AS local_date, u.timezone,
@@ -35,7 +36,7 @@ export async function loadDayDetails(userId: string, from: string, to: string): 
        WHERE u.id = $1
      )
      SELECT day.local_date, work.intervals, COALESCE(breaks.minutes, 0)::int AS break_minutes,
-       CASE WHEN school.id IS NOT NULL THEN 'school' ELSE absence.absence_type END AS kind, absence.description, COALESCE(absence.half_day, false) AS half_day, note.note, COALESCE(standby.duration_minutes, 0) AS standby_minutes
+       CASE WHEN school.id IS NOT NULL THEN 'school' ELSE absence.absence_type END AS kind, CASE WHEN $4 AND absence.description_private THEN NULL ELSE absence.description END AS description, COALESCE(absence.half_day, false) AS half_day, CASE WHEN $4 THEN NULL ELSE note.note END AS note, COALESCE(standby.duration_minutes, 0) AS standby_minutes
      FROM days day
      LEFT JOIN LATERAL (
        SELECT json_agg(json_build_array(
@@ -55,13 +56,13 @@ export async function loadDayDetails(userId: string, from: string, to: string): 
      ) breaks ON true
      LEFT JOIN school_days school ON school.user_id = $1 AND school.local_date = day.local_date AND school.status <> 'cancelled'
      LEFT JOIN LATERAL (
-       SELECT absence_type, description, half_day FROM absences
+       SELECT absence_type, description, description_private, half_day FROM absences
        WHERE user_id = $1 AND status = 'confirmed' AND starts_on <= day.local_date AND ends_on >= day.local_date
        ORDER BY created_at LIMIT 1
      ) absence ON true
      LEFT JOIN standby_days standby ON standby.user_id = $1 AND standby.local_date = day.local_date
      LEFT JOIN day_notes note ON note.user_id = $1 AND note.local_date = day.local_date`,
-    [userId, from, to],
+    [userId, from, to, Boolean(employer)],
   );
   return new Map(result.rows.map((row) => [row.local_date as string, {
     intervals: row.intervals ?? [], breakMinutes: row.break_minutes, kind: row.kind, description: row.description, halfDay: row.half_day, note: row.note, standbyMinutes: row.standby_minutes,

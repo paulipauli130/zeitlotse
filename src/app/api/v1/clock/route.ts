@@ -14,7 +14,7 @@ const schema = z.object({
 
 export const GET = readRoute("Stempelstatus konnte nicht geladen werden.", ({ userId }) => getClockSnapshot(userId));
 
-export const POST = writeRoute({ schema, invalid: "Ungültige Eingabe.", failed: "Buchung konnte aufgrund eines Serverfehlers nicht verarbeitet werden." },
+export const POST = writeRoute({ employees: true, schema, invalid: "Ungültige Eingabe.", failed: "Buchung konnte aufgrund eines Serverfehlers nicht verarbeitet werden." },
   async ({ client, userId, value }) => {
     // 403 keeps a waiting booking in its queue until its own account is signed in again.
     if (value.accountId && value.accountId !== userId) throw new ApiError("In diesem Browser ist inzwischen ein anderes Konto angemeldet. Es wurde nichts gebucht.", 403);
