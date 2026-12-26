@@ -58,7 +58,9 @@ describe("calendar", () => {
     await add("flex_day", day(-1));
     expect((await call(close, user, "POST", { localDate: day(-2) })).body.balanceMinutes).toBe(0);
     expect((await call(close, user, "POST", { localDate: day(-1) })).body.balanceMinutes).toBe(-480);
-    const partial = await call(absences.POST, user, "POST", { absenceType: "flex_day", startsOn: day(1), endsOn: day(1), partialCreditMinutes: 60, idempotencyKey: randomUUID() });
+    await add("flex_day", day(1));
+    const { id } = (await list(day(1), day(1))).entries[0];
+    const partial = await call(absences.PATCH, user, "PATCH", { id, partialCreditMinutes: 60 });
     expect(partial.status).toBe(400);
   });
 
@@ -76,7 +78,9 @@ describe("calendar", () => {
     expect((await list(day(-3), day(-3))).days[0].targetMinutes).toBe(480);
     const report = (await call(summary.GET, user, "GET", undefined, `?from=${day(-3)}&to=${day(-3)}`)).body;
     expect(report.days[0]).toMatchObject({ targetMinutes: 0, scheduledMinutes: 480 });
-    const partial = await call(absences.POST, user, "POST", { absenceType: "leave_unpaid", startsOn: day(1), endsOn: day(1), partialCreditMinutes: 60, idempotencyKey: randomUUID() });
+    await add("leave_unpaid", day(1));
+    const { id } = (await list(day(1), day(1))).entries[0];
+    const partial = await call(absences.PATCH, user, "PATCH", { id, partialCreditMinutes: 60 });
     expect(partial.status).toBe(400);
   });
 

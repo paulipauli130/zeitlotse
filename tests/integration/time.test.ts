@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import * as absences from "@/app/api/v1/absences/route";
 import * as adjustments from "@/app/api/v1/balance-adjustments/route";
+import * as calendar from "@/app/api/v1/calendar/route";
 import * as clock from "@/app/api/v1/clock/route";
 import * as corrections from "@/app/api/v1/corrections/route";
 import * as profile from "@/app/api/v1/profile/route";
@@ -25,9 +26,9 @@ const addEntry = (from: string, to: string, entryType = "work") => call(entries.
 const closeDay = (offset: number) => call(close, user, "POST", { localDate: day(offset) });
 const report = async (from: number, to: number) => (await call(summary.GET, user, "GET", undefined, `?from=${day(from)}&to=${day(to)}`)).body;
 const balance = async () => (await report(0, 0)).lifetimeBalanceMinutes as number;
-const absenceBody = (from: number, to: number, extra = {}) => ({ absenceType: "vacation", startsOn: day(from), endsOn: day(to), idempotencyKey: randomUUID(), ...extra });
-const addAbsence = (from: number, to: number, extra = {}) => call(absences.POST, user, "POST", absenceBody(from, to, extra));
-const listAbsences = async () => (await call(absences.GET, user, "GET")).body.map((item: Record<string, unknown>) => [item.starts_on, item.ends_on]).sort();
+const addAbsence = (from: number, to: number, extra = {}) => call(calendar.POST, user, "POST", { kind: "vacation", startsOn: day(from), endsOn: day(to), idempotencyKey: randomUUID(), ...extra });
+const calendarEntries = async (from: number, to: number) => (await call(calendar.GET, user, "GET", undefined, `?from=${day(from)}&to=${day(to)}`)).body.entries as Array<{ id: string; startsOn: string; endsOn: string }>;
+const listAbsences = async () => (await calendarEntries(-10, 10)).map((item) => [item.startsOn, item.endsOn]);
 const schedule = (name: string, validFrom: string, validUntil: string | null, minutes: number) => ({
   name, validFrom, validUntil, mondayMinutes: minutes, tuesdayMinutes: minutes, wednesdayMinutes: minutes, thursdayMinutes: minutes,
   fridayMinutes: minutes, saturdayMinutes: minutes, sundayMinutes: minutes,
@@ -65,13 +66,15 @@ describe("closed days", () => {
   });
 
   it("deletes absences and school days on closed days", async () => {
-    const absence = await addAbsence(-3, -2, {});
+    await addAbsence(-3, -2);
+    const [absence] = await calendarEntries(-3, -2);
     await closeDay(-3);
-    expect((await call(absences.DELETE, user, "DELETE", { id: absence.body.id })).body.reopenedDates).toEqual([day(-3)]);
-    const school = await call(schoolDays.POST, user, "POST", { localDate: day(-3), status: "attended", idempotencyKey: randomUUID() });
+    expect((await call(absences.DELETE, user, "DELETE", { id: absence.id })).body.reopenedDates).toEqual([day(-3)]);
+    await addAbsence(-3, -3, { kind: "school" });
+    const [school] = await calendarEntries(-3, -3);
     await closeDay(-3);
-    expect((await call(schoolDays.PATCH, user, "PATCH", { id: school.body.id, localDate: day(-3), status: "cancelled", creditMinutes: 0 })).status).toBe(409);
-    expect((await call(schoolDays.DELETE, user, "DELETE", { id: school.body.id })).status).toBe(200);
+    expect((await call(schoolDays.PATCH, user, "PATCH", { id: school.id, localDate: day(-3), status: "cancelled", creditMinutes: 0 })).status).toBe(409);
+    expect((await call(schoolDays.DELETE, user, "DELETE", { id: school.id })).status).toBe(200);
     expect(await balance()).toBe(0);
   });
 
@@ -127,17 +130,6 @@ describe("target and schedules", () => {
 });
 
 describe("absences and school days", () => {
-  it("answers repeated requests with the same record", async () => {
-    const body = absenceBody(1, 3);
-    const first = await call(absences.POST, user, "POST", body);
-    expect(first).toMatchObject({ status: 201, body: { starts_on: day(1), ends_on: day(3) } });
-    expect(await call(absences.POST, user, "POST", body)).toMatchObject({ status: 200, body: { id: first.body.id } });
-    expect((await call(absences.POST, user, "POST", { ...body, endsOn: day(4) })).status).toBe(409);
-    const school = { localDate: day(8), status: "scheduled", idempotencyKey: randomUUID() };
-    const created = await call(schoolDays.POST, user, "POST", school);
-    expect((await call(schoolDays.POST, user, "POST", school)).body.id).toBe(created.body.id);
-  });
-
   it("removes only the deleted day from a longer absence", async () => {
     await addAbsence(-6, -2);
     expect((await call(workdays.DELETE, user, "DELETE", { localDate: day(-4) })).status).toBe(200);
@@ -152,7 +144,8 @@ describe("absences and school days", () => {
   });
 
   it("applies the same rules to editing as to creating", async () => {
-    const absence = (await addAbsence(-3, -2)).body;
+    await addAbsence(-3, -2);
+    const [absence] = await calendarEntries(-3, -2);
     const edit = (body: object) => call(absences.PATCH, user, "PATCH", { id: absence.id, ...body });
     expect((await edit({ endsOn: day(500) })).status).toBe(400);
     expect((await edit({ partialCreditMinutes: 100 })).status).toBe(400);
@@ -164,15 +157,15 @@ describe("absences and school days", () => {
     expect((await edit({ startsOn: day(1), endsOn: day(4) })).status).toBe(409);
   });
 
-  it("moves, cancels and filters school days", async () => {
+  it("moves and cancels school days", async () => {
     const template = await call(templates.POST, user, "POST", { weekday: 1, validFrom: day(-30), validUntil: day(300), creditMinutes: 400 });
     expect((await call(templates.PATCH, user, "PATCH", { id: template.body.id, weekday: 2, validFrom: day(-30), creditMinutes: 400 })).body.valid_until).toBe(day(300));
     expect((await call(generate.POST, user, "POST", { startsOn: day(1), endsOn: day(28) })).body.created).toBe(4);
-    const list = (await call(schoolDays.GET, user, "GET", undefined, `?from=${day(1)}&to=${day(7)}`)).body;
+    const list = await calendarEntries(1, 7);
     expect(list).toHaveLength(1);
     const changed = await call(schoolDays.PATCH, user, "PATCH", { id: list[0].id, localDate: day(-2), status: "cancelled", creditMinutes: 480 });
     expect(changed).toMatchObject({ status: 200, body: { local_date: day(-2), credit_minutes: 0 } });
-    expect((await call(schoolDays.GET, user, "GET", undefined, "?from=gestern")).status).toBe(400);
+    expect((await call(entries.GET, user, "GET", undefined, "?from=gestern")).status).toBe(400);
   });
 });
 

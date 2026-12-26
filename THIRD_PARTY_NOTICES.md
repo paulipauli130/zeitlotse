@@ -3743,14 +3743,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~
 
-## postgres 3.4.11
-
-Lizenz: Unlicense
-
-~~~text
-Das Paket enthält keinen eigenen Lizenztext.
-~~~
-
 ## proxy-agent-negotiate 1.1.0
 
 Lizenz: MIT

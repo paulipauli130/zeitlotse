@@ -44,7 +44,7 @@ export async function loadHolidays(value: HolidayRequest): Promise<HolidayReques
   catch { throw new ApiError("Die Feiertagsdaten konnten gerade nicht vom Feiertagsdienst geladen werden. Es wurden keine Einträge angelegt.", 502); }
 }
 
-/** As the person's own import, but never before the day of the assignment. */
+/** Also used for the own account. For the employer never before the day of the assignment. */
 export const enterHolidays = writeRoute({ schema: holidayFields, invalid: "Ungültiges Bundesland oder Zieljahr.", failed: "Feiertage konnten nicht gespeichert werden. Es wurden keine Änderungen übernommen." }, async ({ client, userId, value, employer }) => {
   const { federalState, year, holidays } = value as Awaited<ReturnType<typeof loadHolidays>>;
   const visible = holidays.filter((holiday) => holiday.date >= (employer?.from ?? ""));

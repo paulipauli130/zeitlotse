@@ -1,10 +1,9 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { pool } from "@/lib/auth";
 import { absenceKinds, type AbsenceKind } from "@/domain/calendar/entries";
 import { addDays, daysBetween } from "@/domain/time/calendar";
 import { calendarDateSchema } from "@/lib/date-validation";
-import { ApiError, audit, readRoute, writeRoute } from "@/server/api";
+import { ApiError, audit, writeRoute } from "@/server/api";
 import { assertDaysOpen, assertNoDayConflict, calculateDays, ensureWorkday, removeEmptyWorkdays, reopenWorkdays } from "@/server/workdays";
 
 export const runtime = "nodejs";
@@ -13,15 +12,13 @@ const absenceType = z.enum(absenceKinds);
 const partialCreditMinutes = z.number().int().min(0).max(1440).nullable().optional();
 const description = z.string().trim().max(200).nullable().optional();
 const halfDay = z.boolean().optional();
-const createSchema = z.object({ absenceType, startsOn: calendarDateSchema, endsOn: calendarDateSchema, partialCreditMinutes, halfDay, description, idempotencyKey: z.string().uuid() });
 // Only an id cancels the absence; any further field edits it.
 const updateSchema = z.object({ id: z.string().uuid(), absenceType: absenceType.optional(), startsOn: calendarDateSchema.optional(), endsOn: calendarDateSchema.optional(), partialCreditMinutes, halfDay, description });
 const idSchema = z.object({ id: z.string().uuid() });
 
 type Period = { absenceType: AbsenceKind; startsOn: string; endsOn: string; partialCreditMinutes: number | null; halfDay: boolean };
 
-/** The rules are the same for creating and editing. */
-async function checkPeriod(client: PoolClient, userId: string, period: Period, absenceId?: string) {
+async function checkPeriod(client: PoolClient, userId: string, period: Period, absenceId: string) {
   if (period.endsOn < period.startsOn) throw new ApiError("Das Enddatum liegt vor dem Startdatum.", 400);
   if (daysBetween(period.startsOn, period.endsOn) > 366) throw new ApiError("Eine Abwesenheit darf höchstens 367 Kalendertage umfassen.", 400);
   if (period.halfDay && (period.absenceType !== "vacation" || period.startsOn !== period.endsOn || period.partialCreditMinutes !== null)) throw new ApiError("Halbtags geht nur bei einem einzelnen Urlaubstag.", 400);
@@ -38,27 +35,6 @@ async function checkPeriod(client: PoolClient, userId: string, period: Period, a
 async function ensureWorkdays(client: PoolClient, userId: string, period: Period) {
   for (let date = period.startsOn; date <= period.endsOn; date = addDays(date, 1)) await ensureWorkday(client, userId, date);
 }
-
-export const GET = readRoute("Abwesenheiten konnten nicht geladen werden.", async ({ userId }) =>
-  (await pool.query("SELECT * FROM absences WHERE user_id = $1 ORDER BY starts_on DESC", [userId])).rows);
-
-export const POST = writeRoute({ schema: createSchema, invalid: "Ungültige Abwesenheit.", failed: "Abwesenheit konnte nicht gespeichert werden." }, async ({ client, userId, value }) => {
-  const period: Period = { absenceType: value.absenceType, startsOn: value.startsOn, endsOn: value.endsOn, partialCreditMinutes: value.partialCreditMinutes ?? null, halfDay: value.halfDay ?? false };
-  const existing = (await client.query("SELECT * FROM absences WHERE user_id = $1 AND idempotency_key = $2", [userId, value.idempotencyKey])).rows[0];
-  if (existing) {
-    const same = existing.absence_type === value.absenceType && existing.starts_on === period.startsOn && existing.ends_on === period.endsOn && existing.partial_credit_minutes === period.partialCreditMinutes && existing.half_day === period.halfDay;
-    if (!same) throw new ApiError("Der Buchungsschlüssel wurde bereits für eine andere Abwesenheit verwendet.");
-    return { body: existing };
-  }
-  await checkPeriod(client, userId, period);
-  const inserted = (await client.query(
-    "INSERT INTO absences (user_id, absence_type, starts_on, ends_on, partial_credit_minutes, description, idempotency_key, half_day) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *",
-    [userId, value.absenceType, period.startsOn, period.endsOn, period.partialCreditMinutes, value.description ?? null, value.idempotencyKey, period.halfDay],
-  )).rows[0];
-  await ensureWorkdays(client, userId, period);
-  await audit(client, userId, { action: "absence.created", entityType: "absence", entityId: inserted.id, details: period });
-  return { body: inserted, status: 201 };
-});
 
 export const PATCH = writeRoute({ schema: updateSchema, invalid: "Ungültige Abwesenheit.", failed: "Abwesenheit konnte nicht geändert werden." }, async ({ client, userId, value, employer }) => {
   const absence = (await client.query("SELECT * FROM absences WHERE user_id = $1 AND id = $2 FOR UPDATE", [userId, value.id])).rows[0];

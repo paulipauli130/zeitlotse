@@ -14,8 +14,7 @@ Diese Pakete werden für den Betrieb der Anwendung benötigt.
 | `@better-auth/passkey` | Passkey-/WebAuthn-Integration als Better-Auth-Plugin. |
 | `@node-rs/argon2` | Argon2id-Passwort-Hashing und Passwortprüfung. |
 | `kysely` | Datenbankschicht von Better Auth, setzt auf dem `pg`-Pool auf. |
-| `pg` | node-postgres-Pool für alle Abfragen der Anwendung. |
-| `postgres` | postgres.js-Treiber für die Startskripte `scripts/migrate.mjs` und `scripts/start.mjs`. |
+| `pg` | node-postgres für alle Abfragen der Anwendung und der Startskripte `scripts/migrate.mjs` und `scripts/start.mjs`. |
 | `nodemailer` | Versand von Verifizierungs-, Passwort-Reset- und E-Mail-OTP-Nachrichten über SMTP. |
 | `pdfmake` | Erzeugung des Arbeitszeitnachweises als PDF auf dem Server, mit den mitgelieferten Roboto-Schriften. |
 | `ical.js` | Lesen von iCal-Kalendern einschließlich Serienterminen, nur im Browser. |
@@ -24,7 +23,7 @@ Diese Pakete werden für den Betrieb der Anwendung benötigt.
 
 ### Warum zwei PostgreSQL-Treiber?
 
-Die Anwendung nutzt ausschließlich den `pg`-Pool aus `src/lib/db-pool.ts`. `postgres` läuft nur in den kurzlebigen Startskripten vor der Anwendung.
+Die Anwendung nutzt ausschließlich den `pg`-Pool aus `src/lib/db-pool.ts`. Die kurzlebigen Startskripte vor der Anwendung öffnen je eine eigene Verbindung mit demselben Paket; im Docker-Image liegt es im Standalone-Ausgabeordner von Next.js.
 
 ## 2. Entwicklungs- und Test-Abhängigkeiten (npm `devDependencies`)
 

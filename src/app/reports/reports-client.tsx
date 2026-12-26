@@ -78,7 +78,7 @@ export function ReportsClient({ timezone }: { timezone: string }) {
   }
 
   function deleteDay(day: Day) {
-    if (!window.confirm("Arbeitstag " + formatCalendarDate(day.local_date) + " löschen? Zeitbuchungen, Notiz und ein Berufsschultag dieses Tages werden entfernt, eine mehrtägige Abwesenheit wird um diesen Tag gekürzt. Ein bereits gebuchter Saldo wird mit einer Gegenbuchung ausgeglichen.")) return;
+    if (!window.confirm("Arbeitstag " + formatCalendarDate(day.local_date) + " löschen? Zeitbuchungen" + (employer ? "" : ", Notiz") + " und ein Berufsschultag dieses Tages werden entfernt, eine mehrtägige Abwesenheit wird um diesen Tag gekürzt. Ein bereits gebuchter Saldo wird mit einer Gegenbuchung ausgeglichen.")) return;
     void run(async () => {
       const result = await api<{ reopenedDates: string[]; remainingWork: boolean }>("/api/v1/workdays", { method: "DELETE", body: { localDate: day.local_date } });
       if (correctionDate === day.local_date) setCorrectionDate("");

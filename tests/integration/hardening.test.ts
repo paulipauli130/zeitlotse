@@ -23,7 +23,7 @@ beforeEach(async () => { user = await createUser(); });
 const at = (offset: number, time: string) => zonedDateTimeToIso(day(offset) + "T" + time, "Europe/Berlin");
 const report = async (from: number, to: number) => (await call(summary.GET, user, "GET", undefined, `?from=${day(from)}&to=${day(to)}`)).body;
 const addEntry = (startsAt: string, endsAt: string, entryType = "work") => call(manual.POST, user, "POST", { entryType, startsAt, endsAt, reason: "Nachtrag im Test", idempotencyKey: randomUUID() });
-const addAbsence = (from: number, to: number) => call(absences.POST, user, "POST", { absenceType: "vacation", startsOn: day(from), endsOn: day(to), idempotencyKey: randomUUID() });
+const addAbsence = (from: number, to: number) => call(calendar.POST, user, "POST", { kind: "vacation", startsOn: day(from), endsOn: day(to), idempotencyKey: randomUUID() });
 
 describe("bookings", () => {
   it("are refused for another account than the one the page was opened with", async () => {
@@ -106,7 +106,7 @@ describe("reports", () => {
 
   it("forget a deleted absence completely", async () => {
     await addAbsence(-20, -19);
-    const [absence] = (await call(absences.GET, user, "GET")).body;
+    const [absence] = (await call(calendar.GET, user, "GET", undefined, `?from=${day(-20)}&to=${day(-19)}`)).body.entries;
     expect((await call(absences.DELETE, user, "DELETE", { id: absence.id })).status).toBe(200);
     expect((await report(-20, -10)).days).toEqual([]);
     // Nothing is recorded any more, so the time zone can be chosen again.
