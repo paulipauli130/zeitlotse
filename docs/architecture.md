@@ -92,7 +92,7 @@ Diese Punkte betreffen den geplanten, noch nicht umgesetzten [Arbeitgebermodus](
 - **Rechtsgrundlage:** Trägt § 26 BDSG nach dem EuGH-Urteil C-34/21 zu Art. 88 DSGVO noch, oder ist Art. 6 Abs. 1 DSGVO maßgeblich? Für Krankheitsdaten gilt zusätzlich Art. 9 DSGVO.
 - **Informationspflichten:** Reichen Datenschutzseite und Hinweis bei der ersten Anmeldung nach Art. 13 und 14 DSGVO aus? Mehrere heutige Aussagen unter `/privacy` träfen im Arbeitgebermodus nicht zu.
 - **Löschfristen:** Welche Aufbewahrungspflichten gelten (mindestens zwei Jahre nach § 16 Abs. 2 ArbZG, je nach Betrieb weitere), und wann ist zu löschen? Zeitlotse löscht Zeitdaten nicht automatisch, und Backups haben einen eigenen Zyklus.
-- **Kontolöschung:** Wie verträgt sich die sofortige Löschung durch die Person selbst mit den Aufbewahrungspflichten des Arbeitgebers?
+- **Löschung und Berichtigung:** Im Arbeitgebermodus sollen Mitarbeitende weder Zeiten ändern noch ihr Konto löschen können. Wie werden ihre Rechte nach Art. 16 und 17 DSGVO trotzdem erfüllt, und welche Aufbewahrungspflichten stehen einer Löschung entgegen?
 - **Auftragsverarbeitung:** Welche Verträge nach Art. 28 DSGVO sind mit Hosting- und Mailanbieter nötig, und welche, wenn Dritte die Installation betreiben?
 - **Mitbestimmung:** Welche Rechte hat ein Betriebs- oder Personalrat, insbesondere nach § 87 Abs. 1 Nr. 1, 2 und 6 BetrVG?
 - **Folgenabschätzung und Dokumentation:** Sind eine Datenschutz-Folgenabschätzung (Art. 35 DSGVO), ein Verarbeitungsverzeichnis (Art. 30 DSGVO) oder Datenschutzbeauftragte (§ 38 BDSG) erforderlich?
