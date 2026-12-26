@@ -34,7 +34,7 @@ export function InstallSection({ busy, run }: SectionProps) {
           return (await event.userChoice).outcome === "accepted" ? "Zeitlotse wird installiert." : "Installation abgebrochen.";
         });
       }} className={"mt-4 text-sm " + primaryButton}>Zum Startbildschirm hinzufügen</button>
-      {steps && <p role="status" className="mt-3 text-sm">{steps}</p>}
+      {steps && <p role="status" className="mt-3 rounded-xl border p-3 text-sm">{steps}</p>}
     </Section>
   );
 }
