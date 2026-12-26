@@ -321,7 +321,9 @@ Unter **Einstellungen → Stundenanzeige** wählst du jederzeit zwischen **Norma
 
 ### Datenexport
 
-Unter **Einstellungen → Datenschutz und Datenexport** kannst du **Meine Daten exportieren (JSON)** aufrufen. Der Export enthält die deinem Konto zugeordneten Profildaten einschließlich Arbeitgeber, Personal- und Zeitausweisnummer, Arbeitszeitmodelle, Arbeitstage, Zeitbuchungen, Abwesenheiten, Berufsschulvorlagen und -tage, Journalbuchungen, Urlaubsansprüche, Notizen sowie Audit-Ereignisse.
+Unter **Einstellungen → Datenschutz und Datenexport** kannst du **Meine Daten exportieren (JSON)** aufrufen. Der Export enthält die deinem Konto zugeordneten Profildaten einschließlich Arbeitgeber, Personal- und Zeitausweisnummer, Arbeitszeitmodelle, Arbeitstage, Zeitbuchungen, Abwesenheiten, Berufsschulvorlagen und -tage, Bereitschaften, Journalbuchungen samt Korrekturen, Urlaubsansprüche, Notizen, Benachrichtigungseinstellungen und versendete Hinweise, Sitzungen, Passkeys und Push-Geräte sowie Audit-Ereignisse. Die Datei ist maschinenlesbar und eignet sich für die Datenübertragung nach Art. 20 DSGVO.
+
+Geheimnisse fehlen absichtlich: Passwort-Hash, Schlüssel für den zweiten Faktor, Recovery-Codes, Sitzungs-Tokens und die Schlüssel und Adressen der Push-Geräte. Von gespeicherten iCal-Links steht nur der Name im Export, weil die Adresse oft ein Zugangsgeheimnis enthält.
 
 Der Export ist ein Datenabzug und keine vollständige Server-Sicherung.
 

@@ -43,6 +43,7 @@
 - [x] Hinweise zum Arbeitszeitgesetz, auch für unter 18-Jährige.
 - [x] Feierabend-Anzeige mit Benachrichtigung, Notizen zum Tag, QR-Code und NFC-Link zum Stempeln.
 - [x] Eigenes Konto löschen.
+- [x] Datenexport des eigenen Kontos als JSON (Art. 20 DSGVO), Vollständigkeit und Kontotrennung getestet.
 - [x] Nutzerverwaltung ohne personenbezogene Daten.
 - [x] Versionsprüfung und Update über die Weboberfläche, auf Wunsch auf die Entwicklungsversion.
 - [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).
