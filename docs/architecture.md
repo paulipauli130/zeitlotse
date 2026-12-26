@@ -28,7 +28,16 @@ Bestehende Technologie wird nicht ohne technischen Grund ersetzt.
 - API-Endpunkte leiten die Benutzer-ID ausschließlich aus der authentifizierten Sitzung ab.
 - Fremde Datensatz-IDs müssen stets zusammen mit `user_id` abgefragt werden.
 - Datenbank-Constraints und Trigger verhindern insbesondere die Verknüpfung eines Berufsschultags mit einer Vorlage eines anderen Kontos.
-- Es gibt keine gemeinsame Team-/Arbeitgeberansicht. Die Nutzerverwaltung (`/api/v1/admin/users`) ist der einzige kontoübergreifende Zugriff und liefert ausschließlich Kontokennung, Rolle, Sperre und Schutzmerkmale, keine Namen, E-Mail-Adressen oder Zeitdaten.
+- Kontoübergreifende Zugriffe gibt es nur an zwei Stellen: im Arbeitgebermodus (siehe unten) und in der Nutzerverwaltung. Die Nutzerverwaltung (`/api/v1/admin/users`) liefert ausschließlich Kontokennung, Rolle, Sperre und Schutzmerkmale, keine Namen, E-Mail-Adressen oder Zeitdaten.
+
+### Arbeitgebermodus
+Der Modus steht als `operation_mode` in `app_settings` (`single` oder `employer`, fehlend gilt als `single`) und wird nur bei der Ersteinrichtung oder über `/api/v1/admin/mode` mit Bestätigungswort und Passwort gewechselt. Konzept und Feldliste: [employer-mode.md](employer-mode.md).
+- **Zuordnung:** `app_users.employer_from` ist der erste sichtbare Tag, leer heißt privat. `employer_informed_at` hält fest, wann die Person den Hinweis bestätigt hat; vorher ist nichts sichtbar.
+- **Rechteprüfung:** `refuseEmployerAccess` (`src/domain/employer/access.ts`) entscheidet an einer Stelle über Modus, Rolle, zweiten Faktor, Zuordnung und ersten Tag. Unbekannte und private Konten bekommen dieselbe Antwort.
+- **Routen:** `/api/v1/employer/[id]/…` führt nur die dort aufgelisteten eigenen Routen für ein zugeordnetes Konto aus. `employerReadRoute` gibt nur Felder einer Positivliste aus und lädt Daten erst, wenn der Protokolleintrag gespeichert ist. `employerWriteRoute` verlangt das Passwort und prüft auch den Tag des betroffenen Datensatzes; Änderung und Protokoll liegen in einer Transaktion.
+- **Sperre:** `postRoute` und `writeRoute` lehnen Mitarbeitende ab, solange die Route sie nicht mit `employees` freigibt. Neue Schreibrouten sind damit automatisch gesperrt.
+- **Protokoll:** `audit_events.user_id` ist das betroffene Konto, `actor_user_id` der Administrator, sein Name steht zusätzlich in `details`. `actAs` setzt beides für die laufende Transaktion.
+- **Grenzen:** Zugriffe auf Server, Datenbank und Backups erfasst das Protokoll nicht. Wird ein Konto gelöscht, verschwindet auch sein Protokoll. Änderungen von Administratoren an ihren eigenen Zeiten stehen nur in ihrem eigenen Datenexport.
 
 ## API
 Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, werden serverseitig validiert und in Datenbanktransaktionen ausgeführt. `writeRoute` (`src/server/api.ts`) übernimmt Ursprungsprüfung, Sitzung, Validierung, Transaktion und Fehlerbehandlung und sperrt zuerst die Benutzerzeile, damit parallele Änderungen eines Kontos nacheinander laufen. Je Konto laufen höchstens zwei Anfragen gleichzeitig, weitere warten; so kann ein Konto die übrigen nicht ausbremsen. Unerwartete Fehler werden mit Fehler-ID protokolliert und mit HTTP 500 beantwortet.
@@ -88,11 +97,11 @@ Versionierter Präfix: /api/v1. Schreiboperationen erhalten Idempotency Keys, we
 - Keine Behauptung automatischer DSGVO-Konformität: Betreiberangaben, Rechtsgrundlagen, Löschfristen, AV-Verträge und Betroffenenrechte sind deployment-spezifisch.
 
 ## Offene rechtliche Punkte
-Diese Punkte betreffen den geplanten, noch nicht umgesetzten [Arbeitgebermodus](employer-mode.md). Die Liste ist keine Rechtsberatung; der Betreiber muss sie für seinen Fall prüfen lassen.
+Diese Punkte betreffen den [Arbeitgebermodus](employer-mode.md). Er bleibt auf `dev`, bis sie rechtlich geprüft sind. Die Liste ist keine Rechtsberatung; der Betreiber muss sie für seinen Fall prüfen lassen.
 - **Rechtsgrundlage:** Trägt § 26 BDSG nach dem EuGH-Urteil C-34/21 zu Art. 88 DSGVO noch, oder ist Art. 6 Abs. 1 DSGVO maßgeblich? Für Krankheitsdaten gilt zusätzlich Art. 9 DSGVO.
-- **Informationspflichten:** Reichen Datenschutzseite und Hinweis bei der ersten Anmeldung nach Art. 13 und 14 DSGVO aus? Mehrere heutige Aussagen unter `/privacy` träfen im Arbeitgebermodus nicht zu.
+- **Informationspflichten:** Reichen Datenschutzseite und Hinweis bei der ersten Anmeldung nach Art. 13 und 14 DSGVO aus? Die Seite passt ihre Aussagen an den Modus an, der Text ist aber nicht juristisch geprüft.
 - **Löschfristen:** Welche Aufbewahrungspflichten gelten (mindestens zwei Jahre nach § 16 Abs. 2 ArbZG, je nach Betrieb weitere), und wann ist zu löschen? Zeitlotse löscht Zeitdaten nicht automatisch, und Backups haben einen eigenen Zyklus.
-- **Löschung und Berichtigung:** Im Arbeitgebermodus sollen Mitarbeitende weder Zeiten ändern noch ihr Konto löschen können. Wie werden ihre Rechte nach Art. 16 und 17 DSGVO trotzdem erfüllt, und welche Aufbewahrungspflichten stehen einer Löschung entgegen?
+- **Löschung und Berichtigung:** Im Arbeitgebermodus können Mitarbeitende weder Zeiten ändern noch ihr Konto löschen. Wie werden ihre Rechte nach Art. 16 und 17 DSGVO trotzdem erfüllt, und welche Aufbewahrungspflichten stehen einer Löschung entgegen?
 - **Auftragsverarbeitung:** Welche Verträge nach Art. 28 DSGVO sind mit Hosting- und Mailanbieter nötig, und welche, wenn Dritte die Installation betreiben?
 - **Mitbestimmung:** Welche Rechte hat ein Betriebs- oder Personalrat, insbesondere nach § 87 Abs. 1 Nr. 1, 2 und 6 BetrVG?
 - **Folgenabschätzung und Dokumentation:** Sind eine Datenschutz-Folgenabschätzung (Art. 35 DSGVO), ein Verarbeitungsverzeichnis (Art. 30 DSGVO) oder Datenschutzbeauftragte (§ 38 BDSG) erforderlich?

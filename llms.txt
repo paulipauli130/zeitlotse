@@ -107,7 +107,7 @@ The first account receives administrator privileges and is marked email-verified
 
 ### 6. Configure SMTP after signing in
 
-After the first sign-in the administrator is guided through the installation (`/admin/setup`): time zone, SMTP, defaults for new accounts (weekly hours, federal state, employer, hour display) and registration, with a test mail at the end. It can be skipped; every value is also available in `/admin`. Enter SMTP host, port, TLS mode, username, sender and password, then save. The SMTP password is encrypted in PostgreSQL and the runtime mailer reads the stored configuration. SMTP is used for password resets, email MFA and any additional account registrations.
+After the first sign-in the administrator is guided through the installation (`/admin/setup`): time zone, SMTP, defaults for new accounts (weekly hours, federal state, employer, hour display) and usage (single use with optional registration, or employer), with a test mail at the end. It can be skipped; every value is also available in `/admin`. Enter SMTP host, port, TLS mode, username, sender and password, then save. The SMTP password is encrypted in PostgreSQL and the runtime mailer reads the stored configuration. SMTP is used for password resets, email MFA and any additional account registrations.
 
 Reminders are also available as push messages. They need HTTPS and outgoing access on port 443, but neither SMTP nor any further configuration. Each person turns them on per device under `/settings/notifications`; on an iPhone only in the app added to the home screen.
 
@@ -123,6 +123,8 @@ SMTP_FROM=Zeitlotse <noreply@your-domain.example>
 ```
 
 `BETTER_AUTH_URL`, `WEBAUTHN_RP_ID` and `TRUSTED_ORIGINS` are configured only in `.env`; `/admin` displays them read-only. Saving in `/admin` requires the current password. TLS is mandatory for SMTP. Port 587 with STARTTLS usually uses `SMTP_SECURE=false`; port 465 with implicit TLS usually uses `SMTP_SECURE=true`. Values must match the mail provider. Additional registrations are disabled by default and can only be enabled by the administrator in `/admin`. New registrations require working SMTP and email verification. The confirmation link does not sign in; it ends on `/email-confirmed`. Signing in with an unconfirmed address sends a new link.
+
+Employer mode (`operation_mode` = `employer`) is chosen in that assistant or later in `/admin` under "Nutzung" with a typed confirmation word. It requires SMTP and the mandatory privacy details, closes registration, and administrators need a passkey or second factor. They create accounts under `/employer`; employees only clock in and out. Do not enable it on your own: ask the operator, and point out that it needs a legal check (docs/architecture.md, "Offene rechtliche Punkte").
 
 The operator's details for the public privacy page (`/privacy`) are entered in `/admin` as well. Do not invent them: ask the operator, and point out that the text needs a legal check.
 
@@ -242,7 +244,7 @@ Common causes:
 - Port conflict: change `APP_PORT` in `.env`, run `docker compose up -d`, and adjust the SSH tunnel.
 - Database unhealthy: inspect DB logs and verify `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` match the existing volume.
 - First admin setup blocked: verify that `install.sh` completed, the database migration `005_admin_setup.sql` ran, and the one-time setup key was copied correctly. SMTP is not required for the first account.
-- Additional registration blocked: verify that the administrator enabled registration in `/admin` and that SMTP settings are valid.
+- Additional registration blocked: in employer mode this is intended, accounts are created under `/employer`. Otherwise verify that the administrator enabled registration in `/admin` and that SMTP settings are valid.
 - Email not delivered: verify SMTP host/port/TLS/user/password/sender and check spam.
 - Passkeys fail: verify `BETTER_AUTH_URL`, `WEBAUTHN_RP_ID`, HTTPS and exact browser origin.
 - HTTP 403 invalid request origin: ensure `BETTER_AUTH_URL` matches the browser origin and list only necessary additional origins in `TRUSTED_ORIGINS`.
@@ -269,6 +271,7 @@ Use these documents as the source of truth. If this LLM reference conflicts with
 - [Dependencies and system requirements](docs/dependencies.md)
 - [Architecture and security](docs/architecture.md)
 - [E-mail notifications: events, outbox, worker, unsubscribe links](docs/notifications.md)
+- [Employer mode: concept, rights and visible fields](docs/employer-mode.md)
 - [Domain model and calculation rules](docs/domain-model.md)
 - [Database migration rules](database/migrations/README.md)
 - [Main README](README.md)

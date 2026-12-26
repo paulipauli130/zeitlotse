@@ -74,7 +74,7 @@ ssh -L 3180:127.0.0.1:3180 BENUTZER@SERVER-IP
 
 Rufe im Browser `http://localhost:3180/setup` auf und gib Name, E-Mail-Adresse, ein Passwort mit mindestens 12 Zeichen sowie den einmaligen Einrichtungsschlüssel ein. Das erste Konto erhält Administratorrechte und wird durch den Schlüssel bestätigt. Dafür ist noch kein SMTP erforderlich.
 
-Melde dich anschließend unter `http://localhost:3180/login` an. Ein Assistent führt dich durch Zeitzone, E-Mail-Versand, Vorgaben für neue Konten und Registrierung. Alle Werte lassen sich später unter `/admin` ändern. SMTP-Passwörter werden verschlüsselt in der Datenbank gespeichert. Danach können Passwort-Reset und E-Mail-MFA verwendet werden. Weitere Konten bleiben zunächst gesperrt; der Administrator kann die Registrierung in `/admin` ausdrücklich freischalten. Für neue Konten ist ein funktionierender SMTP-Versand erforderlich.
+Melde dich anschließend unter `http://localhost:3180/login` an. Ein Assistent führt dich durch Zeitzone, E-Mail-Versand, Vorgaben für neue Konten, Nutzung (Einzelnutzung oder [Arbeitgeber](guide.md#arbeitgebermodus)) und Registrierung. Alle Werte lassen sich später unter `/admin` ändern. SMTP-Passwörter werden verschlüsselt in der Datenbank gespeichert. Danach können Passwort-Reset und E-Mail-MFA verwendet werden. Weitere Konten bleiben zunächst gesperrt; der Administrator kann die Registrierung in `/admin` ausdrücklich freischalten. Für neue Konten ist ein funktionierender SMTP-Versand erforderlich.
 
 ### SMTP für Passwort-Reset, Registrierung und E-Mail-MFA
 
@@ -577,7 +577,7 @@ Jede Person verwendet ein eigenes Konto mit eigener E-Mail-Adresse und eigenem P
 
 ### Konto löschen
 
-Jede Person löscht ihr Konto selbst unter **Einstellungen → Konto löschen**, Administratoren löschen andere Konten in der Nutzerverwaltung. Ist beides nicht möglich, entfernt der Betreiber ein Konto mit allen zugehörigen Daten unwiderruflich über die Datenbank. Vorher ein Backup erstellen und die Adresse genau prüfen:
+Jede Person löscht ihr Konto selbst unter **Einstellungen → Konto löschen**, Administratoren löschen andere Konten in der Nutzerverwaltung. Im Arbeitgebermodus löschen nur Administratoren die Konten von Mitarbeitenden; dabei verschwindet auch das Zugriffsprotokoll. Prüfe vorher deine Aufbewahrungspflichten und sichere die Nachweise. Ist beides nicht möglich, entfernt der Betreiber ein Konto mit allen zugehörigen Daten unwiderruflich über die Datenbank. Vorher ein Backup erstellen und die Adresse genau prüfen:
 
 ```bash
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM app_users WHERE email = '"'"'person@example.de'"'"' RETURNING email"'
@@ -593,7 +593,7 @@ Backups werden mit OpenPGP/AES-256 verschlüsselt. `BACKUP_ENCRYPTION_PASSPHRASE
 
 ## 17. Datenschutz und Betreiberpflichten
 
-Zeitlotse stellt technische Schutzmaßnahmen bereit, garantiert aber nicht automatisch DSGVO-Konformität. Vor öffentlichem Betrieb muss der Betreiber insbesondere Verantwortlichen und Kontakt, Rechtsgrundlage, Aufbewahrungsfristen, Auftragsverarbeitungsverträge, Hosting-/E-Mail-Anbieter, Löschkonzept, Auskunfts- und Exportprozesse sowie gegebenenfalls eine Datenschutz-Folgenabschätzung prüfen und dokumentieren. Die Seite `/privacy` beschreibt die technische Verarbeitung. Die Betreiberangaben trägst du unter **Administration → Angaben für die Datenschutzseite** ein; ob der Text insgesamt ausreicht, muss rechtlich geprüft werden. Ihre Daten laden Nutzer selbst als JSON-Datei herunter (**Einstellungen → Datenschutz und Datenexport**), du musst dafür nichts einrichten.
+Zeitlotse stellt technische Schutzmaßnahmen bereit, garantiert aber nicht automatisch DSGVO-Konformität. Vor öffentlichem Betrieb muss der Betreiber insbesondere Verantwortlichen und Kontakt, Rechtsgrundlage, Aufbewahrungsfristen, Auftragsverarbeitungsverträge, Hosting-/E-Mail-Anbieter, Löschkonzept, Auskunfts- und Exportprozesse sowie gegebenenfalls eine Datenschutz-Folgenabschätzung prüfen und dokumentieren. Die Seite `/privacy` beschreibt die technische Verarbeitung. Die Betreiberangaben trägst du unter **Administration → Angaben für die Datenschutzseite** ein; ob der Text insgesamt ausreicht, muss rechtlich geprüft werden. Für den Arbeitgebermodus gelten weitere [offene rechtliche Punkte](architecture.md#offene-rechtliche-punkte). Ihre Daten laden Nutzer selbst als JSON-Datei herunter (**Einstellungen → Datenschutz und Datenexport**), du musst dafür nichts einrichten.
 
 ## 18. Sicherheits- und Betriebsgrenzen
 

@@ -27,7 +27,7 @@ Unveränderlicher Buchungssatz für abgeschlossene Tagesdifferenzen und Gutschri
 Abwesenheiten besitzen Typ, Zeitraum und optionalen Teil-Tagesanteil. Berufsschule ist eine eigenständige Zeitart und schreibt standardmäßig 480 Minuten gut. Zusatzunterricht ändert diese Gutschrift nicht; ausgefallener Unterricht wird nicht gutgeschrieben.
 
 ### AuditEvent
-Protokolliert relevante Änderungen mit Akteur, Aktion, Objekt, Zeitpunkt und Änderungsgrund. Keine Passwörter, Tokens oder unnötigen sensiblen Inhalte protokollieren.
+Protokolliert relevante Änderungen mit Akteur, Aktion, Objekt, Zeitpunkt und Änderungsgrund. Keine Passwörter, Tokens oder unnötigen sensiblen Inhalte protokollieren. Im Arbeitgebermodus entsteht auch für jedes Ansehen durch Administratoren ein Eintrag beim betroffenen Konto.
 
 ## Verbindliche Berechnungsregeln
 1. Arbeitsdauer ist die Summe gültiger Arbeitsintervalle minus anrechenbarer Pausen.

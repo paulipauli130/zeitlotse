@@ -47,6 +47,9 @@
 - [x] Eigenes Konto löschen.
 - [x] Datenexport des eigenen Kontos als JSON (Art. 20 DSGVO), Vollständigkeit und Kontotrennung getestet.
 - [x] Nutzerverwaltung ohne personenbezogene Daten.
+- [x] Arbeitgebermodus: Konten anlegen, Zeiten der Mitarbeitenden ansehen und verwalten, Zugriffsprotokoll ([Konzept](employer-mode.md)).
+- [ ] Rechtliche Prüfung des Arbeitgebermodus, vorher keine Übernahme nach `main` ([offene Punkte](architecture.md#offene-rechtliche-punkte)).
+- [ ] Anträge von Mitarbeitenden auf Urlaub und Zeitkorrekturen.
 - [x] Versionsprüfung und Update über die Weboberfläche, auf Wunsch auf die Entwicklungsversion.
 - [x] Datumsbereich-Auswertung mit Ist-/Sollzeiten und Gleitzeitsaldo (Monat, Woche oder eigener Zeitraum).
 - [x] Jahresübersicht je Monat mit Jahressumme.

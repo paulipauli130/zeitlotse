@@ -14,6 +14,7 @@ Dieser Guide beschreibt die Bedienung und die vorhandenen Funktionen von Zeitlot
 - [Arbeitszeit erfassen](#arbeitszeit-erfassen)
 - [Auswertungen und Korrekturen](#auswertungen-und-korrekturen)
 - [Einstellungen und Stammdaten](#einstellungen-und-stammdaten)
+- [Arbeitgebermodus](#arbeitgebermodus)
 - [Sicherheit und Anmeldung](#sicherheit-und-anmeldung)
 - [Offline-Nutzung und PWA](#offline-nutzung-und-pwa)
 - [Fehlerbehebung](#fehlerbehebung)
@@ -55,10 +56,10 @@ Der Assistent erscheint dem Administrator einer neuen Installation nach der erst
 | Adresse und Zeitzone | Zeigt die hinterlegte Adresse und warnt, wenn sie nicht zur geöffneten passt oder nicht verschlüsselt ist; Zeitzone für neue Konten |
 | E-Mail-Versand | Zugangsdaten des Mailservers (SMTP), auf Wunsch später |
 | Vorgaben für neue Konten | Wochenstunden, Bundesland, Arbeitgeber und Stundenanzeige |
-| Registrierung | Ob sich weitere Personen selbst registrieren dürfen; dafür ist der E-Mail-Versand nötig |
+| Nutzung und Registrierung | **Einzelnutzung** oder **Arbeitgeber**. Bei Einzelnutzung: ob sich weitere Personen selbst registrieren dürfen. Bei Arbeitgeber: die Pflichtangaben für die Datenschutzseite, siehe [Arbeitgebermodus](#arbeitgebermodus). Für beides ist der E-Mail-Versand nötig |
 | Prüfen | Übersicht; gespeichert wird erst hier, mit deinem aktuellen Passwort |
 
-Danach kannst du dir eine Testmail schicken. Die Vorgaben gelten für Konten, die danach entstehen, und für dein eigenes, solange du es noch nicht eingerichtet hast. Jede Person kann sie für sich ändern. Mit **Später einrichten** überspringst du den Assistenten. Du findest ihn und alle Werte jederzeit unter **Administration**.
+Danach kannst du dir eine Testmail schicken. Die Vorgaben gelten für Konten, die danach entstehen, und für dein eigenes, solange du es noch nicht eingerichtet hast. Jede Person kann sie für sich ändern, außer im Arbeitgebermodus. Mit **Später einrichten** überspringst du den Assistenten, es gilt dann Einzelnutzung. Du findest ihn und alle Werte jederzeit unter **Administration**.
 
 Unter **Administration → Angaben für die Datenschutzseite** trägst du Name, Anschrift und Kontakt des Betreibers, Rechtsgrundlage, Speicherdauer und eingesetzte Dienstleister ein, auf Wunsch auch Telefon, Datenschutzbeauftragte, Aufsichtsbehörde und zusätzliche Schutzmaßnahmen wie einen verschlüsselten Server-Datenträger. Die Angaben stehen öffentlich unter `/privacy`. Solange etwas Nötiges fehlt, nennt die Seite es. Hinweise zu Privatsphäre und Verschlüsselung stehen dort bereits. Ob der Text für deinen Einsatz ausreicht, musst du rechtlich selbst prüfen.
 
@@ -352,7 +353,7 @@ Der Export ist ein Datenabzug und keine vollständige Server-Sicherung.
 
 ### Konto löschen
 
-Ganz unten in den Einstellungen löschst du dein Konto mit deinem Passwort. Alle Daten sind sofort und endgültig weg, lade vorher Export und Nachweise herunter. Der einzige Administrator muss zuerst ein anderes Konto zum Administrator machen. In Backups des Betreibers bleiben die Daten, bis diese gelöscht werden.
+Ganz unten in den Einstellungen löschst du dein Konto mit deinem Passwort. Verwaltet dein Arbeitgeber das Konto, wende dich an ihn. Alle Daten sind sofort und endgültig weg, lade vorher Export und Nachweise herunter. Der einzige Administrator muss zuerst ein anderes Konto zum Administrator machen. In Backups des Betreibers bleiben die Daten, bis diese gelöscht werden.
 
 ### Software aktualisieren
 
@@ -381,7 +382,46 @@ Unter **Administration → Nutzerverwaltung** sehen Administratoren alle Konten,
 | Adminrechte geben / entziehen | Ändert die Rolle |
 | Löschen | Entfernt das Konto mit allen Daten endgültig |
 
-Jede Aktion verlangt dein aktuelles Passwort und wird protokolliert. Das eigene Konto lässt sich dort nicht ändern, damit immer ein Administrator übrig bleibt. Neue Konten entstehen über die Registrierung. Wer Zugriff auf Server und Datenbank hat, kann gespeicherte Daten technisch weiterhin einsehen.
+Jede Aktion verlangt dein aktuelles Passwort und wird protokolliert. Das eigene Konto lässt sich dort nicht ändern, damit immer ein Administrator übrig bleibt. Neue Konten entstehen über die Registrierung, im Arbeitgebermodus unter **Mitarbeitende**. Wer Zugriff auf Server und Datenbank hat, kann gespeicherte Daten technisch weiterhin einsehen.
+
+## Arbeitgebermodus
+
+Im Arbeitgebermodus verwaltet ein Betrieb die Zeiten seiner Mitarbeitenden. Ob du ihn so einsetzen darfst, zum Beispiel wegen Datenschutz, Mitbestimmung und Aufbewahrungsfristen, musst du vorher rechtlich prüfen lassen.
+
+### Einschalten und ausschalten
+
+Du wählst den Modus bei der Ersteinrichtung oder später unter **Administration → Nutzung**. Dort tippst du zur Bestätigung ein Wort ab und gibst dein Passwort ein. Nötig sind ein eingerichteter E-Mail-Versand und die Pflichtangaben für die Datenschutzseite. Beim Einschalten schließt sich die Registrierung.
+
+Wechselst du zurück zur Einzelnutzung, endet jeder Zugriff sofort und alle verwalten ihr Konto wieder selbst. Zeiten und Protokoll bleiben erhalten.
+
+### Konten anlegen
+
+Unter **Mitarbeitende** legst du Konten mit Name und E-Mail-Adresse an, auf Wunsch mit Personalnummer und Wochenstunden. Die Person bekommt einen Link, der sieben Tage gilt, und legt ihr Passwort selbst fest. Den Link kannst du erneut senden. Bei der ersten Anmeldung sieht sie, wer ihre Daten sehen kann. Erst nachdem sie das bestätigt hat, sind ihre Zeiten für dich sichtbar.
+
+Wer Zeitlotse schon privat nutzt, nennt dir die Kontokennung aus den Einstellungen. Du stellst damit eine Anfrage, die Person stimmt zu oder lehnt ab. Alles vor dem Tag der Zustimmung bleibt privat.
+
+Weitere Administratoren, zum Beispiel aus der Personalabteilung, ernennst du in der [Nutzerverwaltung](#nutzerverwaltung). Alle haben dieselben Rechte, auch für Server-Einstellungen und Updates.
+
+### Zeiten ansehen und ändern
+
+Für den Zugriff brauchst du einen Passkey oder zweiten Faktor. Unter **Mitarbeitende** siehst du für einen Zeitraum Ist, Soll, Kontostand und offene Tage aller Personen und schließt mit **Zeitraum für alle abschließen** die Tage gesammelt ab. Tage, die sich noch nicht abschließen lassen, werden genannt. Bei Arbeitstagen ohne Buchung zieht der Abschluss die volle Sollzeit ab.
+
+Ein Klick auf den Namen öffnet Auswertung mit PDF und CSV, Jahresübersicht, Kalender, Buchungen und Angaben zur Person samt Arbeitszeitmodell. Änderungen bestätigst du einmal je geöffneter Seite mit deinem Passwort. Beim Nachtragen und Löschen von Zeiten und bei Korrekturen ist eine Begründung nötig. Der Kontostand zählt erst ab der Zuordnung; ein früheres Guthaben trägst du als Anpassung mit Begründung ein.
+
+### Wer was darf
+
+| | Mitarbeitende | Administratoren |
+|---|---|---|
+| Stempeln, auch offline | Ja | Nur für sich |
+| Zeiten nachtragen, ändern, löschen und Tage abschließen | Nein | Ja |
+| Urlaub, Krankheit und andere Einträge im Kalender | Nur ansehen | Ja |
+| Arbeitszeitmodell, Salden, Name, E-Mail-Adresse | Nur ansehen | Ja |
+| Passwort, Passkeys, Geräte, Benachrichtigungen, Darstellung | Ja | Nur überall abmelden |
+| Notizen | Ja, nur für sich | Nein, auch nicht sichtbar |
+
+### Wenn dein Arbeitgeber dein Konto verwaltet
+
+Unter **Einstellungen → Zugriffe auf meine Daten** siehst du, wer wann welchen Bereich geöffnet oder was geändert hat, mit Begründung. Nachgetragene Zeiten sind mit dem Namen gekennzeichnet, Buchungen mit der Uhr deines Geräts mit dem Zeitpunkt des Eingangs. Stimmt etwas nicht, wende dich an die Adresse oben in den Einstellungen. Zugriffe direkt auf dem Server oder in der Datenbank erfasst das Protokoll nicht.
 
 ## Sicherheit und Anmeldung
 

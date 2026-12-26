@@ -49,7 +49,7 @@ Zeitlotse ist eine persönliche, mobile-first Arbeitszeitverwaltung. Arbeitszeit
 
 ## Mehrbenutzerbetrieb und Datenschutz
 
-Zeitlotse unterstützt getrennte Benutzerkonten. Arbeitszeitdaten werden kontoabhängig gespeichert und über die angemeldete Benutzer-ID isoliert. E-Mail-Verifizierung und Argon2id-Passworthashes schützen die Konten. Datenbank-Backups werden verschlüsselt gespeichert. Für Verschlüsselung der Live-Datenbank auf dem Server ist zusätzlich ein LUKS-verschlüsseltes Host-Dateisystem erforderlich. Die technische Umsetzung allein stellt keine automatische DSGVO-Konformität her; Betreiberpflichten und Datenschutzhinweise müssen vor dem Produktiveinsatz vervollständigt werden.
+Zeitlotse unterstützt getrennte Benutzerkonten. Arbeitszeitdaten werden kontoabhängig gespeichert und über die angemeldete Benutzer-ID isoliert. Im optionalen [Arbeitgebermodus](docs/guide.md#arbeitgebermodus) legen Administratoren die Konten an und verwalten die Zeiten der Mitarbeitenden; jeder Zugriff ist für die Person sichtbar. E-Mail-Verifizierung und Argon2id-Passworthashes schützen die Konten. Datenbank-Backups werden verschlüsselt gespeichert. Für Verschlüsselung der Live-Datenbank auf dem Server ist zusätzlich ein LUKS-verschlüsseltes Host-Dateisystem erforderlich. Die technische Umsetzung allein stellt keine automatische DSGVO-Konformität her; Betreiberpflichten und Datenschutzhinweise müssen vor dem Produktiveinsatz vervollständigt werden.
 
 ## Technologie
 

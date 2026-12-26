@@ -1,6 +1,6 @@
-# Arbeitgebermodus: Konzept (Phase A)
+# Arbeitgebermodus: Konzept
 
-**Status:** Entwurf zur Entscheidung, Stand 26.12.2026 auf Basis von Version 0.6.1, ergänzt um die ersten Entscheidungen. Nichts davon ist umgesetzt. Alle Aussagen zu Recht sind Arbeitsannahmen und ersetzen keine Rechtsberatung.
+**Status:** Freigegeben und auf `dev` umgesetzt, Stand 26.12.2026. Vor der Übernahme nach `main` steht noch die [rechtliche Prüfung](architecture.md#offene-rechtliche-punkte) aus. Bestandsaufnahme, Vorschläge und offene Fragen unten zeigen den Stand vor der Umsetzung; wie es heute funktioniert, steht in [architecture.md](architecture.md#arbeitgebermodus) und im [Guide](guide.md#arbeitgebermodus). Noch nicht umgesetzt sind Anträge auf Urlaub und Korrekturen, Hinweise zum Arbeitszeitgesetz für den Arbeitgeber sowie alles zu Lizenz und Vermarktung. Alle Aussagen zu Recht sind Arbeitsannahmen und ersetzen keine Rechtsberatung.
 
 ## Kurzfassung
 
@@ -19,7 +19,7 @@ Damit wird der Modus größer als ein reiner Lesezugriff: Administratoren brauch
 4. **Kein Zugriff und keine Änderung ohne Protokoll.** Die betroffene Person sieht beides.
 5. **Private Notizen bleiben privat.**
 
-Vor Phase B brauche ich Antworten auf die [offenen Fragen](#9-offene-fragen).
+Die Vorschläge zu den [offenen Fragen](#9-offene-fragen) wurden mit der Freigabe übernommen.
 
 ## 1. Bestandsaufnahme
 
