@@ -115,6 +115,12 @@ Liegt das Soll erst nach Mitternacht, siehst du stattdessen die noch fehlenden S
 
 Unter **Einstellungen → Schnell stempeln** erzeugst du einen QR-Code zum Ausdrucken oder kopierst den Link für einen NFC-Aufkleber. Er öffnet die Übersicht direkt bei **Kommen** und **Gehen**. Gebucht wird erst, wenn du auf den Knopf tippst. Der Link ist für alle Konten gleich und enthält keine persönlichen Daten. Auf dem iPhone öffnet er sich in Safari, nicht in der App auf dem Home-Bildschirm; dort meldest du dich einmal an.
 
+### Kommen und Gehen vom Startbildschirm (App-Shortcuts)
+
+Ist Zeitlotse als App installiert, öffnet langes Drücken auf das Symbol (am Computer ein Rechtsklick) die Einträge **Kommen** und **Gehen**. Zeitlotse fragt dann **Jetzt einstempeln?** oder **Jetzt ausstempeln?** und bucht erst, wenn du bestätigst. Mit **Nicht buchen** verwirfst du die Aktion. Bist du nicht angemeldet, meldest du dich zuerst an und siehst danach dieselbe Rückfrage.
+
+Shortcuts gibt es auf Android sowie in Chrome und Edge am Computer. Nach einem Update kann es etwas dauern, bis sie erscheinen. **iPhone und iPad** unterstützen sie für Web-Apps nicht, ebenso wenig Widgets auf dem Home- oder Sperrbildschirm. Lege dort stattdessen in der Apple-App **Kurzbefehle** einen Kurzbefehl **URL öffnen** mit `https://deine-adresse/?stempeln=kommen` oder `?stempeln=gehen` an und füge ihn zum Home-Bildschirm hinzu. Er öffnet Safari, dort meldest du dich einmal an.
+
 ### Kommen, Gehen und Pausen
 
 1. Klicke zu Arbeitsbeginn auf **Kommen**.

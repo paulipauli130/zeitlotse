@@ -10,7 +10,9 @@ import { LabourHints } from "@/components/labour-hints";
 import type { DayForecast } from "@/domain/workday/forecast";
 import type { LabourHint } from "@/domain/workday/labour-law";
 import { addDays } from "@/domain/time/calendar";
+import { primaryButton, secondaryButton } from "@/app/settings/ui";
 import { Icon } from "@/components/icon";
+import { readShortcut, shortcutAction, withShortcut, type Shortcut } from "@/lib/shortcut";
 
 type Summary = {
   totals: { targetMinutes: number; actualMinutes: number; balanceMinutes: number };
@@ -42,7 +44,7 @@ function formatTime(value: string, timezone?: string) {
   return new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: timezone || "Europe/Berlin" }).format(new Date(value));
 }
 
-export function Dashboard({ userId }: { userId: string }) {
+export function Dashboard({ userId, shortcut: opened }: { userId: string; shortcut: Shortcut | null }) {
   const hours = useHours();
   const timeFormat = useTimeFormat();
   const router = useRouter();
@@ -50,6 +52,8 @@ export function Dashboard({ userId }: { userId: string }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  /** The app shortcut this page was opened with, until it is confirmed or dismissed. */
+  const [shortcut, setShortcut] = useState(opened);
   /** Minutes the clock of this device is ahead of the server. */
   const [clockOffset, setClockOffset] = useState(0);
   const [now, setNow] = useState(() => new Date());
@@ -62,7 +66,7 @@ export function Dashboard({ userId }: { userId: string }) {
     if (!navigator.onLine) { setLoading(false); return; }
     try {
       const response = await fetch("/api/v1/clock", { cache: "no-store" });
-      if (response.status === 401) { router.replace("/login"); return; }
+      if (response.status === 401) { router.replace(withShortcut("/login", readShortcut(new URLSearchParams(window.location.search).get("stempeln")))); return; }
       if (!response.ok) throw new Error("Dein Überblick konnte nicht geladen werden.");
       const data = (await response.json()) as Snapshot;
       // Someone else signed in in another tab: this page would show and book for the wrong person.
@@ -155,6 +159,12 @@ export function Dashboard({ userId }: { userId: string }) {
     }
   }
 
+  function closeShortcut() {
+    setShortcut(null);
+    // Reloading the page must not ask again.
+    window.history.replaceState(null, "", "/");
+  }
+
   async function discard(item: PendingClockAction) {
     if (!window.confirm("Diese nicht übertragene Buchung verwerfen?")) return;
     await discardClockAction(item.idempotencyKey);
@@ -184,6 +194,8 @@ export function Dashboard({ userId }: { userId: string }) {
   }
 
   const { working: clockedIn, onBreak } = applyPendingClockActions({ working: Boolean(snapshot?.open_work), onBreak: Boolean(snapshot?.open_break) }, queue);
+  const shortcutObstacle = shortcut === "kommen" ? (clockedIn ? "Du bist bereits eingestempelt." : "")
+    : !clockedIn ? "Du bist aktuell nicht eingestempelt." : onBreak ? "Beende zuerst deine laufende Pause." : "";
   const startedAt = queue.findLast((item) => item.action === "clock_in" && !item.rejection)?.occurredAt ?? snapshot?.open_work?.starts_at;
   const waiting = queue.filter((item) => !item.rejection);
   const refused = queue.filter((item) => item.rejection);
@@ -231,6 +243,13 @@ export function Dashboard({ userId }: { userId: string }) {
             <div className={"zeit-state-mark " + (onBreak ? "is-break" : clockedIn ? "is-running" : "")}><Icon name={onBreak ? "sun" : "clock"} size={21} /></div>
             <div><strong>{onBreak ? "Zeit für eine Pause." : clockedIn ? "Du bist auf der Uhr." : "Bereit, wenn du es bist."}</strong><p>{clockedIn && startedAt ? "Gestartet um " + formatTime(startedAt, snapshot?.timezone) + " Uhr" : "Starte deine Erfassung mit einem Klick."}</p>{endOfWork.map((line) => <p key={line}>{line}</p>)}</div>
           </div>
+          {shortcut && !loading && <div role="group" aria-label="App-Shortcut" className="mb-3"><div className="zeit-feedback">
+            <p>{shortcutObstacle || (shortcut === "kommen" ? "Jetzt einstempeln?" : "Jetzt ausstempeln?")}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!shortcutObstacle && <button disabled={busy} onClick={() => { closeShortcut(); void act(shortcutAction(shortcut)); }} className={primaryButton}>{shortcut === "kommen" ? "Ja, einstempeln" : "Ja, ausstempeln"}</button>}
+              <button disabled={busy} onClick={closeShortcut} className={secondaryButton}>{shortcutObstacle ? "Schließen" : "Nicht buchen"}</button>
+            </div>
+          </div></div>}
           <div className="zeit-action-grid">
             {!clockedIn ? <button disabled={busy || loading} onClick={() => void act("clock_in")} className="zeit-action zeit-action-in"><span>Kommen</span><small>Arbeitszeit starten <Icon name="arrow" size={15} /></small></button> : <button disabled={busy || onBreak} onClick={() => void act("clock_out")} className="zeit-action zeit-action-out"><span>Gehen</span><small>Arbeitszeit beenden <Icon name="arrow" size={15} /></small></button>}
             {clockedIn && (onBreak ? <button disabled={busy} onClick={() => void act("break_end")} className="zeit-action zeit-action-secondary"><span>Pause beenden</span><small>Zurück an die Arbeit <Icon name="arrow" size={15} /></small></button> : <button disabled={busy} onClick={() => void act("break_start")} className="zeit-action zeit-action-secondary"><span>Pause starten</span><small>Erholung gehört dazu <Icon name="arrow" size={15} /></small></button>)}

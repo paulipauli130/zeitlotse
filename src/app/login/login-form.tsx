@@ -1,14 +1,17 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { authRequest } from "@/lib/auth-request";
+import { readShortcut, withShortcut } from "@/lib/shortcut";
 import { BrandLogo } from "@/components/brand";
 
 type TwoFactorMethod = "totp" | "otp";
 
 export function LoginForm() {
   const router = useRouter();
+  // An app shortcut opened without a session goes on after signing in.
+  const home = withShortcut("/", readShortcut(useSearchParams().get("stempeln")));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -42,7 +45,7 @@ export function LoginForm() {
       if (!available.includes("totp")) await sendCode();
       return;
     }
-    router.replace("/"); router.refresh();
+    router.replace(home); router.refresh();
   }
 
   async function verify(event: React.FormEvent<HTMLFormElement>) {
@@ -53,7 +56,7 @@ export function LoginForm() {
       : authClient.twoFactor.verifyOtp({ code, trustDevice: false }), "Code ungültig oder abgelaufen.");
     setBusy(false);
     if (result.error) { setMessage(result.error); return; }
-    router.replace("/"); router.refresh();
+    router.replace(home); router.refresh();
   }
 
   async function useBackupCode() {
@@ -61,7 +64,7 @@ export function LoginForm() {
     const result = await authRequest(() => authClient.twoFactor.verifyBackupCode({ code, trustDevice: false }), "Recovery-Code ungültig.");
     setBusy(false);
     if (result.error) setMessage(result.error);
-    else { router.replace("/"); router.refresh(); }
+    else { router.replace(home); router.refresh(); }
   }
 
   async function passkeySignIn() {
@@ -69,7 +72,7 @@ export function LoginForm() {
     const result = await authRequest<unknown>(() => authClient.signIn.passkey({}), "Passkey-Anmeldung fehlgeschlagen.");
     setBusy(false);
     if (result.error) setMessage(result.error);
-    else { router.replace("/"); router.refresh(); }
+    else { router.replace(home); router.refresh(); }
   }
 
   return (

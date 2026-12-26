@@ -56,6 +56,7 @@
 
 ## Phase 3 – PWA und Robustheit
 - [x] PWA-Grundgerüst mit Web-App-Manifest, Service Worker und Offline-Fallback.
+- [x] App-Shortcuts für Kommen und Gehen mit Rückfrage, auch nach einer Anmeldung.
 - [ ] Installationsprüfung und iPhone-optimierte Bedienung.
 - [x] Mobile Bedienoberfläche für Dashboard, Auswertungen, Einstellungen und Sicherheitsverwaltung.
 - [x] Offline-Warteschlange für Zeitaktionen mit stabilen Idempotency Keys und serverseitiger Wiederholung.

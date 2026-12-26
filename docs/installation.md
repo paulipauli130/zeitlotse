@@ -295,6 +295,8 @@ Die Anwendung besitzt bereits ein Web-App-Manifest und einen Service Worker. Die
 - **Android/Chromium:** Browsermenü öffnen → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
 - **Desktop:** Installationssymbol in der Adressleiste oder Browsermenü verwenden, sofern der Browser es anbietet.
 
+Unter Android sowie in Chrome und Edge am Computer bringt die installierte App die Shortcuts **Kommen** und **Gehen** mit (langes Drücken oder Rechtsklick auf das Symbol). Auf dem Server ist dafür nichts einzurichten. iOS unterstützt sie für Web-Apps nicht; die Alternative steht im [Benutzerhandbuch](guide.md#kommen-und-gehen-vom-startbildschirm-app-shortcuts).
+
 Zeitbuchungen können bei fehlender Verbindung lokal in IndexedDB vorgemerkt und später idempotent synchronisiert werden. Unterstützte Browser verwenden zusätzlich die Background-Sync-API; auf iOS erfolgt die Synchronisierung, sobald die App wieder geöffnet ist und eine Verbindung besteht. Abgelehnte Buchungen bleiben zur Prüfung in der Warteschlange.
 
 ## 13. Fehlerbehebung
