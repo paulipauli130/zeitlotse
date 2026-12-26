@@ -1,7 +1,8 @@
 import type { PoolClient } from "pg";
-import { localClock } from "@/domain/notification/rules";
+import { forecastDayEnd } from "@/domain/workday/forecast";
 import { pool } from "@/lib/auth";
 import { ApiError } from "@/server/api";
+import { loadLabourRules, loadSpans } from "@/server/labour-hints";
 import { assertDaysOpen, ensureWorkday, loadTodayProgress, localDateSpan } from "@/server/workdays";
 
 export type ClockAction = "clock_in" | "clock_out" | "break_start" | "break_end";
@@ -87,7 +88,8 @@ export async function getClockSnapshot(userId: string) {
   ), loadTodayProgress(pool, userId)]);
   const { timezone } = result.rows[0];
   const missing = progress.neededMinutes === null ? null : progress.neededMinutes - progress.liveMinutes;
-  const reachedAt = new Date((Math.floor(Date.now() / 60_000) + (missing ?? 0)) * 60_000);
+  const rules = progress.working ? await loadLabourRules(userId) : null;
+  const spans = rules ? await loadSpans(userId, progress.today, progress.today, timezone) : { work: [], breaks: [] };
   return {
     ...result.rows[0],
     account_id: userId,
@@ -96,8 +98,9 @@ export async function getClockSnapshot(userId: string) {
     live_work_minutes: progress.liveMinutes,
     /** Work left until today's target; zero or less once it is reached, null when nothing is owed. */
     missing_minutes: missing,
-    target_reached_at: missing !== null && missing > 0 && progress.working && !progress.onBreak
-      // Work after midnight belongs to the next day, so today's target would not be reached then.
-      && localClock(reachedAt, timezone).date === progress.today ? reachedAt.toISOString() : null,
+    /** When today's work can end; null while nothing is running. */
+    forecast: progress.working ? forecastDayEnd({
+      now: Math.floor(Date.now() / 60_000), timeZone: timezone, neededMinutes: progress.neededMinutes, workedToday: progress.liveMinutes, ...spans, rules,
+    }) : null,
   };
 }

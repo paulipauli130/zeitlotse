@@ -516,6 +516,8 @@ Kontrolliere in dieser Reihenfolge:
 
 Die Jahresübersicht enthält nur Buchungen, die zu einem Tag gehören; Startsaldo und Anpassungen des Gleitzeitkontos stehen dort nur im Gesamtsaldo.
 
+Der voraussichtliche Feierabend auf der Übersicht ist eine Prognose und bucht nichts. Fehlt er trotz laufender Arbeitszeit, gibt es für heute kein Arbeitszeitmodell, keine offene Sollzeit oder das Soll läge erst nach Mitternacht.
+
 Laufende Arbeitszeit wird live angezeigt, ist aber noch nicht endgültig in das Journal übernommen. Ob die Auswertung Stunden und Minuten oder Dezimalstunden zeigt, legt jede Person unter **Einstellungen → Stundenanzeige** fest.
 
 ### Update-Skript bricht ab

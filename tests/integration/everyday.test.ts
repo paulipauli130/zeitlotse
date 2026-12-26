@@ -154,19 +154,44 @@ describe("end of work", () => {
     await clockIn(2);
     const running = await snapshot();
     expect(running).toMatchObject({ live_work_minutes: expect.any(Number), missing_minutes: 60 - running.live_work_minutes });
-    expect(Math.abs(new Date(running.target_reached_at).getTime() - Date.now() - 58 * 60_000)).toBeLessThan(120_000);
+    expect(Math.abs(new Date(running.forecast.targetAt).getTime() - Date.now() - 58 * 60_000)).toBeLessThan(120_000);
     await call(notifications.PATCH, user, "PATCH", settings);
     await planAccount(user.id);
     expect(await planned()).toEqual([]);
 
     await target(2);
-    expect(await snapshot()).toMatchObject({ target_reached_at: null });
+    expect(await snapshot()).toMatchObject({ forecast: null });
     await planAccount(user.id);
     await planAccount(user.id);
     expect(await planned()).toEqual(["target_reached"]);
     expect(await stillApplies(user.id, "target_reached", day(0))).toBe(true);
     await pool.query("UPDATE time_entries SET ends_at = date_trunc('minute', now()) WHERE user_id = $1", [user.id]);
     expect(await stillApplies(user.id, "target_reached", day(0))).toBe(false);
+  });
+
+  it("takes breaks off once and judges the limits only while hints are wanted", async () => {
+    // A time zone where it is three in the morning keeps midnight away whenever the test runs.
+    const shift = (3 - new Date().getUTCHours() + 36) % 24 - 12;
+    await pool.query("UPDATE app_users SET timezone = $2 WHERE id = $1", [user.id, "Etc/GMT" + (shift > 0 ? "-" : "+") + Math.abs(shift)]);
+    await target(90);
+    await clockIn(60);
+    await pool.query(`INSERT INTO time_entries (user_id, workday_id, entry_type, starts_at, ends_at, idempotency_key)
+      SELECT user_id, workday_id, 'break', starts_at + interval '10 minutes', starts_at + interval '30 minutes', gen_random_uuid() FROM time_entries WHERE user_id = $1`, [user.id]);
+    const running = await snapshot();
+    expect(running.missing_minutes).toBe(90 - running.live_work_minutes);
+    expect(Math.abs(new Date(running.forecast.targetAt).getTime() - Date.now() - 50 * 60_000)).toBeLessThan(120_000);
+    expect(running.forecast).toMatchObject({ breakMinutes: 0, withBreakAt: running.forecast.targetAt, warning: null });
+
+    await target(700);
+    expect((await snapshot()).forecast).toMatchObject({ breakMinutes: 25, warning: "daily", limitMinutes: 600 });
+    await call(profile.PATCH, user, "PATCH", { labourHints: false });
+    expect((await snapshot()).forecast).toMatchObject({ breakMinutes: 0, warning: null });
+  });
+
+  it("is unknown without a work schedule", async () => {
+    await pool.query("DELETE FROM work_schedules WHERE user_id = $1", [user.id]);
+    await clockIn(1);
+    expect(await snapshot()).toMatchObject({ missing_minutes: null, forecast: null });
   });
 
   it("is left out when nothing is owed", async () => {

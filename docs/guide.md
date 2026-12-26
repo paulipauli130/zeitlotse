@@ -95,11 +95,21 @@ Das Dashboard zeigt:
 - **Arbeitszeit heute:** bereits geleistete Arbeitszeit des laufenden Arbeitseintrags, abzüglich erfasster Pausen.
 - **Gleitzeitkonto:** den fortlaufenden Saldo aus dem Gleitzeitjournal.
 - **Monat bisher:** Ist-Zeit und Soll-Zeit des laufenden Monats sowie den prozentualen Fortschritt.
-- **Dein Arbeitstag:** aktueller Zustand – nicht eingestempelt, Arbeitszeit läuft oder Pause läuft. Während der Arbeit steht dort, um wie viel Uhr du dein Tagessoll erreichst. Spätere Pausen verschieben die Uhrzeit.
+- **Dein Arbeitstag:** aktueller Zustand – nicht eingestempelt, Arbeitszeit läuft oder Pause läuft. Während der Arbeit steht dort dein voraussichtlicher Feierabend, siehe unten.
 - **Notiz zum Tag:** zum Beispiel Homeoffice oder Dienstreise, siehe [Auswertungen](#notiz-zum-tag).
 - **Letzte Buchungen:** die letzten Arbeits- und Pausenintervalle.
 
 Die Anzeige wird regelmäßig aktualisiert. Der Dashboard-Status zeigt außerdem, ob der Browser online oder offline ist.
+
+### Voraussichtlicher Feierabend
+
+Solange eine Arbeitszeit läuft, zeigt **Dein Arbeitstag**:
+
+- um wie viel Uhr du dein Tagessoll frühestens erreichst. Erfasste Pausen sind darin schon berücksichtigt, spätere Pausen verschieben die Uhrzeit.
+- wann Feierabend ist, wenn du die noch vorgeschriebene Pause machst. Diese Zeile erscheint nur, wenn bis dahin noch Pause fehlt.
+- eine Warnung, wenn du bis dahin über die Höchstarbeitszeit kämst (10 Stunden, unter 18 Jahren 8 Stunden). Bei mehr als 8 Stunden steht dort, dass du sie im Durchschnitt wieder ausgleichen musst. Ob der Ausgleich gelingt, prüft Zeitlotse nicht.
+
+Liegt das Soll erst nach Mitternacht, siehst du stattdessen die noch fehlenden Stunden, denn spätere Arbeit zählt zum nächsten Tag. Ohne gültiges Arbeitszeitmodell gibt es keine Prognose. Pausen und Warnungen richten sich nach den [Hinweisen zum Arbeitszeitgesetz](#hinweise-zum-arbeitszeitgesetz) und verschwinden, wenn du diese abschaltest.
 
 ### Schnell stempeln mit QR-Code oder NFC
 

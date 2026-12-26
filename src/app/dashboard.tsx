@@ -7,6 +7,7 @@ import Link from "next/link";
 import { applyPendingClockActions, discardClockAction, enqueueClockAction, listPendingClockActions, syncPendingClockActions, type PendingClockAction, readClockAnswer } from "@/lib/offline-queue";
 import { DayNote } from "@/components/day-note";
 import { LabourHints } from "@/components/labour-hints";
+import type { DayForecast } from "@/domain/workday/forecast";
 import type { LabourHint } from "@/domain/workday/labour-law";
 import { addDays } from "@/domain/time/calendar";
 import { Icon } from "@/components/icon";
@@ -27,7 +28,7 @@ type Snapshot = {
   today: string;
   note: string | null;
   missing_minutes: number | null;
-  target_reached_at: string | null;
+  forecast: DayForecast | null;
   recent_entries: Array<{ id: string; entry_type: string; starts_at: string; ends_at: string | null; note: string | null }> | null;
 };
 
@@ -188,9 +189,19 @@ export function Dashboard({ userId }: { userId: string }) {
   const refused = queue.filter((item) => item.rejection);
   // Bookings that still wait here are unknown to the server, so its forecast would be wrong.
   const missing = clockedIn && snapshot?.open_work && !waiting.length ? snapshot.missing_minutes : null;
-  const endOfWork = missing === null ? "" : missing <= 0 ? "Dein Soll für heute ist erreicht."
-    : snapshot?.target_reached_at ? "Um " + formatTime(snapshot.target_reached_at, snapshot.timezone) + " Uhr hast du dein Soll erreicht, ohne weitere Pausen."
-    : "Bis zum Soll fehlen noch " + hours(missing) + " h.";
+  const forecast = missing === null ? null : snapshot?.forecast;
+  const clock = (value: string) => formatTime(value, snapshot?.timezone) + " Uhr";
+  const endOfWork = missing === null ? [] : missing <= 0 ? ["Dein Soll für heute ist erreicht."]
+    : !forecast ? ["Bis zum Soll fehlen noch " + hours(missing) + " h."]
+    : [
+      onBreak ? "Arbeitest du jetzt weiter, hast du um " + clock(forecast.targetAt) + " dein Soll erreicht." : "Um " + clock(forecast.targetAt) + " hast du dein Soll erreicht, ohne weitere Pausen.",
+      ...(!forecast.breakMinutes ? [] : [forecast.withBreakAt
+        ? "Mit den noch fehlenden " + forecast.breakMinutes + " Minuten Pause ist um " + clock(forecast.withBreakAt) + " Feierabend."
+        : "Es fehlen noch " + forecast.breakMinutes + " Minuten Pause. Damit erreichst du dein Soll heute nicht mehr."]),
+    ];
+  const limitWarning = !forecast?.warning ? ""
+    : forecast.warning === "daily" ? "Bis dahin wären es mehr als " + hours(forecast.limitMinutes) + " h. Erlaubt sind in der Regel höchstens " + hours(forecast.limitMinutes) + " h am Tag."
+    : "Bis dahin sind es mehr als " + hours(forecast.limitMinutes) + " h. Das ist nur erlaubt, wenn du es später ausgleichst, sodass es im Durchschnitt höchstens " + hours(forecast.limitMinutes) + " h am Werktag sind.";
   const monthProgress = useMemo(() => {
     if (!summary?.totals.targetMinutes) return 0;
     return Math.min(100, Math.max(0, Math.round(summary.totals.actualMinutes / summary.totals.targetMinutes * 100)));
@@ -218,7 +229,7 @@ export function Dashboard({ userId }: { userId: string }) {
           <div className="zeit-panel-heading"><div><h2>Dein Arbeitstag</h2></div><span className="zeit-panel-date"><Icon name="sun" size={15} /> Heute</span></div>
           <div className="zeit-clock-state">
             <div className={"zeit-state-mark " + (onBreak ? "is-break" : clockedIn ? "is-running" : "")}><Icon name={onBreak ? "sun" : "clock"} size={21} /></div>
-            <div><strong>{onBreak ? "Zeit für eine Pause." : clockedIn ? "Du bist auf der Uhr." : "Bereit, wenn du es bist."}</strong><p>{clockedIn && startedAt ? "Gestartet um " + formatTime(startedAt, snapshot?.timezone) + " Uhr" : "Starte deine Erfassung mit einem Klick."}</p>{endOfWork && <p>{endOfWork}</p>}</div>
+            <div><strong>{onBreak ? "Zeit für eine Pause." : clockedIn ? "Du bist auf der Uhr." : "Bereit, wenn du es bist."}</strong><p>{clockedIn && startedAt ? "Gestartet um " + formatTime(startedAt, snapshot?.timezone) + " Uhr" : "Starte deine Erfassung mit einem Klick."}</p>{endOfWork.map((line) => <p key={line}>{line}</p>)}</div>
           </div>
           <div className="zeit-action-grid">
             {!clockedIn ? <button disabled={busy || loading} onClick={() => void act("clock_in")} className="zeit-action zeit-action-in"><span>Kommen</span><small>Arbeitszeit starten <Icon name="arrow" size={15} /></small></button> : <button disabled={busy || onBreak} onClick={() => void act("clock_out")} className="zeit-action zeit-action-out"><span>Gehen</span><small>Arbeitszeit beenden <Icon name="arrow" size={15} /></small></button>}
@@ -227,6 +238,7 @@ export function Dashboard({ userId }: { userId: string }) {
           {!clockedIn && !waiting.length && <button disabled={busy || closing || loading} onClick={() => void closeDay()} className="zeit-close-day">{closing ? "Wird abgeschlossen …" : "Arbeitstag abschließen"} <Icon name="arrow" size={14} /></button>}
           <Link href="/calendar" className="zeit-close-day">Urlaub, Krankheit oder freien Tag eintragen <Icon name="arrow" size={14} /></Link>
           {snapshot && <div className="mt-4"><DayNote localDate={snapshot.today} note={snapshot.note} onSaved={(date, note) => setSnapshot((current) => current?.today === date ? { ...current, note } : current)} /></div>}
+          {limitWarning && <p role="status" className="zeit-feedback">{limitWarning}</p>}
           {message && <p role="status" className="zeit-feedback">{message}</p>}
           {Math.abs(clockOffset) >= 3 && <p role="status" className="zeit-feedback">Die Uhr dieses Geräts geht {Math.abs(clockOffset)} Minuten {clockOffset > 0 ? "vor" : "nach"}. Buchungen ohne Verbindung hätten dadurch eine falsche Zeit. Stelle die Uhr bitte richtig.</p>}
           {waiting.length > 0 && <p role="status" className="zeit-feedback">{waiting.length} Buchung(en) warten auf die Übertragung.</p>}

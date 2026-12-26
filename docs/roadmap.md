@@ -42,6 +42,7 @@
 - [x] Resturlaub mit Übertrag und halbe Urlaubstage.
 - [x] Hinweise zum Arbeitszeitgesetz, auch für unter 18-Jährige.
 - [x] Feierabend-Anzeige mit Benachrichtigung, Notizen zum Tag, QR-Code und NFC-Link zum Stempeln.
+- [x] Prognose des Feierabends mit fehlender Pause und Warnung vor der Höchstarbeitszeit.
 - [x] Eigenes Konto löschen.
 - [x] Datenexport des eigenen Kontos als JSON (Art. 20 DSGVO), Vollständigkeit und Kontotrennung getestet.
 - [x] Nutzerverwaltung ohne personenbezogene Daten.
